@@ -278,7 +278,6 @@ export default function PasesMode({ onOpenWallet, onExploreRadar }: Props) {
         const updateData = {
           status: 'cancelled',
           aura_fee_status: 'refunded_to_wallet',
-          notes: `Cancelado por el cliente. Reembolsados $${feeToRefund.toFixed(2)} USD a Billetera Aura.`
         };
 
         const dbResult = isValidUUID
@@ -299,7 +298,6 @@ export default function PasesMode({ onOpenWallet, onExploreRadar }: Props) {
       } else {
         const updateData = {
           status: 'cancelled',
-          notes: 'Cancelado por el cliente antes de concretar la reserva'
         };
 
         const dbResult = isValidUUID

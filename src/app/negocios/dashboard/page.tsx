@@ -499,22 +499,23 @@ export default function OwnerDashboard() {
       );
 
       const updatePayload = {
-        status: 'cancelled',
-        notes: 'Cancelado por el comercio: el cliente no seleccionó opción de retiro a tiempo'
+        status: 'cancelled'
       };
 
       if (isValidUUID) {
-        await supabase
+        const { error: err1 } = await supabase
           .from('reservations')
           .update(updatePayload)
           .eq('id', reservation.id);
+        if (err1) console.error('Error al cancelar reserva por ID:', err1);
       }
 
       if (targetPin) {
-        await supabase
+        const { error: err2 } = await supabase
           .from('reservations')
           .update(updatePayload)
           .eq('pin_code', targetPin);
+        if (err2) console.error('Error al cancelar reserva por PIN:', err2);
       }
 
       // Si se había marcado como "ultimo_par", reactivar el producto para que vuelva al catálogo
@@ -525,21 +526,21 @@ export default function OwnerDashboard() {
         if (isUltimoPar) {
           await supabase
             .from('products')
-            .update({ is_active: true, stock: 1, status: 'active' })
+            .update({ is_active: true })
             .eq('id', prodId);
         }
         if (reservation.store_id) {
           await supabase
             .from('store_products')
-            .update({ is_active: true })
+            .update({ is_active: true, stock: 1 })
             .eq('store_id', reservation.store_id)
             .eq('product_id', prodId);
         }
       }
 
       if (storeId) {
-        fetchReservations(storeId);
-        fetchInventory(storeId);
+        await fetchReservations(storeId);
+        await fetchInventory(storeId);
       }
     } catch (err: any) {
       console.error('Error cancelando reserva por inactividad:', err);

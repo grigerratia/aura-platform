@@ -364,22 +364,23 @@ export default function MostradorPage() {
       );
 
       const updatePayload = {
-        status: 'cancelled',
-        notes: 'Cancelado por el mostrador: el cliente no seleccionó opción de retiro a tiempo'
+        status: 'cancelled'
       };
 
       if (isValidUUID) {
-        await supabase
+        const { error: err1 } = await supabase
           .from('reservations')
           .update(updatePayload)
           .eq('id', reservation.id);
+        if (err1) console.error('Error al cancelar reserva por ID:', err1);
       }
 
       if (targetPin) {
-        await supabase
+        const { error: err2 } = await supabase
           .from('reservations')
           .update(updatePayload)
           .eq('pin_code', targetPin);
+        if (err2) console.error('Error al cancelar reserva por PIN:', err2);
       }
 
       const isUltimoPar = reservation.payment_type === 'ultimo_par' || reservation.status === 'ultimo_par';
@@ -389,13 +390,13 @@ export default function MostradorPage() {
         if (isUltimoPar) {
           await supabase
             .from('products')
-            .update({ is_active: true, stock: 1, status: 'active' })
+            .update({ is_active: true })
             .eq('id', prodId);
         }
         if (reservation.store_id) {
           await supabase
             .from('store_products')
-            .update({ is_active: true })
+            .update({ is_active: true, stock: 1 })
             .eq('store_id', reservation.store_id)
             .eq('product_id', prodId);
         }

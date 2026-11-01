@@ -934,7 +934,6 @@ export default function ProductBottomSheet({
         const fullUpdate = {
           status: 'cancelled',
           aura_fee_status: 'refunded_to_wallet',
-          notes: `Cancelado por el cliente en Paso 2. Se acreditaron $${feeToRefund.toFixed(2)} USD a su Billetera Aura.`
         };
 
         const query = isValidUUID
@@ -961,7 +960,6 @@ export default function ProductBottomSheet({
       } else {
         const fullUpdate = {
           status: 'cancelled',
-          notes: 'Cancelado por el cliente antes de concretar la reserva'
         };
 
         const query = isValidUUID
