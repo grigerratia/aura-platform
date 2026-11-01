@@ -300,3 +300,44 @@ export async function joinProductWaitlist(params: {
 
   return waitlistItem;
 }
+
+export interface OrderTimeInfo {
+  timeFormatted: string;
+  relative: string;
+  diffMinutes: number;
+}
+
+export function getOrderTimeDisplay(dateStr?: string): OrderTimeInfo | null {
+  if (!dateStr) return null;
+  try {
+    const date = new Date(dateStr);
+    if (isNaN(date.getTime())) return null;
+
+    const now = new Date();
+    const diffMs = now.getTime() - date.getTime();
+    const diffMinutes = Math.max(0, Math.floor(diffMs / 60000));
+
+    let relative = 'Hace un momento';
+    if (diffMinutes >= 1 && diffMinutes < 60) {
+      relative = `Hace ${diffMinutes} min`;
+    } else if (diffMinutes >= 60 && diffMinutes < 1440) {
+      const hours = Math.floor(diffMinutes / 60);
+      const mins = diffMinutes % 60;
+      relative = mins > 0 ? `Hace ${hours}h ${mins}m` : `Hace ${hours}h`;
+    } else if (diffMinutes >= 1440) {
+      const days = Math.floor(diffMinutes / 1440);
+      relative = `Hace ${days}d`;
+    }
+
+    const timeFormatted = date.toLocaleTimeString([], {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true,
+    });
+
+    return { timeFormatted, relative, diffMinutes };
+  } catch {
+    return null;
+  }
+}
+

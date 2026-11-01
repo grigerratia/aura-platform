@@ -5,6 +5,7 @@ import { supabase } from '@/lib/supabase';
 import { useRouter } from 'next/navigation';
 import { Reservation, Store, CategoryArchetype } from '@/types';
 import { getArchetypeConfig, refundFeeToWallet, logLostDemand } from '@/lib/monetization';
+import { getOrderTimeDisplay } from '@/lib/reservations';
 import { AURA_OFFICIAL_CATEGORIES } from '@/lib/categories';
 import { useGameSound } from '@/hooks/useGameSound';
 import {
@@ -475,6 +476,74 @@ export default function OwnerDashboard() {
       }
     } catch (err: any) {
       alert('Error al actualizar reserva: ' + err.message);
+    }
+  };
+
+  // Cancelar reserva cuando el cliente se quedó en selección de 3h o 7d por inactividad
+  const handleCancelWaitingReservation = async (reservation: Reservation) => {
+    if (!confirm(`¿Deseas cancelar esta solicitud de "${reservation.product_name}" por inactividad del cliente? El producto será liberado para la tienda.`)) {
+      return;
+    }
+
+    try {
+      const isValidUUID = Boolean(reservation.id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(reservation.id));
+      const targetPin = reservation.pin_code || reservation.pin;
+
+      // Optimistic update inmediato en la lista
+      setReservations((prev) =>
+        prev.map((r) =>
+          (isValidUUID && r.id === reservation.id) || (targetPin && (r.pin === targetPin || r.pin_code === targetPin))
+            ? { ...r, status: 'cancelled' }
+            : r
+        )
+      );
+
+      const updatePayload = {
+        status: 'cancelled',
+        notes: 'Cancelado por el comercio: el cliente no seleccionó opción de retiro a tiempo'
+      };
+
+      if (isValidUUID) {
+        await supabase
+          .from('reservations')
+          .update(updatePayload)
+          .eq('id', reservation.id);
+      }
+
+      if (targetPin) {
+        await supabase
+          .from('reservations')
+          .update(updatePayload)
+          .eq('pin_code', targetPin);
+      }
+
+      // Si se había marcado como "ultimo_par", reactivar el producto para que vuelva al catálogo
+      const isUltimoPar = reservation.payment_type === 'ultimo_par' || reservation.status === 'ultimo_par';
+      const prodId = reservation.product_id || (reservation as any).products?.id;
+
+      if (prodId) {
+        if (isUltimoPar) {
+          await supabase
+            .from('products')
+            .update({ is_active: true, stock: 1, status: 'active' })
+            .eq('id', prodId);
+        }
+        if (reservation.store_id) {
+          await supabase
+            .from('store_products')
+            .update({ is_active: true })
+            .eq('store_id', reservation.store_id)
+            .eq('product_id', prodId);
+        }
+      }
+
+      if (storeId) {
+        fetchReservations(storeId);
+        fetchInventory(storeId);
+      }
+    } catch (err: any) {
+      console.error('Error cancelando reserva por inactividad:', err);
+      alert('Error al cancelar la solicitud: ' + err.message);
     }
   };
 
@@ -1495,6 +1564,7 @@ export default function OwnerDashboard() {
                     const hasPagoMovil = res.customer_phone?.includes('PAGO_MOVIL') || res.customer_phone?.includes('REF:');
                     const isWaitlist = res.customer_name?.includes('[FILA DE ESPERA]');
                     const archetype = getArchetypeConfig(res.category_archetype);
+                    const orderTime = getOrderTimeDisplay(res.created_at);
 
                     return (
                       <div
@@ -1522,8 +1592,9 @@ export default function OwnerDashboard() {
                                 Listo para Entrega
                               </span>
                             ) : res.status === 'STOCK_VERIFIED' || res.status === 'ultimo_par' ? (
-                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-950/60 text-amber-400 border border-amber-900/40">
-                                Esperando Selección
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-950/60 text-amber-400 border border-amber-900/40 flex items-center gap-1">
+                                <Clock size={10} className="text-amber-400 shrink-0" />
+                                <span>Esperando Selección {orderTime ? `(${orderTime.relative})` : ''}</span>
                               </span>
                             ) : (
                               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-900 text-slate-400 border border-slate-800">
@@ -1544,6 +1615,12 @@ export default function OwnerDashboard() {
                           )}
 
                           <div className="mt-2 space-y-0.5 text-xs text-slate-400">
+                            {orderTime && (
+                              <div className="flex items-center gap-1.5 text-[11px] text-slate-400 mb-1.5">
+                                <Clock size={12} className="text-teal-400 shrink-0" />
+                                <span>Hora del pedido: <strong className="text-slate-200 font-semibold">{orderTime.timeFormatted}</strong> <span className="text-teal-400 font-medium">({orderTime.relative})</span></span>
+                              </div>
+                            )}
                             {res.selected_size && (
                               <p>Variante: <span className="text-white font-medium">{res.selected_size}</span></p>
                             )}
@@ -1620,9 +1697,20 @@ export default function OwnerDashboard() {
                                 <div className="p-2.5 bg-emerald-950/30 border border-emerald-900/50 rounded-xl text-xs text-emerald-300 flex items-center justify-between">
                                   <div className="flex items-center gap-1.5">
                                     <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                                    <span className="font-bold text-[11px]">Stock Confirmado • Esperando que el cliente elija (3h o 7d)</span>
+                                    <span className="font-bold text-[11px]">
+                                      Stock Confirmado • Esperando que el cliente elija (3h o 7d)
+                                    </span>
                                   </div>
                                 </div>
+
+                                <button
+                                  type="button"
+                                  onClick={() => handleCancelWaitingReservation(res)}
+                                  className="w-full text-rose-300 hover:text-white bg-rose-950/20 hover:bg-rose-950/50 border border-rose-900/50 rounded-xl py-2 px-3 text-xs font-semibold transition flex items-center justify-center gap-1.5 cursor-pointer active:scale-98"
+                                >
+                                  <X size={13} className="text-rose-400" />
+                                  <span>Cancelar pedido por inactividad / Liberar producto</span>
+                                </button>
                               </div>
                             );
                           }

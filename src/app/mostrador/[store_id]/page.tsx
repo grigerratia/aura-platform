@@ -5,6 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { Reservation, Store } from '@/types';
 import { logLostDemand, refundFeeToWallet } from '@/lib/monetization';
+import { getOrderTimeDisplay } from '@/lib/reservations';
 import { useGameSound } from '@/hooks/useGameSound';
 import {
   Store as StoreIcon, Lock, CheckCircle2, AlertCircle,
@@ -341,6 +342,69 @@ export default function MostradorPage() {
       alert('Error actualizando stock: ' + err.message);
     } finally {
       setActionLoading(false);
+    }
+  };
+
+  // Cancelar reserva cuando el cliente se quedó en selección de 3h o 7d por inactividad
+  const handleCancelWaitingReservation = async (reservation: Reservation) => {
+    if (!confirm(`¿Deseas cancelar esta solicitud de "${reservation.product_name}" por inactividad del cliente? El producto será liberado para la tienda.`)) {
+      return;
+    }
+
+    try {
+      const isValidUUID = Boolean(reservation.id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(reservation.id));
+      const targetPin = reservation.pin_code || reservation.pin;
+
+      setReservations((prev) =>
+        prev.map((r) =>
+          (isValidUUID && r.id === reservation.id) || (targetPin && (r.pin === targetPin || r.pin_code === targetPin))
+            ? { ...r, status: 'cancelled' }
+            : r
+        )
+      );
+
+      const updatePayload = {
+        status: 'cancelled',
+        notes: 'Cancelado por el mostrador: el cliente no seleccionó opción de retiro a tiempo'
+      };
+
+      if (isValidUUID) {
+        await supabase
+          .from('reservations')
+          .update(updatePayload)
+          .eq('id', reservation.id);
+      }
+
+      if (targetPin) {
+        await supabase
+          .from('reservations')
+          .update(updatePayload)
+          .eq('pin_code', targetPin);
+      }
+
+      const isUltimoPar = reservation.payment_type === 'ultimo_par' || reservation.status === 'ultimo_par';
+      const prodId = reservation.product_id || (reservation as any).products?.id;
+
+      if (prodId) {
+        if (isUltimoPar) {
+          await supabase
+            .from('products')
+            .update({ is_active: true, stock: 1, status: 'active' })
+            .eq('id', prodId);
+        }
+        if (reservation.store_id) {
+          await supabase
+            .from('store_products')
+            .update({ is_active: true })
+            .eq('store_id', reservation.store_id)
+            .eq('product_id', prodId);
+        }
+      }
+
+      await fetchReservations();
+    } catch (err: any) {
+      console.error('Error cancelando reserva por inactividad:', err);
+      alert('Error al cancelar la solicitud: ' + err.message);
     }
   };
 
@@ -864,6 +928,15 @@ export default function MostradorPage() {
                         <p className="text-xs text-teal-300 font-bold mt-1">
                           Cliente: {res.customer_name} • Tel: {res.customer_phone}
                         </p>
+                        {(() => {
+                          const orderTime = getOrderTimeDisplay(res.created_at);
+                          return orderTime ? (
+                            <p className="text-[11px] text-slate-400 mt-1 flex items-center gap-1.5">
+                              <Clock size={12} className="text-teal-400 shrink-0" />
+                              <span>Hora del pedido: <strong className="text-slate-200">{orderTime.timeFormatted}</strong> <span className="text-teal-400 font-medium">({orderTime.relative})</span></span>
+                            </p>
+                          ) : null;
+                        })()}
                         {res.selected_size && (
                           <p className="text-xs text-slate-300 mt-0.5">
                             Variante / Talla: <strong className="text-white underline">{res.selected_size}</strong>
@@ -928,29 +1001,47 @@ export default function MostradorPage() {
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {waitingCustomerReservations.map((res) => (
-                    <div
-                      key={res.id}
-                      className="bg-slate-900/70 border border-slate-800 rounded-2xl p-3.5 space-y-2 text-xs"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <h4 className="font-bold text-white truncate text-xs">{res.product_name}</h4>
-                          <p className="text-[11px] text-slate-400 mt-0.5 truncate">
-                            Cliente: <strong className="text-slate-200">{res.customer_name}</strong>
-                          </p>
+                  {waitingCustomerReservations.map((res) => {
+                    const orderTime = getOrderTimeDisplay(res.created_at);
+                    return (
+                      <div
+                        key={res.id}
+                        className="bg-slate-900/70 border border-slate-800 rounded-2xl p-3.5 space-y-2.5 text-xs"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <h4 className="font-bold text-white truncate text-xs">{res.product_name}</h4>
+                            <p className="text-[11px] text-slate-400 mt-0.5 truncate">
+                              Cliente: <strong className="text-slate-200">{res.customer_name}</strong>
+                            </p>
+                            {orderTime && (
+                              <p className="text-[11px] text-slate-400 mt-1 flex items-center gap-1.5">
+                                <Clock size={11} className="text-teal-400 shrink-0" />
+                                <span>Hora del pedido: <strong className="text-slate-200">{orderTime.timeFormatted}</strong> <span className="text-teal-400 font-medium">({orderTime.relative})</span></span>
+                              </p>
+                            )}
+                          </div>
+                          <span className="text-[10px] bg-amber-950/60 text-amber-400 px-2 py-0.5 rounded border border-amber-900/40 shrink-0">
+                            {orderTime ? `Sin Boleto (${orderTime.relative})` : 'Sin Boleto Aún'}
+                          </span>
                         </div>
-                        <span className="text-[10px] bg-amber-950/60 text-amber-400 px-2 py-0.5 rounded border border-amber-900/40 shrink-0">
-                          Sin Boleto Aún
-                        </span>
-                      </div>
 
-                      <div className="p-2 bg-emerald-950/30 border border-emerald-900/40 rounded-xl text-[10px] text-emerald-300 flex items-center gap-1.5">
-                        <Check size={12} className="text-emerald-400 shrink-0" />
-                        <span>Confirmaste stock. Esperando elección de retiro (3h o 7d).</span>
+                        <div className="p-2 bg-emerald-950/30 border border-emerald-900/40 rounded-xl text-[10px] text-emerald-300 flex items-center gap-1.5">
+                          <Check size={12} className="text-emerald-400 shrink-0" />
+                          <span>Confirmaste stock. Esperando elección de retiro (3h o 7d).</span>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => handleCancelWaitingReservation(res)}
+                          className="w-full text-rose-300 hover:text-white bg-rose-950/20 hover:bg-rose-950/50 border border-rose-900/50 rounded-xl py-1.5 px-3 text-[11px] font-semibold transition flex items-center justify-center gap-1.5 cursor-pointer active:scale-98"
+                        >
+                          <X size={12} className="text-rose-400" />
+                          <span>Cancelar pedido por inactividad / Liberar producto</span>
+                        </button>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             )}
