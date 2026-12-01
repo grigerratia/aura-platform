@@ -1,39 +1,50 @@
 // src/app/api/megaphone/bot-webhook/route.ts
-// Webhook para integración de Bot de WhatsApp (Respuesta Rápida de Comercios al Megáfono)
+// Webhook protegido para Bot de WhatsApp (Respuesta Rápida de Comercios al Megáfono).
 
+import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
-import { supabase } from '@/lib/supabase';
+import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { submitMegaphoneQuote } from '@/lib/megaphone';
+
+function verificarSecreto(recibido: string, esperado: string): boolean {
+  const bufRecibido = Buffer.from(recibido, 'utf8');
+  const bufEsperado = Buffer.from(esperado, 'utf8');
+  if (bufRecibido.length !== bufEsperado.length) return false;
+  return crypto.timingSafeEqual(bufRecibido, bufEsperado);
+}
 
 export async function POST(req: NextRequest) {
   try {
+    const secretoEsperado = process.env.MEGAPHONE_BOT_SECRET;
+    if (!secretoEsperado) {
+      return NextResponse.json(
+        { error: 'Webhook del bot no configurado en el servidor.' },
+        { status: 503 }
+      );
+    }
+
     const body = await req.json();
     const { storePhone, requestId, priceUsd, note, photoUrl, apiSecret } = body;
+    const secretoRecibido = String(req.headers.get('x-bot-secret') || apiSecret || '');
 
-    // Validación de Token Secreto si está configurado en variables de entorno
-    const expectedSecret = process.env.MEGAPHONE_BOT_SECRET;
-    if (expectedSecret && apiSecret !== expectedSecret) {
+    if (!secretoRecibido || !verificarSecreto(secretoRecibido, secretoEsperado)) {
       return NextResponse.json(
-        { error: 'No autorizado: apiSecret no coincide con el configurado.' },
+        { error: 'No autorizado.' },
         { status: 401 }
       );
     }
 
     if (!storePhone || !requestId || priceUsd === undefined) {
       return NextResponse.json(
-        {
-          error: 'Parámetros incompletos. Se requiere: storePhone, requestId y priceUsd.',
-        },
+        { error: 'Parámetros incompletos. Se requiere: storePhone, requestId y priceUsd.' },
         { status: 400 }
       );
     }
 
-    // Normalizar número telefónico (últimos 10 dígitos venezolanos)
     const cleanPhone = String(storePhone).replace(/[^0-9]/g, '');
     const phoneSuffix = cleanPhone.length > 10 ? cleanPhone.slice(-10) : cleanPhone;
 
-    // Localizar tienda por whatsapp o owner_whatsapp
-    const { data: stores, error: storeErr } = await supabase
+    const { data: stores, error: storeErr } = await supabaseAdmin
       .from('stores')
       .select('id, name, whatsapp, owner_whatsapp, plan_tier, megaphone_quota_used')
       .or(`whatsapp.ilike.%${phoneSuffix}%,owner_whatsapp.ilike.%${phoneSuffix}%`)
@@ -41,16 +52,12 @@ export async function POST(req: NextRequest) {
 
     if (storeErr || !stores || stores.length === 0) {
       return NextResponse.json(
-        {
-          error: `No se encontró ninguna vitrina comercial registrada con el número ${storePhone}.`,
-        },
+        { error: `No se encontró ninguna vitrina registrada con el número ${storePhone}.` },
         { status: 404 }
       );
     }
 
     const matchedStore = stores[0];
-
-    // Enviar cotización rápida con auto-seeding
     const result = await submitMegaphoneQuote({
       requestId,
       storeId: matchedStore.id,
@@ -73,9 +80,7 @@ export async function POST(req: NextRequest) {
       }
 
       return NextResponse.json(
-        {
-          error: result.error || 'Error al registrar cotización.',
-        },
+        { error: result.error || 'Error al registrar cotización.' },
         { status: 400 }
       );
     }
@@ -96,4 +101,3 @@ export async function POST(req: NextRequest) {
     );
   }
 }
-

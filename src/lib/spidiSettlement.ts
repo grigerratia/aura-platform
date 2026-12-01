@@ -1,9 +1,11 @@
 // src/lib/spidiSettlement.ts
 // Liquidación por fase: cada sesión SPIDI solo afecta a SU fase (aura_fee o store_payment).
-// Nunca se lee ni se escribe el estado de la otra fase.
+// Prioriza reservation_id (UUID) para evitar colisiones de PIN de 4 dígitos.
 
-import { supabase } from '@/lib/supabase';
+import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import type { SpidiPhase } from '@/lib/spidi';
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type SpidiTxStatus = 'created' | 'paid' | 'accredited' | 'failed' | 'expired' | 'superseded';
 
@@ -22,57 +24,59 @@ export interface SpidiTxRow {
 
 export const isPaidStatus = (status?: string | null) => status === 'paid' || status === 'accredited';
 
-/**
- * Marca una sesión como pagada/acreditada y refleja el resultado únicamente en
- * las columnas de la fase a la que pertenece.
- */
 export async function settleSession(
   tx: SpidiTxRow,
   status: 'paid' | 'accredited',
   bankRef: string | null,
   idempotencyKey?: string | null
 ): Promise<SpidiTxRow> {
-  const now = new Date().toISOString();
+  const ahora = new Date().toISOString();
   const ref = bankRef || `SPIDI-${tx.session_id.slice(-6).toUpperCase()}`;
+  const tieneUuidReserva = Boolean(tx.reservation_id && UUID_RE.test(tx.reservation_id));
 
-  const txUpdate: Record<string, any> = {
+  const txUpdate: Record<string, unknown> = {
     status,
     bank_reference_id: ref,
-    updated_at: now,
+    updated_at: ahora,
   };
   if (idempotencyKey) txUpdate.idempotency_key = idempotencyKey;
 
-  const { error: txErr } = await supabase
+  const { error: txErr } = await supabaseAdmin
     .from('spidi_transactions')
     .update(txUpdate)
     .eq('session_id', tx.session_id);
   if (txErr) throw new Error(`No se pudo actualizar spidi_transactions: ${txErr.message}`);
 
-  if (tx.phase === 'aura_fee' && tx.reservation_pin) {
-    const { error } = await supabase
+  if (tx.phase === 'aura_fee' && (tieneUuidReserva || tx.reservation_pin)) {
+    const consultaAura = supabaseAdmin
       .from('reservations')
       .update({
         spidi_aura_session_id: tx.session_id,
         aura_fee_status: 'paid',
-        aura_fee_verified_at: now,
+        aura_fee_verified_at: ahora,
         aura_fee_reference: ref,
         spidi_status: status,
         spidi_bank_reference: ref,
-        updated_at: now,
-      })
-      .eq('pin_code', tx.reservation_pin);
+        updated_at: ahora,
+      });
+
+    const { error } = tieneUuidReserva
+      ? await consultaAura.eq('id', tx.reservation_id!)
+      : await consultaAura.eq('pin_code', tx.reservation_pin!);
+
     if (error) console.warn('[SPIDI Settlement] reservations (aura_fee):', error.message);
   } else if (tx.phase === 'store_payment') {
-    // 1. Obtener la reserva y la transacción para calcular el saldo restante real en caja
-    const resQuery = supabase
+    const resQuery = supabaseAdmin
       .from('reservations')
       .select('id, total_price, unlock_fee_usd, store_payment_mode');
 
-    const { data: resRow } = tx.reservation_pin
-      ? await resQuery.eq('pin_code', tx.reservation_pin).maybeSingle()
+    const { data: resRow } = tieneUuidReserva
+      ? await resQuery.eq('id', tx.reservation_id!).maybeSingle()
+      : tx.reservation_pin
+      ? await resQuery.eq('pin_code', tx.reservation_pin).order('created_at', { ascending: false }).limit(1).maybeSingle()
       : await resQuery.eq('spidi_store_session_id', tx.session_id).maybeSingle();
 
-    const { data: fullTx } = await supabase
+    const { data: fullTx } = await supabaseAdmin
       .from('spidi_transactions')
       .select('amount_usd, expected_amount_usd, metadata')
       .eq('session_id', tx.session_id)
@@ -83,16 +87,14 @@ export async function settleSession(
     const paidInPhase2 = Number(
       fullTx?.expected_amount_usd || fullTx?.amount_usd || tx.amount_usd || 0
     );
-    const mode = resRow?.store_payment_mode || (fullTx?.metadata as any)?.storeMode;
+    const mode = resRow?.store_payment_mode || (fullTx?.metadata as Record<string, unknown> | null)?.storeMode;
 
-    // Si pagó todo (full_95) o el monto cubre el 95%, el saldo en caja es 0.
-    // Si pagó el 30% de inicial, el saldo en caja es (95% - 30% pagado).
     const remainingStoreBalance =
       mode === 'full_95' || (totalUsd > 0 && paidInPhase2 >= totalUsd - auraFeeUsd - 0.05)
         ? 0
         : Math.max(0, +(totalUsd - auraFeeUsd - paidInPhase2).toFixed(2));
 
-    const updatePayload: Record<string, any> = {
+    const updatePayload: Record<string, unknown> = {
       spidi_store_session_id: tx.session_id,
       status: 'confirmed',
       payment_method: 'pago_movil',
@@ -100,15 +102,17 @@ export async function settleSession(
       spidi_store_status: status,
       spidi_store_bank_reference: ref,
       store_pay_balance_usd: remainingStoreBalance,
-      updated_at: now,
+      updated_at: ahora,
     };
 
     if (paidInPhase2 > 0) {
       updatePayload.initial_deposit = paidInPhase2;
     }
 
-    const updateQuery = supabase.from('reservations').update(updatePayload);
-    const { error } = tx.reservation_pin
+    const updateQuery = supabaseAdmin.from('reservations').update(updatePayload);
+    const { error } = resRow?.id
+      ? await updateQuery.eq('id', resRow.id)
+      : tx.reservation_pin
       ? await updateQuery.eq('pin_code', tx.reservation_pin)
       : await updateQuery.eq('spidi_store_session_id', tx.session_id);
 
@@ -118,23 +122,22 @@ export async function settleSession(
   return { ...tx, status, bank_reference_id: ref };
 }
 
-/** Marca una sesión como fallida/expirada sin degradar una sesión ya pagada. */
 export async function failSession(tx: SpidiTxRow, status: 'failed' | 'expired'): Promise<SpidiTxRow> {
   if (isPaidStatus(tx.status)) return tx;
-  const now = new Date().toISOString();
+  const ahora = new Date().toISOString();
 
-  await supabase
+  await supabaseAdmin
     .from('spidi_transactions')
-    .update({ status, updated_at: now })
+    .update({ status, updated_at: ahora })
     .eq('session_id', tx.session_id);
 
   if (tx.phase === 'aura_fee') {
-    await supabase
+    await supabaseAdmin
       .from('reservations')
       .update({ spidi_status: status })
       .eq('spidi_aura_session_id', tx.session_id);
   } else if (tx.phase === 'store_payment') {
-    await supabase
+    await supabaseAdmin
       .from('reservations')
       .update({ spidi_store_status: status })
       .eq('spidi_store_session_id', tx.session_id);

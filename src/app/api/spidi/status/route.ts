@@ -1,13 +1,8 @@
 // src/app/api/spidi/status/route.ts
-// Consulta de estado por sesión/fase. Solo lectura: un pago se da por confirmado únicamente
-// si el webhook firmado o el API oficial de SPIDI lo confirman para ESA sesión.
-//
-//  GET ?sessionId=...          -> estado de una sesión concreta
-//  GET ?pin=...&phase=...      -> sesión más reciente de esa fase para el PIN
-//  GET ?pin=...                -> estado de ambas fases (restauración de la UI)
+// Consulta de estado por sesión/fase usando cliente servidor.
 
 import { NextRequest, NextResponse } from 'next/server';
-import { supabase } from '@/lib/supabase';
+import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { getSpidiSessionStatus, isSpidiPhase, type SpidiPhase } from '@/lib/spidi';
 import { isPaidStatus, settleSession, type SpidiTxRow } from '@/lib/spidiSettlement';
 
@@ -30,7 +25,6 @@ const EMPTY_STATE: PhaseState = {
   amountUsd: null,
 };
 
-/** Confirma contra SPIDI si la sesión aún figura pendiente localmente. */
 async function refreshFromSpidi(tx: SpidiTxRow): Promise<SpidiTxRow> {
   if (isPaidStatus(tx.status) || tx.status === 'failed' || tx.status === 'expired' || tx.status === 'superseded') {
     return tx;
@@ -63,9 +57,8 @@ function toPhaseState(tx: SpidiTxRow | null): PhaseState {
   };
 }
 
-/** Sesión vigente de una fase: la pagada si existe; si no, la más reciente no reemplazada. */
 async function latestTxForPhase(pin: string, phase: SpidiPhase): Promise<SpidiTxRow | null> {
-  const { data } = await supabase
+  const { data } = await supabaseAdmin
     .from('spidi_transactions')
     .select(TX_COLUMNS)
     .eq('reservation_pin', pin)
@@ -91,9 +84,8 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    // A. Sesión concreta: el resultado depende SOLO de esa sesión
     if (sessionId) {
-      const { data } = await supabase
+      const { data } = await supabaseAdmin
         .from('spidi_transactions')
         .select(TX_COLUMNS)
         .eq('session_id', sessionId)
@@ -107,14 +99,12 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ ...toPhaseState(tx), phase: tx.phase });
     }
 
-    // B. PIN + fase específica
     if (pin && isSpidiPhase(phaseParam)) {
       const latest = await latestTxForPhase(pin, phaseParam);
       const tx = latest ? await refreshFromSpidi(latest) : null;
       return NextResponse.json({ ...toPhaseState(tx), phase: phaseParam });
     }
 
-    // C. PIN sin fase: ambas fases por separado
     const [auraLatest, storeLatest] = await Promise.all([
       latestTxForPhase(pin!, 'aura_fee'),
       latestTxForPhase(pin!, 'store_payment'),

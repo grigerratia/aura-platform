@@ -1,11 +1,8 @@
 // src/app/api/spidi/checkout/route.ts
-// Crea una sesión SPIDI INDEPENDIENTE por fase de pago:
-//  - aura_fee:      Pago 1, comisión Aura (5%)
-//  - store_payment: Pago 2, inicial de tienda (30%) o saldo total restante (precio - comisión Aura)
-// Los montos se calculan siempre en servidor a partir del precio de la reserva.
+// Crea una sesión SPIDI independiente por fase de pago usando cliente servidor.
 
 import { NextRequest, NextResponse } from 'next/server';
-import { supabase } from '@/lib/supabase';
+import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import {
   buildSpidiIdentifier,
   computePhaseAmountUsd,
@@ -34,12 +31,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Se requiere el PIN de la reserva.' }, { status: 400 });
     }
 
-    // 1. Reserva real: fuente de verdad del precio
-    const reservationQuery = supabase.from('reservations').select('*');
+    const reservationQuery = supabaseAdmin.from('reservations').select('*');
     const { data: reservation } =
       reservationId && UUID_RE.test(String(reservationId))
         ? await reservationQuery.eq('id', reservationId).maybeSingle()
-        : await reservationQuery.eq('pin_code', cleanPin).maybeSingle();
+        : await reservationQuery.eq('pin_code', cleanPin).order('created_at', { ascending: false }).limit(1).maybeSingle();
 
     if (!reservation) {
       return NextResponse.json({ error: 'No se encontró la reserva asociada al pago.' }, { status: 404 });
@@ -50,7 +46,6 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'La reserva no tiene un precio válido.' }, { status: 400 });
     }
 
-    // El apartado de dos pagos aplica únicamente al módulo Radar
     if (reservation.aura_fee_mode && reservation.aura_fee_mode !== 'radar') {
       return NextResponse.json(
         { error: 'El pago en dos fases solo aplica para reservas del Radar.' },
@@ -58,12 +53,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 2. Pago 2 solo si el Pago 1 está verificado para ESTA reserva
     if (phase === 'store_payment') {
       const auraSessionId = reservation.spidi_aura_session_id;
       let auraPaid = false;
       if (auraSessionId) {
-        const { data: auraTx } = await supabase
+        const { data: auraTx } = await supabaseAdmin
           .from('spidi_transactions')
           .select('status')
           .eq('session_id', auraSessionId)
@@ -71,7 +65,7 @@ export async function POST(req: NextRequest) {
         auraPaid = isPaidStatus(auraTx?.status);
       }
       if (!auraPaid) {
-        const { data: auraByPin } = await supabase
+        const { data: auraByPin } = await supabaseAdmin
           .from('spidi_transactions')
           .select('status')
           .eq('reservation_pin', cleanPin)
@@ -90,7 +84,7 @@ export async function POST(req: NextRequest) {
 
       const alreadyPaidStoreId = reservation.spidi_store_session_id;
       if (alreadyPaidStoreId) {
-        const { data: storeTx } = await supabase
+        const { data: storeTx } = await supabaseAdmin
           .from('spidi_transactions')
           .select('status')
           .eq('session_id', alreadyPaidStoreId)
@@ -111,18 +105,15 @@ export async function POST(req: NextRequest) {
         : `Apartado en tienda: ${productName || reservation.product_name || 'Producto'}`.slice(0, 100);
 
     const config = getSpidiConfig();
-    // const baseUrl = (process.env.NEXT_PUBLIC_APP_URL || 'https://aura-platform.vercel.app').replace(/\/+$/, '');
     const baseUrl = (process.env.NEXT_PUBLIC_APP_URL || req.nextUrl.origin).replace(/\/+$/, '');
 
-    // 3. Marcar como reemplazadas las sesiones activas previas de ESTA fase (índice único parcial)
-    await supabase
+    await supabaseAdmin
       .from('spidi_transactions')
       .update({ status: 'superseded', updated_at: new Date().toISOString() })
       .eq('reservation_pin', cleanPin)
       .eq('phase', phase)
       .eq('status', 'created');
 
-    // 4. Crear sesión oficial en SPIDI (sin simulación: si falla, se informa el error)
     let sessionData;
     try {
       const spidiRes = await createSpidiButtonSession({
@@ -133,6 +124,7 @@ export async function POST(req: NextRequest) {
         durationMinutes: 20,
         successUrl: `${baseUrl}/pago-exitoso?phase=${phase}&pin=${encodeURIComponent(cleanPin)}`,
         failureUrl: `${baseUrl}/pago-fallido?phase=${phase}&pin=${encodeURIComponent(cleanPin)}`,
+        webhookUrl: `${baseUrl}/api/spidi/webhook`,
       });
       sessionData = spidiRes.data;
     } catch (spidiErr: any) {
@@ -143,11 +135,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Las URLs de retorno llevan phase+pin; la sesión activa se resuelve en /api/spidi/status
     const sessionId = sessionData.session_id;
 
-    // 5. Registrar la sesión de ESTA fase
-    const { error: insertErr } = await supabase.from('spidi_transactions').insert({
+    const { error: insertErr } = await supabaseAdmin.from('spidi_transactions').insert({
       session_id: sessionId,
       reservation_id: UUID_RE.test(String(reservation.id)) ? reservation.id : null,
       reservation_pin: cleanPin,
@@ -171,8 +161,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 6. Enlazar la sesión únicamente a las columnas de su fase
-    const reservationUpdate: Record<string, any> =
+    const reservationUpdate: Record<string, unknown> =
       phase === 'aura_fee'
         ? { spidi_aura_session_id: sessionId, spidi_status: 'created' }
         : {
@@ -180,7 +169,7 @@ export async function POST(req: NextRequest) {
             spidi_store_status: 'created',
             store_payment_mode: storeMode,
           };
-    await supabase.from('reservations').update(reservationUpdate).eq('id', reservation.id);
+    await supabaseAdmin.from('reservations').update(reservationUpdate).eq('id', reservation.id);
 
     return NextResponse.json({
       success: true,
