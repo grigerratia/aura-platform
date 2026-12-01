@@ -6,7 +6,7 @@
 - [x] Blindar `/api/megaphone/bot-webhook` y `/api/spidi/*` con cliente servidor
 - [x] Autenticación real en servidor para `/mostrador/[store_id]` (sin exponer PIN)
 - [x] Autenticación real en servidor para `/master` (sin claves `NEXT_PUBLIC_`)
-- [ ] Migración SQL: cerrar RLS por rol y blindar trigger `handle_new_aura_user`
+- [x] Migración SQL Fase 1: blindar `handle_new_aura_user`, `spidi_transactions`, Realtime y rating por trigger (Fase 2 de RLS pendiente de endpoints Mostrador/Master)
 
 ## Sprints Pendientes
 - [ ] Sprint 2: Estabilidad multi-tienda, QR real escaneable, saldo `full_95` y `/negocios/registro`
