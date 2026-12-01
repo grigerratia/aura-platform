@@ -4,8 +4,8 @@
 - [x] Eliminar `/test-db` y sanear datos sensibles en portada (`/`)
 - [x] Crear `src/lib/supabaseAdmin.ts` con `SUPABASE_SERVICE_ROLE_KEY`
 - [x] Blindar `/api/megaphone/bot-webhook` y `/api/spidi/*` con cliente servidor
-- [ ] Autenticación real en servidor para `/mostrador/[store_id]` (sin exponer PIN)
-- [ ] Autenticación real en servidor para `/master` (sin claves `NEXT_PUBLIC_`)
+- [x] Autenticación real en servidor para `/mostrador/[store_id]` (sin exponer PIN)
+- [x] Autenticación real en servidor para `/master` (sin claves `NEXT_PUBLIC_`)
 - [ ] Migración SQL: cerrar RLS por rol y blindar trigger `handle_new_aura_user`
 
 ## Sprints Pendientes

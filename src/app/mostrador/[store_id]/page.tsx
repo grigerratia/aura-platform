@@ -78,17 +78,17 @@ export default function MostradorPage() {
     try {
       const { data, error } = await supabase
         .from('stores')
-        .select('id, name, slug, logo_url, zone, address, cashier_access_pin, badges, owner_whatsapp')
+        .select('id, name, slug, logo_url, zone, address, badges, owner_whatsapp')
         .eq('id', storeId)
         .maybeSingle();
 
       if (error) throw error;
       if (data) {
         setStore(data as Store);
-        // Verificar si ya tiene sesión en sessionStorage
-        const savedAuth = sessionStorage.getItem(`aura_mostrador_${storeId}`);
-        if (savedAuth === 'true') {
-          setIsAuthenticated(true);
+        const authRes = await fetch(`/api/mostrador/auth?storeId=${encodeURIComponent(storeId)}`, { cache: 'no-store' });
+        if (authRes.ok) {
+          const authData = await authRes.json();
+          if (authData?.authenticated) setIsAuthenticated(true);
         }
       }
     } catch (err) {
@@ -214,25 +214,34 @@ export default function MostradorPage() {
     };
   }, []);
 
-  // Manejar entrada de PIN de Mostrador
-  const handlePinSubmit = (e: React.FormEvent) => {
+  // Manejar entrada de PIN de Mostrador (verificado en servidor con cookie HttpOnly)
+  const handlePinSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const correctPin = store?.cashier_access_pin || '1234';
+    try {
+      const res = await fetch('/api/mostrador/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ storeId, pin: pinAttempt.trim() }),
+      });
 
-    if (pinAttempt.trim() === correctPin.trim()) {
-      setIsAuthenticated(true);
-      sessionStorage.setItem(`aura_mostrador_${storeId}`, 'true');
-      setPinError(false);
-      setPinAttempt('');
-    } else {
+      if (res.ok) {
+        setIsAuthenticated(true);
+        setPinError(false);
+        setPinAttempt('');
+      } else {
+        setPinError(true);
+        setPinAttempt('');
+      }
+    } catch {
       setPinError(true);
-      setPinAttempt('');
     }
   };
 
   // Bloquear el mostrador
-  const handleLock = () => {
-    sessionStorage.removeItem(`aura_mostrador_${storeId}`);
+  const handleLock = async () => {
+    try {
+      await fetch('/api/mostrador/auth', { method: 'DELETE' });
+    } catch {}
     setIsAuthenticated(false);
     setFoundReservation(null);
     setTicketSearch('');
