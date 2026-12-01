@@ -4,12 +4,25 @@ import AuraGameShell from '@/components/game/AuraGameShell';
 import getDolarTasa from '@/util/getDolarTasa';
 
 export const dynamic = 'force-dynamic';
-export const revalidate = 0; // Datos en tiempo real para reflejar nuevas tiendas y productos al instante
+export const revalidate = 0;
+
+// Elimina columnas sensibles antes de serializar tiendas al navegador
+function sanitizarTiendaPublica(raw: Record<string, unknown>): Store {
+  const tiendaPublica = { ...raw };
+  delete tiendaPublica.cashier_access_pin;
+  delete tiendaPublica.rif;
+  delete tiendaPublica.rif_or_id_number;
+  delete tiendaPublica.ad_credits_usd;
+  delete tiendaPublica.special_plan;
+  delete tiendaPublica.aura_plan_id;
+  delete tiendaPublica.megaphone_quota_used;
+  delete tiendaPublica.pago_movil_info;
+  return tiendaPublica as unknown as Store;
+}
 
 export default async function HomePage() {
   const supabase = await createClient();
 
-  // Obtenemos en paralelo tiendas, tasa BCV y productos de inventario
   const [tasa, { data: storesData }, { data: storeProductsData }] = await Promise.all([
     getDolarTasa(),
     supabase.from('stores').select('*'),
@@ -23,16 +36,16 @@ export default async function HomePage() {
       .limit(500)
   ]);
 
-  const stores: Store[] = storesData || [];
+  const stores: Store[] = (storesData || []).map((s: Record<string, unknown>) =>
+    sanitizarTiendaPublica(s)
+  );
 
-  // Tiendas registradas en vitrina comercial
   const activeStoreIds = new Set(stores.map((s) => s.id));
 
   const verifiedStoreProducts = (storeProductsData || []).filter((sp: any) =>
     activeStoreIds.has(sp.store_id)
   );
 
-  // Mapeamos los productos de inventario a formato Product polimórfico
   const products: Product[] = verifiedStoreProducts.map((sp: any) => {
     const rawCat = (sp.products?.category || '').toLowerCase();
     const archetype = sp.products?.category_archetype || sp.products?.archetype || (

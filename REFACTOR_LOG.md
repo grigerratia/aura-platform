@@ -1,0 +1,15 @@
+# Bitácora de Refactorización — Aura Platform
+
+## Sprint 1 — Seguridad, RLS, Master y Mostrador
+- [ ] Eliminar `/test-db` y sanear datos sensibles en portada (`/`)
+- [ ] Crear `src/lib/supabaseAdmin.ts` con `SUPABASE_SERVICE_ROLE_KEY`
+- [ ] Blindar `/api/megaphone/bot-webhook` y `/api/spidi/*` con cliente servidor
+- [ ] Autenticación real en servidor para `/mostrador/[store_id]` (sin exponer PIN)
+- [ ] Autenticación real en servidor para `/master` (sin claves `NEXT_PUBLIC_`)
+- [ ] Migración SQL: cerrar RLS por rol y blindar trigger `handle_new_aura_user`
+
+## Sprints Pendientes
+- [ ] Sprint 2: Estabilidad multi-tienda, QR real escaneable, saldo `full_95` y `/negocios/registro`
+- [ ] Sprint 3: Eliminar polling agresivo (bajar Egress/Logs), Realtime en `spidi_transactions` y fuga en `PasesMode`
+- [ ] Sprint 4: Tabla `product_waitlist` + notificación real al reponer stock, Megáfono y limpieza de legado
+- [ ] Sprint 5: Dividir `ProductBottomSheet.tsx` en subcomponentes
