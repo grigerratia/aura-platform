@@ -133,7 +133,7 @@ export default function ManadasMode({
     // Deduplicación preventiva por ID o Nombre
     const seen = new Set<string>();
     const dedupeProducts = products.filter((p) => {
-      const key = p.id || `${p.name}-${p.store_id || ''}`;
+      const key = p.store_product_id || `${p.id}-${p.store_id || ''}`;
       if (seen.has(key)) return false;
       seen.add(key);
       return true;
@@ -313,7 +313,7 @@ export default function ManadasMode({
             const wholesalePrice = product.wholesale_price_usd || product.aura_price_usd || product.price;
 
             return (
-              <ThanosCard key={product.id} intensity="fast">
+              <ThanosCard key={product.store_product_id || `${product.id}-${product.store_id || ''}`} intensity="fast">
                 <div
                   onClick={() => {
                     playTap();

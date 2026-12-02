@@ -164,7 +164,7 @@ export default function RelampagoMode({
     // Deduplicación preventiva por ID o Nombre
     const seen = new Set<string>();
     const dedupeProducts = products.filter((p) => {
-      const key = p.id || `${p.name}-${p.store_id || ''}`;
+      const key = p.store_product_id || `${p.id}-${p.store_id || ''}`;
       if (seen.has(key)) return false;
       seen.add(key);
       return true;
@@ -347,7 +347,7 @@ export default function RelampagoMode({
               : 0;
 
             return (
-              <ThanosCard key={product.id} intensity="epic">
+              <ThanosCard key={product.store_product_id || `${product.id}-${product.store_id || ''}`} intensity="epic">
                 <GameProductCard
                   product={product}
                   onSelect={onSelectProduct}

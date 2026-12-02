@@ -401,24 +401,25 @@ export default function OwnerDashboard() {
         )
       );
 
+      const tiendaObjetivoId = reservation.store_id || storeId;
+
       if (isValidUUID) {
+        let qId = supabase.from('reservations').update(updatePayload).eq('id', reservation.id);
+        if (tiendaObjetivoId) qId = qId.eq('store_id', tiendaObjetivoId);
+        await qId;
+      } else if (targetPin && tiendaObjetivoId) {
         await supabase
           .from('reservations')
           .update(updatePayload)
-          .eq('id', reservation.id);
+          .eq('pin_code', targetPin)
+          .eq('store_id', tiendaObjetivoId);
       }
 
-      if (targetPin) {
-        await supabase
-          .from('reservations')
-          .update(updatePayload)
-          .eq('pin_code', targetPin);
-      }
-
+      // Apagar el producto SOLO en el inventario de esta tienda
       if (newStatus === 'ultimo_par' || newStatus === 'cancelled') {
-        if (newStatus === 'cancelled') {
+        if (newStatus === 'cancelled' && tiendaObjetivoId) {
           await logLostDemand({
-            storeId: reservation.store_id,
+            storeId: tiendaObjetivoId,
             productId: reservation.product_id,
             productName: reservation.product_name,
             selectedVariant: reservation.selected_size,
@@ -428,45 +429,21 @@ export default function OwnerDashboard() {
         }
 
         const prodId = reservation.product_id || (reservation as any).products?.id;
+        if (tiendaObjetivoId && prodId) {
+          const { data: desactivado } = await supabase
+            .from('store_products')
+            .update({ is_active: false, stock: 0 })
+            .eq('store_id', tiendaObjetivoId)
+            .eq('product_id', prodId)
+            .select('id');
 
-        // 1. Actualizar tabla products (inactivo y stock/inventario en 0)
-        if (prodId) {
-          const productPayloads = [
-            { is_active: false, stock: 0, status: 'inactive' },
-            { is_active: false, stock: 0 },
-            { is_active: false, stock_quota: 0 },
-            { is_active: false },
-            { status: 'inactive', stock: 0 },
-            { status: 'inactive' },
-          ];
-          for (const payload of productPayloads) {
-            const { error: pErr } = await supabase
-              .from('products')
-              .update(payload)
+          if (!desactivado || desactivado.length === 0) {
+            await supabase
+              .from('store_products')
+              .update({ is_active: false, stock: 0 })
+              .eq('store_id', tiendaObjetivoId)
               .eq('id', prodId);
-            if (!pErr) break;
           }
-        }
-
-        // 2. Apagar el producto en Radar / store_products (si es último par lo tomó este cliente; si es rojo está agotado)
-        if (reservation.store_id && prodId) {
-          await supabase
-            .from('store_products')
-            .update({ is_active: false, stock: 0 })
-            .eq('store_id', reservation.store_id)
-            .eq('product_id', prodId);
-        }
-
-        if (prodId) {
-          await supabase
-            .from('store_products')
-            .update({ is_active: false, stock: 0 })
-            .eq('id', prodId);
-
-          await supabase
-            .from('store_products')
-            .update({ is_active: false, stock: 0 })
-            .eq('product_id', prodId);
         }
       }
 
@@ -502,40 +479,29 @@ export default function OwnerDashboard() {
         status: 'cancelled'
       };
 
-      if (isValidUUID) {
-        const { error: err1 } = await supabase
-          .from('reservations')
-          .update(updatePayload)
-          .eq('id', reservation.id);
-        if (err1) console.error('Error al cancelar reserva por ID:', err1);
-      }
+      const tiendaObjetivoId = reservation.store_id || storeId;
 
-      if (targetPin) {
+      if (isValidUUID) {
+        let qId = supabase.from('reservations').update(updatePayload).eq('id', reservation.id);
+        if (tiendaObjetivoId) qId = qId.eq('store_id', tiendaObjetivoId);
+        const { error: err1 } = await qId;
+        if (err1) console.error('Error al cancelar reserva por ID:', err1);
+      } else if (targetPin && tiendaObjetivoId) {
         const { error: err2 } = await supabase
           .from('reservations')
           .update(updatePayload)
-          .eq('pin_code', targetPin);
+          .eq('pin_code', targetPin)
+          .eq('store_id', tiendaObjetivoId);
         if (err2) console.error('Error al cancelar reserva por PIN:', err2);
       }
 
-      // Si se había marcado como "ultimo_par", reactivar el producto para que vuelva al catálogo
-      const isUltimoPar = reservation.payment_type === 'ultimo_par' || reservation.status === 'ultimo_par';
       const prodId = reservation.product_id || (reservation as any).products?.id;
-
-      if (prodId) {
-        if (isUltimoPar) {
-          await supabase
-            .from('products')
-            .update({ is_active: true })
-            .eq('id', prodId);
-        }
-        if (reservation.store_id) {
-          await supabase
-            .from('store_products')
-            .update({ is_active: true, stock: 1 })
-            .eq('store_id', reservation.store_id)
-            .eq('product_id', prodId);
-        }
+      if (prodId && tiendaObjetivoId) {
+        await supabase
+          .from('store_products')
+          .update({ is_active: true, stock: 1 })
+          .eq('store_id', tiendaObjetivoId)
+          .eq('product_id', prodId);
       }
 
       if (storeId) {
@@ -565,16 +531,7 @@ export default function OwnerDashboard() {
         }
         let { data: dbMatch } = await query.order('created_at', { ascending: false }).maybeSingle();
 
-        // 2. Si no encontró restringiendo a storeId, buscar por PIN en toda la tabla reservations
-        if (!dbMatch) {
-          const { data: globalMatch } = await supabase
-            .from('reservations')
-            .select('*')
-            .eq('pin_code', cleanPin)
-            .order('created_at', { ascending: false })
-            .maybeSingle();
-          if (globalMatch) dbMatch = globalMatch;
-        }
+        // Se mantiene el aislamiento estricto por storeId para no cruzar reservas de otra tienda
 
         if (dbMatch) {
           target = {
@@ -646,36 +603,27 @@ export default function OwnerDashboard() {
 
         let errorResult: any = null;
         if (isValidUUID) {
+          let qId = supabase.from('reservations').update({ status: 'completed' }).eq('id', target.id);
+          if (storeId) qId = qId.eq('store_id', storeId);
+          const { error } = await qId;
+          if (error) errorResult = error;
+        } else if (targetPin && storeId) {
           const { error } = await supabase
             .from('reservations')
             .update({ status: 'completed' })
-            .eq('id', target.id);
+            .eq('pin_code', targetPin)
+            .eq('store_id', storeId);
           if (error) errorResult = error;
         }
 
-        if (targetPin) {
-          const { error } = await supabase
-            .from('reservations')
-            .update({ status: 'completed' })
-            .eq('pin_code', targetPin);
-          if (error && !errorResult) errorResult = error;
-        }
-
-        // También marcar cualquier cotización de Megáfono aceptada como completada
-        if (storeId) {
-          try {
-            await supabase
-              .from('megaphone_quotes')
-              .update({ status: 'COMPLETED' })
-              .eq('store_id', storeId)
-              .eq('status', 'ACCEPTED_BY_BUYER');
-          } catch {
-            await supabase
-              .from('megaphone_quotes')
-              .update({ status: 'REJECTED' })
-              .eq('store_id', storeId)
-              .eq('status', 'ACCEPTED_BY_BUYER');
-          }
+        // Cerrar únicamente la cotización de Megáfono correspondiente a este PIN
+        if (storeId && targetPin) {
+          await supabase
+            .from('megaphone_quotes')
+            .update({ status: 'COMPLETED' })
+            .eq('store_id', storeId)
+            .eq('pin_code', targetPin)
+            .eq('status', 'ACCEPTED_BY_BUYER');
         }
 
         // Disparar evento para clientes en la misma máquina o ventana
@@ -705,19 +653,17 @@ export default function OwnerDashboard() {
 
       let errorResult: any = null;
       if (isValidUUID) {
-        const { error } = await supabase
-          .from('reservations')
-          .update({ status: 'completed' })
-          .eq('id', reservation.id);
+        let qId = supabase.from('reservations').update({ status: 'completed' }).eq('id', reservation.id);
+        if (storeId) qId = qId.eq('store_id', storeId);
+        const { error } = await qId;
         if (error) errorResult = error;
-      }
-
-      if (targetPin) {
+      } else if (targetPin && storeId) {
         const { error } = await supabase
           .from('reservations')
           .update({ status: 'completed' })
-          .eq('pin_code', targetPin);
-        if (error && !errorResult) errorResult = error;
+          .eq('pin_code', targetPin)
+          .eq('store_id', storeId);
+        if (error) errorResult = error;
       }
 
       if (errorResult) {

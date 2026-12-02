@@ -175,7 +175,7 @@ export default function RadarMode({
     const deduplicatedList: Product[] = [];
 
     for (const p of products) {
-      const dedupeKey = p.id || `${p.name}-${p.store_id || ''}`;
+      const dedupeKey = p.store_product_id || `${p.id}-${p.store_id || ''}`;
       if (!seenKeys.has(dedupeKey)) {
         seenKeys.add(dedupeKey);
         deduplicatedList.push(p);
@@ -454,7 +454,7 @@ export default function RadarMode({
 
             return (
               <ThanosCard
-                key={product.id}
+                key={product.store_product_id || `${product.id}-${product.store_id || ''}`}
                 intensity={product.stock && product.stock <= 1 ? 'epic' : 'fast'}
               >
                 <GameProductCard

@@ -71,20 +71,19 @@ export default function AuraGameShell({
         (payload: any) => {
           if (payload.new) {
             const updated = payload.new;
+            const coincideRegistroTienda = (p: Product) =>
+              (Boolean(p.store_product_id) && p.store_product_id === updated.id) ||
+              (p.id === updated.product_id && p.store_id === updated.store_id);
+
             if (updated.is_active === false || (updated.stock !== undefined && updated.stock <= 0)) {
-              setProductsList((prev) =>
-                prev.filter(
-                  (p) => p.id !== updated.product_id && p.store_product_id !== updated.id
-                )
-              );
+              setProductsList((prev) => prev.filter((p) => !coincideRegistroTienda(p)));
             } else if (updated.is_active === true && updated.stock > 0) {
               setProductsList((prev) =>
-                prev.map((p) => {
-                  if (p.id === updated.product_id || p.store_product_id === updated.id) {
-                    return { ...p, stock: updated.stock, price: updated.price || p.price };
-                  }
-                  return p;
-                })
+                prev.map((p) =>
+                  coincideRegistroTienda(p)
+                    ? { ...p, stock: updated.stock, price: updated.price || p.price }
+                    : p
+                )
               );
             }
           }
