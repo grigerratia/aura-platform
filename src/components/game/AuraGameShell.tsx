@@ -101,6 +101,19 @@ export default function AuraGameShell({
   // Modo de navegación activo (Portal, Radar, Relámpago, Manadas, Pases)
   const [activeMode, setActiveMode] = useState<GameMode>('portal');
 
+  const [manadaDeepLinkId, setManadaDeepLinkId] = useState<string | null>(null);
+
+  // Detectar enlace compartido directo a una Manada (?manada=<uuid>)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const manadaId = params.get('manada');
+    if (manadaId) {
+      setManadaDeepLinkId(manadaId);
+      setActiveMode('manadas');
+    }
+  }, []);
+
   // Estado del producto seleccionado para el Bottom Sheet
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
 
@@ -407,6 +420,15 @@ export default function AuraGameShell({
               stores={storesList}
               onSelectProduct={(p) => setSelectedProduct(p)}
               tasa={initialTasa}
+              initialManadaGroupId={manadaDeepLinkId}
+              onInitialManadaHandled={() => {
+                setManadaDeepLinkId(null);
+                if (typeof window !== 'undefined') {
+                  const url = new URL(window.location.href);
+                  url.searchParams.delete('manada');
+                  window.history.replaceState({}, '', url.toString());
+                }
+              }}
             />
           ) : (
             <PasesMode
@@ -457,6 +479,11 @@ export default function AuraGameShell({
       <MegaphoneGlobalListener />
       <MegaphoneFloatingCapsule hasActiveReservation={!!activeReservation && !selectedProduct} />
       <MegaphoneRadarPanel bcvRate={initialTasa} />
+      <ManadaUnlockedListener
+        stores={storesList}
+        tasa={initialTasa}
+        onGoToPases={() => setActiveMode('pases')}
+      />
       <WaitlistNotificationListener
         onOpenRestockedProduct={(productoRepuesto) => {
           setProductsList((prev) => {
