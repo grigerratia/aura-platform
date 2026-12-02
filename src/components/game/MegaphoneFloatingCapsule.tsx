@@ -5,12 +5,14 @@ import { motion } from 'framer-motion';
 import { useMegaphoneStore } from '@/store/useMegaphoneStore';
 import { useGameSound } from '@/hooks/useGameSound';
 import { Megaphone, Sparkles, ChevronRight, X, Loader2, CheckCircle2 } from 'lucide-react';
+import { useFeedback } from '@/components/ui/FeedbackProvider';
 
 interface Props {
   hasActiveReservation?: boolean;
 }
 
 export default function MegaphoneFloatingCapsule({ hasActiveReservation = false }: Props) {
+  const { toast, confirm } = useFeedback();
   const { playTap, playSweep } = useGameSound();
   const {
     activeRequest,

@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import QRCodeView from '@/components/QRCodeView';
+import { useFeedback } from '@/components/ui/FeedbackProvider';
 
 interface Props {
   product: Product | null;
@@ -79,6 +80,7 @@ export default function ProductBottomSheet({
   stores = [],
   tasa = 500,
 }: Props) {
+  const { toast, confirm } = useFeedback();
   const { playTap, playUnlockSuccess, playDustSnap, playRadarPing } = useGameSound();
   const { activeReservation, setActiveReservation, clearActiveReservation } = useReservations();
 
@@ -345,11 +347,11 @@ export default function ProductBottomSheet({
   const handleRequestAvailability = async () => {
     if (!product) return;
     if (!currentUserId) {
-      alert('Debes registrarte o iniciar sesión para poder apartar un producto.');
+      toast.info('Inicia sesión para apartar este producto.');
       return;
     }
     if (isUserBlocked) {
-      alert(userBlockReason || 'Tu cuenta está temporalmente suspendida por impago o retraso. Comunícate con soporte de Aura.');
+      toast.error(userBlockReason || 'Cuenta suspendida temporalmente. Contacta a soporte.');
       return;
     }
 
@@ -634,7 +636,7 @@ export default function ProductBottomSheet({
       if (isAura) setSpidiSession(session);
       else setSpidiStoreSession(session);
     } catch (err: any) {
-      alert(err.message || 'Error al conectar con la pasarela de pagos.');
+      toast.error(err.message || 'Error al conectar con la pasarela de pagos.');
     } finally {
       setLoading(false);
     }
@@ -742,7 +744,7 @@ export default function ProductBottomSheet({
     await syncPaymentState();
     setSpidiLoading(false);
     if (!auraAppliedRef.current) {
-      alert('Aún no detectamos el pago en la red bancaria. Si acabas de pagar, espera unos segundos y vuelve a comprobar.');
+      toast.info('Pago aún no detectado. Espera unos segundos y comprueba de nuevo.');
     }
   };
 
@@ -751,7 +753,7 @@ export default function ProductBottomSheet({
     await syncPaymentState();
     setSpidiStoreLoading(false);
     if (!storeAppliedRef.current) {
-      alert('Aún no detectamos el pago a la tienda. Si acabas de pagar, espera unos segundos y vuelve a comprobar.');
+      toast.info('Pago a la tienda aún no detectado. Espera unos segundos y comprueba de nuevo.');
     }
   };
 
@@ -904,7 +906,7 @@ export default function ProductBottomSheet({
       ? `¿Deseas cancelar este apartado? La tarifa de desbloqueo pagada ($${auraUnlockFeeUSD.toFixed(2)} USD) se acreditará de inmediato a tu Billetera Aura.`
       : '¿Deseas cancelar esta solicitud? El producto será liberado para la tienda.';
 
-    if (!confirm(promptMessage)) return;
+    if (!(await confirm({ title: 'Cancelar apartado', message: promptMessage, confirmText: 'Cancelar apartado', danger: true }))) return;
 
     setIsSubmitting(true);
     playTap();
@@ -956,7 +958,7 @@ export default function ProductBottomSheet({
           window.dispatchEvent(new CustomEvent('aura_trust_score_updated'));
         }
 
-        alert(`✓ Apartado cancelado. Se han acreditado $${feeToRefund.toFixed(2)} USD a tu Billetera Aura.`);
+        toast.success(`Apartado cancelado. ${feeToRefund.toFixed(2)} acreditados a tu Billetera.`);
       } else {
         const fullUpdate = {
           status: 'cancelled',
@@ -975,7 +977,7 @@ export default function ProductBottomSheet({
           await supabase.from('reservations').update(fullUpdate).eq('pin_code', targetPin);
         }
 
-        alert('Has cancelado la solicitud. El producto ha sido liberado.');
+        toast.info('Solicitud cancelada. Producto liberado.');
       }
     } catch (err: any) {
       console.warn('Error cancelando reserva:', err);
@@ -1013,11 +1015,11 @@ export default function ProductBottomSheet({
     e.preventDefault();
     if (!product || !activeRes) return;
     if (!pagoMovilRef.trim() && !spidiStorePaid) {
-      alert('Por favor realiza el pago del abono a la tienda con SPIDI o ingresa el número de referencia.');
+      toast.info('Completa el pago con SPIDI o ingresa la referencia.');
       return;
     }
     if (!spidiPaid && !payAuraWithWallet && !pagoMovilAuraRef.trim()) {
-      alert('Por favor completa el arancel de desbloqueo a Aura.');
+      toast.info('Completa el arancel de desbloqueo.');
       return;
     }
 
@@ -1882,7 +1884,7 @@ export default function ProductBottomSheet({
                       type="button"
                       onClick={() => {
                         if (!spidiPaid && !payAuraWithWallet && !pagoMovilAuraRef.trim()) {
-                          alert('Completa el pago del arancel con SPIDI, tu Billetera o ingresa la referencia de transferencia.');
+                          toast.info('Completa el arancel con SPIDI, tu Billetera o referencia.');
                           return;
                         }
                         playTap();
@@ -2351,10 +2353,10 @@ export default function ProductBottomSheet({
                         selectedSize: selectedVariant || 'Estándar',
                         frozenPriceUsd: auraPrice,
                       });
-                      alert(`¡Listo! Quedaste en el puesto #${item.position} de la lista de espera para ${product.name}. Te avisaremos al instante en la app apenas ${storeName} reponga stock.`);
+                      toast.success(`En lista de espera (#${item.position}). Te avisaremos cuando haya stock.`);
                       handleClose();
                     } catch {
-                      alert('No se pudo registrar en la lista de espera. Intenta de nuevo.');
+                      toast.error('No se pudo registrar en la lista de espera.');
                     } finally {
                       setIsSubmitting(false);
                     }

@@ -21,6 +21,7 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import QRCodeView from '@/components/QRCodeView';
+import { useFeedback } from '@/components/ui/FeedbackProvider';
 
 interface Props {
   onOpenWallet: () => void;
@@ -29,6 +30,7 @@ interface Props {
 }
 
 export default function PasesMode({ onOpenWallet, onExploreRadar, tasa = 0 }: Props) {
+  const { toast, confirm } = useFeedback();
   const { removeActiveReservation } = useReservations();
   const { playTap } = useGameSound();
 
@@ -321,7 +323,7 @@ export default function PasesMode({ onOpenWallet, onExploreRadar, tasa = 0 }: Pr
       ? `¿Deseas cancelar este apartado? La tarifa del 5% que pagaste se acreditará de inmediato a tu Billetera Aura.`
       : `¿Deseas cancelar esta reserva (#${targetPin})? El producto quedará disponible nuevamente para la tienda.`;
 
-    if (!confirm(promptMsg)) return;
+    if (!(await confirm({ title: 'Confirmar', message: promptMsg, danger: true }))) return;
 
     try {
       const updateData = isStep1Paid
@@ -361,9 +363,7 @@ export default function PasesMode({ onOpenWallet, onExploreRadar, tasa = 0 }: Pr
         const feeToRefund = Number(
           res.unlock_fee_usd || (Number(res.price_usd || 0) * 0.05).toFixed(2)
         );
-        alert(
-          `✓ Reserva cancelada. Se han acreditado $${feeToRefund.toFixed(2)} USD a tu Billetera Aura.`
-        );
+        toast.info(`✓ Reserva cancelada. Se han acreditado $${feeToRefund.toFixed(2)} USD a tu Billetera Aura.`);
       }
     } catch {}
 

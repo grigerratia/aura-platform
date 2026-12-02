@@ -1,5 +1,6 @@
 'use client';
 
+import { useFeedback } from '@/components/ui/FeedbackProvider';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
 import { Store, MegaphoneRequest } from '@/types';
@@ -40,6 +41,7 @@ export default function MegaphoneMerchantWidget({
   onQuoteSubmitted,
   onNavigateToReservations,
 }: MegaphoneMerchantWidgetProps) {
+  const { toast } = useFeedback();
   const { playTap, playAlertChime, playUnlockSuccess } = useGameSound();
 
   const [requests, setRequests] = useState<(MegaphoneRequest & { alreadyQuoted?: boolean })[]>([]);
@@ -280,7 +282,7 @@ export default function MegaphoneMerchantWidget({
     if (!file) return;
 
     if (!file.type.startsWith('image/')) {
-      alert('Por favor selecciona una imagen válida.');
+      toast.error('Selecciona una imagen válida.');
       return;
     }
 

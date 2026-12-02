@@ -5,6 +5,7 @@ import { Product, Store } from '@/types';
 import { joinProductWaitlist } from '@/lib/reservations';
 import { supabase } from '@/lib/supabase';
 import { X, Users, Clock, CheckCircle2, Loader2, Sparkles } from 'lucide-react';
+import { useFeedback } from '@/components/ui/FeedbackProvider';
 
 interface Props {
   product: Product;
@@ -14,6 +15,7 @@ interface Props {
 }
 
 export default function WaitlistModal({ product, store, isOpen, onClose }: Props) {
+  const { toast } = useFeedback();
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
   const [userId, setUserId] = useState<string | null>(null);
@@ -59,7 +61,7 @@ export default function WaitlistModal({ product, store, isOpen, onClose }: Props
   const handleJoin = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!customerName.trim() || !customerPhone.trim()) {
-      alert('Por favor ingresa tu nombre y WhatsApp para avisarte.');
+      toast.info('Ingresa tu nombre y WhatsApp.');
       return;
     }
 
@@ -84,7 +86,7 @@ export default function WaitlistModal({ product, store, isOpen, onClose }: Props
 
       setSuccessPosition(item.position);
     } catch {
-      alert('Hubo un inconveniente. Intenta de nuevo.');
+      toast.error('No se pudo registrar. Intenta de nuevo.');
     } finally {
       setLoading(false);
     }

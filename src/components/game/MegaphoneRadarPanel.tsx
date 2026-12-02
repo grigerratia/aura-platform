@@ -1,5 +1,6 @@
 'use client';
 
+import { useFeedback } from '@/components/ui/FeedbackProvider';
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { MegaphoneQuote } from '@/types';
@@ -37,6 +38,7 @@ interface MegaphoneRadarPanelProps {
 export default function MegaphoneRadarPanel({
   bcvRate = 1,
 }: MegaphoneRadarPanelProps) {
+  const { toast, confirm } = useFeedback();
   const { playTap, playSweep, playUnlockSuccess, playRadarPing } = useGameSound();
 
   const {

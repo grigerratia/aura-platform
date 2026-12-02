@@ -21,6 +21,7 @@ import MegaphoneFloatingCapsule from './MegaphoneFloatingCapsule';
 import MegaphoneRadarPanel from './MegaphoneRadarPanel';
 import WaitlistNotificationListener from './WaitlistNotificationListener';
 import ManadaUnlockedListener from './ManadaUnlockedListener';
+import { useFeedback } from '@/components/ui/FeedbackProvider';
 
 interface Props {
   initialProducts: Product[];
@@ -33,6 +34,7 @@ export default function AuraGameShell({
   initialStores,
   initialTasa = 500.0,
 }: Props) {
+  const { toast } = useFeedback();
   const { activeReservation, clearActiveReservation, setActiveReservation } = useReservations();
   const { playUnlockSuccess, playAlertChime } = useGameSound();
 
@@ -305,14 +307,14 @@ export default function AuraGameShell({
       else if (status === 'ATTENDED_NO_SALE') {
         isHandled = true;
         playAlertChime();
-        alert('Mostrador: Se confirmó tu visita al local. El producto fue liberado y tu abono fue acreditado a tu Billetera Aura.');
+        toast.info('Visita confirmada. Tu abono se acreditó a tu Billetera Aura.');
         clearActiveReservation(resId || targetPin);
       }
 
       // 3. AGOTADO / CANCELADO EN MOSTRADOR
       else if (status === 'cancelled' || status === 'cancelada' || status === 'REJECTED_OUT_OF_STOCK') {
         isHandled = true;
-        alert('Mostrador: El comercio notificó que este producto se acaba de agotar en estante.');
+        toast.error('El comercio agotó este producto en estante.');
         clearActiveReservation(resId || targetPin);
       }
 
