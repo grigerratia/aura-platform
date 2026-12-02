@@ -1,5 +1,6 @@
 'use client';
 
+import { useFeedback } from '@/components/ui/FeedbackProvider';
 import React, { useState, useEffect, useMemo } from 'react';
 import { supabase } from '@/lib/supabase';
 import {
@@ -49,6 +50,7 @@ const PRESET_BLOCK_REASONS = [
 ];
 
 export default function TabUsers({ profilesList = [], onRefresh }: { profilesList?: any[]; onRefresh?: () => void }) {
+  const { toast, confirm } = useFeedback();
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState('');
@@ -130,7 +132,7 @@ export default function TabUsers({ profilesList = [], onRefresh }: { profilesLis
 
   // Desbloquear usuario
   const handleUnblockUser = async (user: UserProfile) => {
-    if (!confirm(`¿Estás seguro de reactivar la cuenta de ${user.full_name || 'este usuario'}?`)) {
+    if (!(await confirm({ title: 'Reactivar cuenta', message: `¿Reactivar la cuenta de ${user.full_name || 'este usuario'}?`, confirmText: 'Reactivar' }))) {
       return;
     }
 

@@ -1,5 +1,6 @@
 'use client';
 
+import { useFeedback } from '@/components/ui/FeedbackProvider';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useRouter } from 'next/navigation';
@@ -21,6 +22,7 @@ import Link from 'next/link';
 import MegaphoneMerchantWidget from '@/components/merchant/MegaphoneMerchantWidget';
 
 export default function OwnerDashboard() {
+  const { toast, confirm } = useFeedback();
   const router = useRouter();
   const { playAlertChime, playUnlockSuccess, playTap } = useGameSound();
 
@@ -452,13 +454,13 @@ export default function OwnerDashboard() {
         fetchInventory(storeId);
       }
     } catch (err: any) {
-      alert('Error al actualizar reserva: ' + err.message);
+      toast.error('Error al actualizar reserva: ' + err.message);
     }
   };
 
   // Cancelar reserva cuando el cliente se quedó en selección de 3h o 7d por inactividad
   const handleCancelWaitingReservation = async (reservation: Reservation) => {
-    if (!confirm(`¿Deseas cancelar esta solicitud de "${reservation.product_name}" por inactividad del cliente? El producto será liberado para la tienda.`)) {
+    if (!(await confirm({ title: 'Cancelar solicitud', message: `¿Cancelar "${reservation.product_name}" por inactividad? El stock se liberará.`, confirmText: 'Cancelar solicitud', danger: true }))) {
       return;
     }
 
@@ -510,7 +512,7 @@ export default function OwnerDashboard() {
       }
     } catch (err: any) {
       console.error('Error cancelando reserva por inactividad:', err);
-      alert('Error al cancelar la solicitud: ' + err.message);
+      toast.error('Error al cancelar la solicitud: ' + err.message);
     }
   };
 
@@ -638,10 +640,10 @@ export default function OwnerDashboard() {
         if (storeId) fetchReservations(storeId);
       } catch (err: any) {
         console.error('Error al validar PIN:', err);
-        alert('Error inesperado: ' + err.message);
+        toast.error('Error inesperado: ' + err.message);
       }
     } else {
-      alert('PIN no encontrado o ya expirado. Verifica los 4 dígitos.');
+      toast.error('PIN no encontrado o expirado.');
     }
   };
 
@@ -668,7 +670,7 @@ export default function OwnerDashboard() {
 
       if (errorResult) {
         console.error('Error al completar reserva:', errorResult);
-        alert('Error al actualizar reserva: ' + errorResult.message);
+        toast.error('Error al actualizar reserva: ' + errorResult.message);
         return;
       }
 
@@ -676,14 +678,14 @@ export default function OwnerDashboard() {
       if (storeId) fetchReservations(storeId);
     } catch (err: any) {
       console.error('Error completando reserva:', err);
-      alert('Error inesperado: ' + err.message);
+      toast.error('Error inesperado: ' + err.message);
     }
   };
 
   // Candado de Confianza: liberar stock a billetera
   const handleAttendedNoSale = async (res: Reservation) => {
     const feeToRefund = res.unlock_fee_usd && res.unlock_fee_usd > 0 ? res.unlock_fee_usd : 3.00;
-    if (!confirm(`¿El cliente asistió pero no llevó la prenda? Se liberará el stock y se abonarán $${feeToRefund.toFixed(2)} USD a su Billetera Aura.`)) return;
+    if (!(await confirm({ title: 'Liberar stock', message: `¿Liberar stock y acreditar ${feeToRefund.toFixed(2)} a la Billetera del cliente?`, confirmText: 'Liberar stock', danger: true }))) return;
 
     try {
       await supabase
@@ -702,13 +704,13 @@ export default function OwnerDashboard() {
         amountUsd: feeToRefund
       });
 
-      alert(`✓ Stock liberado. Saldo de $${feeToRefund.toFixed(2)} acreditado al cliente.`);
+      toast.success(`Stock liberado. ${feeToRefund.toFixed(2)} acreditados al cliente.`);
       if (storeId) {
         fetchReservations(storeId);
         fetchInventory(storeId);
       }
     } catch (err: any) {
-      alert('Error al liberar stock: ' + err.message);
+      toast.error('Error al liberar stock: ' + err.message);
     }
   };
 
@@ -718,12 +720,12 @@ export default function OwnerDashboard() {
     if (!file) return;
 
     if (!file.type.startsWith('image/')) {
-      alert('Por favor selecciona un archivo de imagen válido (JPG, PNG, WebP).');
+      toast.error('Selecciona una imagen válida (JPG, PNG, WebP).');
       return;
     }
 
     if (file.size > 8 * 1024 * 1024) {
-      alert('La imagen no debe superar los 8MB.');
+      toast.error('La imagen no debe superar los 8MB.');
       return;
     }
 
@@ -749,7 +751,7 @@ export default function OwnerDashboard() {
 
       if (error) {
         console.error('Error al subir imagen a Storage:', error);
-        alert(`No se pudo subir la foto a la nube (${error.message || 'Error de políticas'}). Puedes pegar el enlace directo de la imagen o ejecutar el script SQL de permisos en Supabase.`);
+        toast.error(`No se pudo subir la imagen (${error.message || 'error de permisos'}). Puedes pegar el enlace directo.`);
         return;
       }
 
@@ -761,7 +763,7 @@ export default function OwnerDashboard() {
         setFormData(prev => ({ ...prev, imageUrl: publicData.publicUrl }));
       }
     } catch (err: any) {
-      alert('Error al procesar la imagen: ' + (err.message || 'Error desconocido'));
+      toast.error('Error al procesar la imagen: ' + (err.message || 'desconocido'));
     } finally {
       setUploadingImage(false);
     }
@@ -884,7 +886,7 @@ export default function OwnerDashboard() {
           .eq('id', editingStoreProductId);
         if (spUpdateErr) throw spUpdateErr;
 
-        alert('✓ Producto actualizado exitosamente.');
+        toast.success('Producto actualizado.');
       } else {
         if (!currentProductId) {
           const uniqueSlug = `${formData.name.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-')}-${Date.now().toString(36)}`;
@@ -934,7 +936,7 @@ export default function OwnerDashboard() {
 
         if (spError) throw spError;
 
-        alert(`✓ Producto publicado exitosamente en ${hasDiscount ? 'Ofertas Relámpago' : 'Radar'}${isWholesale ? ' y Manadas' : ''}.`);
+        toast.success(`Publicado en ${hasDiscount ? 'Ofertas Relámpago' : 'Radar'}${isWholesale ? ' y Manadas' : ''}.`);
       }
 
       setIsAdding(false);
@@ -971,7 +973,7 @@ export default function OwnerDashboard() {
       });
       fetchInventory(storeId);
     } catch (error: any) {
-      alert(error.message);
+      toast.error(error.message);
     } finally {
       setLoading(false);
     }
@@ -1071,21 +1073,21 @@ export default function OwnerDashboard() {
   };
 
   const deleteProduct = async (id: string) => {
-    if (!confirm("¿Eliminar este producto de tu vitrina?")) return;
+    if (!(await confirm({ title: 'Eliminar producto', message: '¿Eliminar este producto de tu vitrina?', confirmText: 'Eliminar', danger: true }))) return;
     await supabase.from('store_products').delete().eq('id', id);
     if (storeId) fetchInventory(storeId);
   };
 
   const handleClearInventory = async () => {
     if (!storeId) return;
-    if (!confirm("¿Deseas eliminar todos los productos para comenzar de cero?")) return;
+    if (!(await confirm({ title: 'Vaciar vitrina', message: '¿Eliminar todos los productos para comenzar de cero?', confirmText: 'Eliminar todo', danger: true }))) return;
     setLoading(true);
     try {
       const { error } = await supabase.from('store_products').delete().eq('store_id', storeId);
       if (error) throw error;
       await fetchInventory(storeId);
     } catch (err: any) {
-      alert("Error: " + err.message);
+      toast.error("Error: " + err.message);
     } finally {
       setLoading(false);
     }
@@ -1107,7 +1109,7 @@ export default function OwnerDashboard() {
         .eq('id', storeId);
 
       if (error) throw error;
-      alert("✓ Solicitud enviada con éxito.");
+      toast.success("Solicitud enviada.");
       setShowVerifyModal(false);
       if (store) {
         setStore({
@@ -1119,7 +1121,7 @@ export default function OwnerDashboard() {
         });
       }
     } catch (err: any) {
-      alert("Error: " + err.message);
+      toast.error("Error: " + err.message);
     } finally {
       setVerifyLoading(false);
     }
@@ -1137,11 +1139,11 @@ export default function OwnerDashboard() {
         .eq('id', storeId);
 
       if (error) throw error;
-      alert(`✓ PIN de Mostrador actualizado: ${cleanPin}`);
+      toast.success(`PIN de Mostrador actualizado: ${cleanPin}`);
       setShowPinModal(false);
       if (store) setStore({ ...store, cashier_access_pin: cleanPin });
     } catch (err: any) {
-      alert("Error al actualizar PIN: " + err.message);
+      toast.error("Error al actualizar PIN: " + err.message);
     } finally {
       setPinLoading(false);
     }

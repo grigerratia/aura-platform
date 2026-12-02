@@ -1,5 +1,6 @@
 'use client';
 
+import { useFeedback } from '@/components/ui/FeedbackProvider';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
 import {
@@ -23,6 +24,7 @@ import TabStores from './components/TabStores';
 const INACTIVITY_TIMEOUT_MS = 20 * 60 * 1000; // 20 minutos de inactividad
 
 export default function MasterDashboard() {
+  const { toast } = useFeedback();
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [authChecking, setAuthChecking] = useState<boolean>(true);
   const [vaultKeyInput, setVaultKeyInput] = useState<string>('');
@@ -266,14 +268,14 @@ export default function MasterDashboard() {
         throw new Error(data?.error || 'No se pudo registrar la tienda.');
       }
 
-      alert(`Éxito: Tienda "${formData.store_name}" registrada y vinculada correctamente.`);
+      toast.success(`Tienda "${formData.store_name}" registrada.`);
       setFormData({
         store_name: '', slug: '', owner_whatsapp: '', description: '', aura_plan_id: '', special_plan: '', logo_url: '', banner_url: '',
         owner_mode: 'existing', existing_owner_id: '', owner_full_name: '', owner_email: '', owner_password: '', owner_phone: ''
       });
       setActiveTab('stores');
     } catch (error: any) {
-      alert('Error en el proceso: ' + error.message);
+      toast.error('Error: ' + error.message);
     } finally {
       setLoading(false);
     }
