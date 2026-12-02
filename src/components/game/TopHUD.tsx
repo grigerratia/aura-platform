@@ -94,13 +94,20 @@ export default function TopHUD({
 
     const initAuth = async () => {
       try {
-        // Usar getSession() primero (instantáneo, sin lock, lee almacenamiento local)
-        const { data: { session } } = await supabase.auth.getSession();
+        // Usar getSession() primero y limpiar si el refresh token guardado venció
+        const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+        if (sessionError?.message?.toLowerCase().includes("refresh token")) {
+          await supabase.auth.signOut({ scope: "local" });
+        }
         let currentUser = session?.user || null;
 
-        if (!currentUser) {
-          const { data: userData } = await supabase.auth.getUser();
-          currentUser = userData?.user || null;
+        if (!currentUser && !sessionError) {
+          const { data: userData, error: userError } = await supabase.auth.getUser();
+          if (userError?.message?.toLowerCase().includes("refresh token")) {
+            await supabase.auth.signOut({ scope: "local" });
+          } else {
+            currentUser = userData?.user || null;
+          }
         }
 
         if (!isMounted) return;
