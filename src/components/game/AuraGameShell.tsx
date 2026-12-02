@@ -405,6 +405,7 @@ export default function AuraGameShell({
               products={productsList}
               stores={storesList}
               onSelectProduct={(p) => setSelectedProduct(p)}
+              tasa={initialTasa}
             />
           ) : (
             <PasesMode
