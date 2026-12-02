@@ -1,5 +1,6 @@
 'use client';
 
+import { useFeedback } from '@/components/ui/FeedbackProvider';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
@@ -16,6 +17,7 @@ import Link from 'next/link';
 import MegaphoneMerchantWidget from '@/components/merchant/MegaphoneMerchantWidget';
 
 export default function MostradorPage() {
+  const { toast, confirm } = useFeedback();
   const params = useParams();
   const storeId = params?.store_id as string;
   const router = useRouter();
@@ -326,7 +328,7 @@ export default function MostradorPage() {
 
       await fetchReservations();
     } catch (err: any) {
-      alert('Error actualizando stock: ' + err.message);
+      toast.error('Error actualizando stock: ' + err.message);
     } finally {
       setActionLoading(false);
     }
@@ -334,7 +336,7 @@ export default function MostradorPage() {
 
   // Cancelar reserva cuando el cliente se quedó en selección de 3h o 7d por inactividad
   const handleCancelWaitingReservation = async (reservation: Reservation) => {
-    if (!confirm(`¿Deseas cancelar esta solicitud de "${reservation.product_name}" por inactividad del cliente? El producto será liberado para la tienda.`)) {
+    if (!(await confirm({ title: 'Cancelar solicitud', message: `¿Cancelar "${reservation.product_name}" por inactividad? El stock se liberará.`, confirmText: 'Cancelar solicitud', danger: true }))) {
       return;
     }
 
@@ -383,7 +385,7 @@ export default function MostradorPage() {
       await fetchReservations();
     } catch (err: any) {
       console.error('Error cancelando reserva por inactividad:', err);
-      alert('Error al cancelar la solicitud: ' + err.message);
+      toast.error('Error al cancelar la solicitud: ' + err.message);
     }
   };
 
@@ -450,7 +452,7 @@ export default function MostradorPage() {
       setFoundReservation(found);
       setValidationSuccessMsg(null);
     } else {
-      alert(`No se encontró ninguna reserva activa con el ticket #${clean}.`);
+      toast.error(`No se encontró reserva activa con el ticket #${clean}.`);
     }
   };
 
@@ -461,7 +463,7 @@ export default function MostradorPage() {
       balanceToCharge <= 0
         ? '¿Confirmar entrega del producto? (Ya fue pagado al 100% online)'
         : `¿Confirmar cobro de $${balanceToCharge.toFixed(2)} y entrega del producto?`;
-    if (!confirm(confirmMsg)) return;
+    if (!(await confirm({ title: 'Confirmar entrega', message: confirmMsg, confirmText: 'Confirmar' }))) return;
     setActionLoading(true);
     try {
       const targetPin = reservation.pin_code || reservation.pin;
@@ -526,7 +528,7 @@ export default function MostradorPage() {
       setTicketSearch('');
       await fetchReservations();
     } catch (err: any) {
-      alert('Error completando venta: ' + err.message);
+      toast.error('Error completando venta: ' + err.message);
     } finally {
       setActionLoading(false);
     }
@@ -534,7 +536,7 @@ export default function MostradorPage() {
 
   // Candado de Confianza: Cliente asistió pero no llevó (Liberar Stock a Billetera)
   const handleAttendedNoSale = async (reservation: Reservation) => {
-    if (!confirm("¿El cliente asistió pero no llevó el producto? Se liberará el stock al estante y su abono se acreditará a su Billetera Aura.")) return;
+    if (!(await confirm({ title: 'Liberar stock', message: '¿El cliente asistió sin llevar el producto? Se liberará el stock y su abono pasará a su Billetera.', confirmText: 'Liberar stock', danger: true }))) return;
     setActionLoading(true);
     try {
       await supabase
@@ -559,7 +561,7 @@ export default function MostradorPage() {
       setTicketSearch('');
       await fetchReservations();
     } catch (err: any) {
-      alert('Error al liberar stock: ' + err.message);
+      toast.error('Error al liberar stock: ' + err.message);
     } finally {
       setActionLoading(false);
     }

@@ -1,3 +1,4 @@
+import { FeedbackProvider } from '@/components/ui/FeedbackProvider';
 import type { Metadata } from "next";
 import "./globals.css";
 
@@ -18,7 +19,7 @@ export default function RootLayout({
       className="h-full antialiased"
     >
       <body suppressHydrationWarning className="min-h-full flex flex-col">
-        {children}
+        <FeedbackProvider>{children}</FeedbackProvider>
       </body>
     </html>
   );
