@@ -19,6 +19,7 @@ import { useGameSound } from '@/hooks/useGameSound';
 import MegaphoneGlobalListener from './MegaphoneGlobalListener';
 import MegaphoneFloatingCapsule from './MegaphoneFloatingCapsule';
 import MegaphoneRadarPanel from './MegaphoneRadarPanel';
+import WaitlistNotificationListener from './WaitlistNotificationListener';
 
 interface Props {
   initialProducts: Product[];
@@ -450,10 +451,24 @@ export default function AuraGameShell({
         }}
       />
 
-      {/* 8. EL MEGÁFONO: LISTENER EN SEGUNDO PLANO Y CÁPSULA FLOTANTE NO INTRUSIVA */}
+      {/* 8. EL MEGÁFONO Y NOTIFICACIONES DE LISTA DE ESPERA */}
       <MegaphoneGlobalListener />
       <MegaphoneFloatingCapsule hasActiveReservation={!!activeReservation && !selectedProduct} />
       <MegaphoneRadarPanel bcvRate={initialTasa} />
+      <WaitlistNotificationListener
+        onOpenRestockedProduct={(productoRepuesto) => {
+          setProductsList((prev) => {
+            const yaExiste = prev.some(
+              (p) =>
+                (productoRepuesto.store_product_id && p.store_product_id === productoRepuesto.store_product_id) ||
+                (p.id === productoRepuesto.id && p.store_id === productoRepuesto.store_id)
+            );
+            return yaExiste ? prev : [productoRepuesto, ...prev];
+          });
+          setActiveMode('radar');
+          setSelectedProduct(productoRepuesto);
+        }}
+      />
 
     </div>
   );

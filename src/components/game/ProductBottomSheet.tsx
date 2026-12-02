@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { Product, Store, Reservation, ReservationStatus } from '@/types';
 import { useGameSound } from '@/hooks/useGameSound';
 import { useReservations, recordCompletedPurchase } from '@/store/useReservations';
+import { joinProductWaitlist } from '@/lib/reservations';
 import { supabase } from '@/lib/supabase';
 import Link from 'next/link';
 import {
@@ -2332,12 +2333,33 @@ export default function ProductBottomSheet({
               <div className="space-y-2 pt-2 max-w-sm mx-auto">
                 <button
                   type="button"
-                  onClick={() => {
+                  disabled={isSubmitting}
+                  onClick={async () => {
+                    if (!product) return;
                     playTap();
-                    alert(`¡Anotado en la fila de espera para ${product?.name || 'este producto'}! Te notificaremos apenas el comercio reponga inventario con el mismo precio congelado.`);
-                    handleClose();
+                    setIsSubmitting(true);
+                    try {
+                      const item = await joinProductWaitlist({
+                        productId: product.id,
+                        productName: product.name,
+                        storeId: store?.id || product.store_id || product.storeId || '',
+                        storeProductId: product.store_product_id || null,
+                        storeName,
+                        userId: currentUserId,
+                        customerName: customerName || 'Cliente Aura',
+                        customerPhone: customerPhone || 'Sin teléfono',
+                        selectedSize: selectedVariant || 'Estándar',
+                        frozenPriceUsd: auraPrice,
+                      });
+                      alert(`¡Listo! Quedaste en el puesto #${item.position} de la lista de espera para ${product.name}. Te avisaremos al instante en la app apenas ${storeName} reponga stock.`);
+                      handleClose();
+                    } catch {
+                      alert('No se pudo registrar en la lista de espera. Intenta de nuevo.');
+                    } finally {
+                      setIsSubmitting(false);
+                    }
                   }}
-                  className="w-full bg-gradient-to-r from-amber-600 to-amber-500 text-slate-950 font-black py-3 rounded-xl text-xs transition flex items-center justify-center gap-1.5 shadow-md active:scale-95 cursor-pointer"
+                  className="w-full bg-gradient-to-r from-amber-600 to-amber-500 text-slate-950 font-black py-3 rounded-xl text-xs transition flex items-center justify-center gap-1.5 shadow-md active:scale-95 cursor-pointer disabled:opacity-50"
                 >
                   <Users size={14} />
                   <span>Anotarme en la Fila de Espera (Mismo Precio)</span>

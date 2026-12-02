@@ -1041,11 +1041,24 @@ export default function OwnerDashboard() {
   const handleToggleActive = async (storeProductId: string, currentActive: boolean) => {
     try {
       const nextActive = !currentActive;
-      setProducts(prev => prev.map(p => p.id === storeProductId ? { ...p, is_active: nextActive } : p));
-      
+      const itemActual = products.find((p) => p.id === storeProductId);
+      const stockActual = Number(itemActual?.stock ?? 0);
+      const nuevoStock = nextActive && stockActual <= 0 ? 1 : stockActual;
+
+      setProducts((prev) =>
+        prev.map((p) =>
+          p.id === storeProductId ? { ...p, is_active: nextActive, stock: nuevoStock } : p
+        )
+      );
+
+      const payload: { is_active: boolean; stock?: number } = { is_active: nextActive };
+      if (nextActive && stockActual <= 0) {
+        payload.stock = 1;
+      }
+
       const { error } = await supabase
         .from('store_products')
-        .update({ is_active: nextActive })
+        .update(payload)
         .eq('id', storeProductId);
 
       if (error) {
