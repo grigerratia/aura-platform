@@ -123,19 +123,24 @@ export default function AuraGameShell({
     setBurstTrigger((prev) => prev + 1);
   };
 
-  // Cargar puntaje de confianza inicial (de profiles o localStorage)
+  // Cargar puntaje de confianza y saldo real de Billetera desde Supabase
   useEffect(() => {
-    const loadScore = async () => {
+    const cargarPerfilUsuario = async () => {
       try {
         const { data: { user } } = await supabase.auth.getUser();
         if (user) {
           const { data: profile } = await supabase
             .from('profiles')
-            .select('trust_score')
+            .select('trust_score, wallet_credit_usd')
             .eq('id', user.id)
             .maybeSingle();
-          if (profile?.trust_score) {
-            setCurrentTrustScore(profile.trust_score);
+          if (profile) {
+            if (profile.trust_score !== undefined && profile.trust_score !== null) {
+              setCurrentTrustScore(Number(profile.trust_score));
+            }
+            if (profile.wallet_credit_usd !== undefined && profile.wallet_credit_usd !== null) {
+              setWalletCredit(Number(profile.wallet_credit_usd));
+            }
             return;
           }
         }
@@ -149,19 +154,26 @@ export default function AuraGameShell({
       }
     };
 
-    loadScore();
+    cargarPerfilUsuario();
 
     const handleScoreUpdated = (e: any) => {
       if (e.detail?.score) {
         setCurrentTrustScore(e.detail.score);
-      } else if (typeof window !== 'undefined') {
-        const local = localStorage.getItem('aura_trust_score');
-        if (local) setCurrentTrustScore(Number(local) || 100);
+      } else {
+        cargarPerfilUsuario();
       }
     };
 
+    const handleWalletUpdated = () => {
+      cargarPerfilUsuario();
+    };
+
     window.addEventListener('aura_trust_score_updated', handleScoreUpdated);
-    return () => window.removeEventListener('aura_trust_score_updated', handleScoreUpdated);
+    window.addEventListener('aura_wallet_updated', handleWalletUpdated);
+    return () => {
+      window.removeEventListener('aura_trust_score_updated', handleScoreUpdated);
+      window.removeEventListener('aura_wallet_updated', handleWalletUpdated);
+    };
   }, []);
 
   const lastCelebratedPinRef = useRef<string | null>(null);
@@ -237,33 +249,40 @@ export default function AuraGameShell({
       if (status === 'COMPLETED_IN_STORE' || status === 'completed' || status === 'completada') {
         isHandled = true;
 
-        // Aumentar +10 Puntos de Confianza
-        const newScore = Math.min(200, (currentTrustScore || 100) + 10);
-        setCurrentTrustScore(newScore);
-        if (typeof window !== 'undefined') {
-          localStorage.setItem('aura_trust_score', String(newScore));
+        // Leer puntaje real actualizado por Mostrador (evita sumar +10 dos veces)
+        let puntajeFinal = currentTrustScore || 100;
+        try {
+          const { data: { user } } = await supabase.auth.getUser();
+          if (user) {
+            const { data: prof } = await supabase
+              .from('profiles')
+              .select('trust_score')
+              .eq('id', user.id)
+              .maybeSingle();
+            if (prof?.trust_score !== undefined && prof?.trust_score !== null) {
+              puntajeFinal = Number(prof.trust_score);
+            }
+          } else {
+            puntajeFinal = Math.min(200, puntajeFinal + 10);
+          }
+        } catch {}
 
-          // Guardar en historial de compras completadas (con deduplicación estricta por PIN)
+        setCurrentTrustScore(puntajeFinal);
+        if (typeof window !== 'undefined') {
+          localStorage.setItem('aura_trust_score', String(puntajeFinal));
+
           recordCompletedPurchase({
             ...activeReservation,
             status: 'COMPLETED_IN_STORE',
             completed_at: new Date().toISOString(),
           });
 
-          window.dispatchEvent(new CustomEvent('aura_trust_score_updated', { detail: { score: newScore } }));
+          window.dispatchEvent(
+            new CustomEvent('aura_trust_score_updated', { detail: { score: puntajeFinal } })
+          );
         }
 
-        // Si el usuario está autenticado, actualizar en Supabase
-        try {
-          const { data: { user } } = await supabase.auth.getUser();
-          if (user) {
-            await supabase.from('profiles').update({ trust_score: newScore }).eq('id', user.id);
-          }
-        } catch {}
-
         triggerCelebration(activeReservation);
-
-        // Limpiar reserva activa para apagar el punto parpadeante en dock
         clearActiveReservation(resId || targetPin);
       }
 
@@ -390,6 +409,7 @@ export default function AuraGameShell({
             <PasesMode
               onOpenWallet={() => setIsWalletOpen(true)}
               onExploreRadar={() => setActiveMode('radar')}
+              tasa={initialTasa}
             />
           )}
         </SmokeTransition>

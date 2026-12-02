@@ -10,6 +10,6 @@
 
 ## Sprints Pendientes
 - [x] Sprint 2: Estabilidad multi-tienda, QR real escaneable, saldo `full_95` y `/negocios/registro`
-- [ ] Sprint 3: Eliminar polling agresivo (bajar Egress/Logs), Realtime en `spidi_transactions` y fuga en `PasesMode`
+- [x] Sprint 3: Eliminar polling agresivo (bajar Egress/Logs), Realtime en `spidi_transactions` y fuga en `PasesMode`
 - [ ] Sprint 4: Tabla `product_waitlist` + notificación real al reponer stock, Megáfono y limpieza de legado
 - [ ] Sprint 5: Dividir `ProductBottomSheet.tsx` en subcomponentes

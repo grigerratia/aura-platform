@@ -488,12 +488,8 @@ export default function ProductBottomSheet({
             completed_at: new Date().toISOString(),
           });
 
-          // Aumentar +10 Puntos de Confianza
-          const currentScore = Number(localStorage.getItem('aura_trust_score')) || 100;
-          const newScore = Math.min(200, currentScore + 10);
-          localStorage.setItem('aura_trust_score', String(newScore));
-
-          window.dispatchEvent(new CustomEvent('aura_trust_score_updated', { detail: { score: newScore } }));
+          // Notificar actualización para leer el puntaje real de Supabase sin duplicar suma
+          window.dispatchEvent(new CustomEvent('aura_trust_score_updated'));
           window.dispatchEvent(new CustomEvent('aura_ticket_completed', { detail: { reservation: completedRes } }));
         } catch {}
 
