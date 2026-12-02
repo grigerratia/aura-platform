@@ -3,6 +3,7 @@
 import { Star, X, Truck, ShieldCheck, ArrowRight, Store as StoreIcon } from "lucide-react";
 import Link from "next/link";
 import { Product, Store } from "@/types";
+import { calcularPrecioProducto } from "@/lib/precios";
 
 export interface QuickViewModalProps {
   product: Product | null;
@@ -27,29 +28,13 @@ export function QuickViewModal({
   const isOutOfStock = typeof product.stock === 'number' && product.stock <= 0;
   const isLowStock = typeof product.stock === 'number' && product.stock > 0 && product.stock < 5;
 
-  // Lógica de Precios
-  const hasDbDiscountPercent =
-    typeof (product.discount_percent ?? product.discount_percentage) === 'number' &&
-    (product.discount_percent ?? product.discount_percentage)! > 0;
-  const hasDbSalePrice =
-    typeof product.sale_price === 'number' && product.sale_price < product.price;
-
-  const hasDiscount = hasDbDiscountPercent || hasDbSalePrice || Boolean(product.is_clearance);
-
-  let currentUSD = product.aura_price_usd || product.price;
-  if (hasDbDiscountPercent) {
-    currentUSD = product.price * (1 - (product.discount_percent ?? product.discount_percentage!) / 100);
-  } else if (hasDbSalePrice) {
-    currentUSD = product.sale_price!;
-  }
-
-  const originalPriceUSD = product.regular_price_usd || product.price;
-
-  const displayDiscount = hasDbDiscountPercent
-    ? (product.discount_percent ?? product.discount_percentage!)
-    : hasDiscount && originalPriceUSD > currentUSD
-    ? Math.round(((originalPriceUSD - currentUSD) / originalPriceUSD) * 100)
-    : 0;
+  // Lógica de Precios unificada (sin doble descuento)
+  const {
+    precioActualUsd: currentUSD,
+    precioOriginalUsd: originalPriceUSD,
+    porcentajeDescuento: displayDiscount,
+    tieneDescuento: hasDiscount,
+  } = calcularPrecioProducto(product);
 
   const priceVES = (currentUSD * tasa).toLocaleString("es-VE", {
     minimumFractionDigits: 2,
@@ -265,7 +250,7 @@ export function QuickViewModal({
             <div className="flex items-center justify-between text-[11px] text-slate-400 px-1 pt-0.5">
               <div className="flex items-center gap-1 text-emerald-400 font-medium">
                 <ShieldCheck size={13} />
-                <span>Aparta 7 días con 10%</span>
+                <span>Aparta 7 días con 5%</span>
               </div>
 
               <Link

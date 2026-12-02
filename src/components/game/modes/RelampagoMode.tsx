@@ -60,18 +60,35 @@ export default function RelampagoMode({
     isFavorite: isFavoriteProduct,
   } = useFavoriteProducts();
 
-  // 1. Reloj de Cuenta Regresiva al final del día
-  const [timeLeft, setTimeLeft] = useState({ hours: 4, minutes: 28, seconds: 45 });
+  // 1. Reloj real hasta el cierre del día en Venezuela (America/Caracas)
+  const [timeLeft, setTimeLeft] = useState({ hours: 0, minutes: 0, seconds: 0 });
 
   useEffect(() => {
-    const timer = setInterval(() => {
-      setTimeLeft((prev) => {
-        if (prev.seconds > 0) return { ...prev, seconds: prev.seconds - 1 };
-        if (prev.minutes > 0) return { ...prev, minutes: 59, seconds: 59 };
-        if (prev.hours > 0) return { hours: prev.hours - 1, minutes: 59, seconds: 59 };
-        return { hours: 12, minutes: 0, seconds: 0 };
+    const calcularRestanteHoy = () => {
+      const partes = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'America/Caracas',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: false,
+      }).formatToParts(new Date());
+
+      const h = Number(partes.find((p) => p.type === 'hour')?.value || 0);
+      const m = Number(partes.find((p) => p.type === 'minute')?.value || 0);
+      const s = Number(partes.find((p) => p.type === 'second')?.value || 0);
+
+      const segundosTranscurridos = h * 3600 + m * 60 + s;
+      const segundosRestantes = Math.max(0, 86400 - segundosTranscurridos);
+
+      setTimeLeft({
+        hours: Math.floor(segundosRestantes / 3600),
+        minutes: Math.floor((segundosRestantes % 3600) / 60),
+        seconds: segundosRestantes % 60,
       });
-    }, 1000);
+    };
+
+    calcularRestanteHoy();
+    const timer = setInterval(calcularRestanteHoy, 1000);
     return () => clearInterval(timer);
   }, []);
 
@@ -164,7 +181,7 @@ export default function RelampagoMode({
     // Deduplicación preventiva por ID o Nombre
     const seen = new Set<string>();
     const dedupeProducts = products.filter((p) => {
-      const key = p.id || `${p.name}-${p.store_id || ''}`;
+      const key = p.store_product_id || `${p.id}-${p.store_id || ''}`;
       if (seen.has(key)) return false;
       seen.add(key);
       return true;
@@ -347,7 +364,7 @@ export default function RelampagoMode({
               : 0;
 
             return (
-              <ThanosCard key={product.id} intensity="epic">
+              <ThanosCard key={product.store_product_id || `${product.id}-${product.store_id || ''}`} intensity="epic">
                 <GameProductCard
                   product={product}
                   onSelect={onSelectProduct}

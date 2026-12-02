@@ -5,6 +5,7 @@ import ProductActions from './ProductActions';
 import getDolarTasa from '@/util/getDolarTasa';
 import BackButton from '@/components/ui/BackButton';
 import Header from '@/components/Header';
+import { calcularPrecioProducto } from '@/lib/precios';
 import { Product, Store } from '@/types';
 import Link from 'next/link';
 
@@ -33,7 +34,8 @@ export default async function ProductPage({
       products (*),
       stores (*)
     `)
-    .eq('product_id', productId);
+    .eq('product_id', productId)
+    .eq('is_active', true);
 
   if (storeParam) {
     query = query.eq('store_id', storeParam);
@@ -54,10 +56,16 @@ export default async function ProductPage({
   const product: Product = {
     ...rawProduct,
     id: rawProduct.id || productId,
-    price: storeProduct.price,
+    store_product_id: storeProduct.id,
+    price: Number(storeProduct.price || rawProduct.price || 0),
+    regular_price_usd: rawProduct.regular_price_usd ? Number(rawProduct.regular_price_usd) : Number(storeProduct.price || rawProduct.price || 0),
+    aura_price_usd: rawProduct.aura_price_usd ? Number(rawProduct.aura_price_usd) : Number(storeProduct.price || rawProduct.price || 0),
     stock: storeProduct.stock,
     discount_percent: storeProduct.discount_percent,
     store_id: storeProduct.store_id,
+    category_archetype: rawProduct.category_archetype || rawProduct.archetype || 'RETAIL_STANDARD',
+    variants: rawProduct.variants || [],
+    specs: rawProduct.specs || {},
     sizes: rawProduct.sizes || [],
     is_clearance: (storeProduct.discount_percent && storeProduct.discount_percent >= 20) || false,
     clearance_badge: storeProduct.discount_percent ? `${storeProduct.discount_percent}% OFF` : undefined,
@@ -78,21 +86,13 @@ export default async function ProductPage({
   const isOutOfStock = typeof product.stock === 'number' && product.stock <= 0;
   const isLowStock = typeof product.stock === 'number' && product.stock > 0 && product.stock < 5;
 
-  // Lógica de Precios
-  const hasDbDiscountPercent = typeof (product.discount_percent ?? product.discount_percentage) === 'number' && (product.discount_percent ?? product.discount_percentage)! > 0;
-  const hasDbSalePrice = typeof product.sale_price === 'number' && product.sale_price < product.price;
-  const hasDiscount = hasDbDiscountPercent || hasDbSalePrice || product.is_clearance;
-
-  let currentUSD = product.price;
-  if (hasDbDiscountPercent) {
-    currentUSD = product.price * (1 - (product.discount_percent ?? product.discount_percentage!) / 100);
-  } else if (hasDbSalePrice) {
-    currentUSD = product.sale_price!;
-  }
-
-  const displayDiscount = hasDbDiscountPercent
-    ? (product.discount_percent ?? product.discount_percentage)
-    : (hasDiscount ? Math.round(((product.price - currentUSD) / product.price) * 100) : 0);
+  // Lógica de Precios unificada (sin doble descuento)
+  const {
+    precioActualUsd: currentUSD,
+    precioOriginalUsd: originalPriceUSD,
+    porcentajeDescuento: displayDiscount,
+    tieneDescuento: hasDiscount,
+  } = calcularPrecioProducto(product);
 
   const priceVES = (currentUSD * tasa).toLocaleString("es-VE", {
     minimumFractionDigits: 2,
@@ -184,9 +184,9 @@ export default async function ProductPage({
                     ${currentUSD.toFixed(2)}
                   </span>
                   <span className="text-sm font-bold text-slate-400 uppercase">USD</span>
-                  {hasDiscount && (
+                  {hasDiscount && originalPriceUSD > currentUSD && (
                     <span className="text-base text-slate-500 line-through ml-2">
-                      ${product.price.toFixed(2)}
+                      ${originalPriceUSD.toFixed(2)}
                     </span>
                   )}
                 </div>
@@ -198,7 +198,7 @@ export default async function ProductPage({
 
                 <div className="text-xs text-slate-400 pt-2 border-t border-emerald-950/60 flex items-center gap-2">
                   <ShieldCheck size={16} className="text-[#00ffb2]" />
-                  <span>Apartado garantizado de hasta 7 días con 10% de compromiso. Saldo al retirar en local.</span>
+                  <span>Apartado garantizado de hasta 7 días con 5% de desbloqueo Aura. Saldo al retirar en local.</span>
                 </div>
               </div>
 

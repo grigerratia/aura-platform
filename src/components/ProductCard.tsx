@@ -7,6 +7,7 @@ import { Clock, Eye, Sparkles, Tag, CheckCircle2, Users } from 'lucide-react';
 import ProductBottomSheet from './game/ProductBottomSheet';
 import { QuickViewModal } from './QuickViewModal';
 import WaitlistModal from './WaitlistModal';
+import { calcularPrecioProducto } from '@/lib/precios';
 
 interface Props {
   product: Product;
@@ -19,21 +20,14 @@ export function ProductCard({ product, tasa, store }: Props) {
   const [isWaitlistOpen, setIsWaitlistOpen] = useState(false);
   const [isQuickViewOpen, setIsQuickViewOpen] = useState(false);
 
-  // Lógica de Precios
-  const hasDbDiscountPercent = typeof (product.discount_percent ?? product.discount_percentage) === 'number' && (product.discount_percent ?? product.discount_percentage)! > 0;
-  const hasDbSalePrice = typeof product.sale_price === 'number' && product.sale_price < product.price;
-  const hasDiscount = hasDbDiscountPercent || hasDbSalePrice || product.is_clearance;
-
-  let currentUSD = product.price;
-  if (hasDbDiscountPercent) {
-    currentUSD = product.price * (1 - (product.discount_percent ?? product.discount_percentage!) / 100);
-  } else if (hasDbSalePrice) {
-    currentUSD = product.sale_price!;
-  }
-
-  const displayDiscount = hasDbDiscountPercent
-    ? (product.discount_percent ?? product.discount_percentage!)
-    : (hasDiscount && product.price > currentUSD ? Math.round(((product.price - currentUSD) / product.price) * 100) : null);
+  // Lógica de Precios unificada (sin doble descuento)
+  const {
+    precioActualUsd: currentUSD,
+    precioOriginalUsd: originalPriceUSD,
+    porcentajeDescuento,
+    tieneDescuento: hasDiscount,
+  } = calcularPrecioProducto(product);
+  const displayDiscount = porcentajeDescuento > 0 ? porcentajeDescuento : null;
 
   const priceVES = (currentUSD * tasa).toLocaleString('es-VE', {
     minimumFractionDigits: 2,
@@ -130,9 +124,9 @@ export function ProductCard({ product, tasa, store }: Props) {
 
           {/* Precios (USD y Bs) */}
           <div className="mt-auto pt-2 border-t border-emerald-950/60">
-            {hasDiscount && product.price > currentUSD && (
+            {hasDiscount && originalPriceUSD > currentUSD && (
               <span className="block text-[11px] text-slate-500 line-through">
-                ${product.price.toFixed(2)} USD
+                ${originalPriceUSD.toFixed(2)} USD
               </span>
             )}
             <div className="flex items-baseline justify-between">

@@ -131,7 +131,7 @@ export default function MegaphoneMerchantWidget({
 
           return {
             ...d,
-            pin_code: pin || matchedRes?.pin_code || '8091',
+            pin_code: pin || matchedRes?.pin_code || '',
             reservation_id: matchedRes?.id || null,
             query_text: reqMap[d.request_id] || 'Artículo Consultado',
             is_completed: matchedRes?.status === 'completed' || matchedRes?.status === 'COMPLETED_IN_STORE',
@@ -153,12 +153,19 @@ export default function MegaphoneMerchantWidget({
       const pinToValidate = quote.pin_code;
       const resId = quote.reservation_id;
 
-      // 1. Actualizar estado de la reserva en Supabase
+      // 1. Actualizar estado de la reserva en Supabase (aislado por store_id)
       if (resId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(resId)) {
-        await supabase.from('reservations').update({ status: 'completed' }).eq('id', resId);
-      }
-      if (pinToValidate && pinToValidate !== 'TICKET') {
-        await supabase.from('reservations').update({ status: 'completed' }).eq('pin_code', pinToValidate);
+        await supabase
+          .from('reservations')
+          .update({ status: 'completed' })
+          .eq('id', resId)
+          .eq('store_id', store.id);
+      } else if (pinToValidate && pinToValidate !== 'TICKET') {
+        await supabase
+          .from('reservations')
+          .update({ status: 'completed' })
+          .eq('pin_code', pinToValidate)
+          .eq('store_id', store.id);
       }
 
       // 2. Actualizar estado de la cotización para archivarla
@@ -805,7 +812,7 @@ export default function MegaphoneMerchantWidget({
             </div>
 
             <a
-              href={`https://wa.me/584120000000?text=${encodeURIComponent(
+              href={`https://wa.me/${(process.env.NEXT_PUBLIC_AURA_SUPPORT_WHATSAPP || '584140857379').replace(/\D/g, '')}?text=${encodeURIComponent(
                 `Hola equipo Aura, soy de la vitrina "${store.name}". Quiero subir al Plan Acelerador ($45/mes) para tener cotizaciones ilimitadas en El Megáfono.`
               )}`}
               target="_blank"

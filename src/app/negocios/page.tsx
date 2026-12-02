@@ -215,13 +215,11 @@ export default function OwnerLogin() {
                 {emailConfirmHelp && (
                   <div className="text-[11px] text-amber-300 mt-2 p-2 bg-amber-950/50 rounded-xl border border-amber-800/60">
                     <p className="font-bold flex items-center gap-1">
-                      <HelpCircle size={13} /> Solución en Supabase:
+                      <HelpCircle size={13} /> ¿Cómo activar tu cuenta?
                     </p>
-                    <ol className="list-decimal list-inside space-y-1 mt-1 text-slate-200">
-                      <li>Entra a tu consola de Supabase &gt; <strong>Authentication &gt; Users</strong>.</li>
-                      <li>Haz clic en los tres puntos de tu usuario y selecciona <strong>&quot;Confirm email&quot;</strong>.</li>
-                      <li>O desactiva <em>&quot;Confirm email&quot;</em> en <strong>Authentication &gt; Providers &gt; Email</strong> para evitar confirmaciones en desarrollo.</li>
-                    </ol>
+                    <p className="mt-1 text-slate-200 leading-relaxed">
+                      Revisa tu bandeja de entrada o carpeta de spam y haz clic en el enlace de confirmación que enviamos a tu correo. Si necesitas ayuda, contacta al soporte de Aura.
+                    </p>
                   </div>
                 )}
               </div>

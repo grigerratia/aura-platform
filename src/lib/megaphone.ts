@@ -3,6 +3,7 @@
 
 import { supabase } from '@/lib/supabase';
 import { MegaphoneRequest, MegaphoneQuote, Store } from '@/types';
+import { AURA_OFFICIAL_CATEGORIES } from '@/lib/categories';
 
 export interface CreateMegaphoneRequestParams {
   userId?: string | null;
@@ -170,7 +171,7 @@ export async function submitMegaphoneQuote(params: SubmitMegaphoneQuoteParams): 
           aura_price_usd: params.priceUsd,
           price: params.priceUsd,
           unlock_fee_usd: Math.round(params.priceUsd * 0.05 * 100) / 100,
-          imageUrl: params.photoUrl || '/aura-logo.png',
+          imageUrl: params.photoUrl || null,
           auto_confirm_stock: true,
           published_at: new Date().toISOString(),
         }])
@@ -349,30 +350,7 @@ export async function acceptMegaphoneQuote(params: AcceptMegaphoneQuoteParams): 
       }
     }
 
-    // Si el auto-seeded no existe o fue eliminado, buscar cualquier producto de esta tienda
-    if (!validProductId && isValidUUID(targetStore.id)) {
-      const { data: spProd } = await supabase
-        .from('store_products')
-        .select('product_id')
-        .eq('store_id', targetStore.id)
-        .limit(1)
-        .maybeSingle();
-      if (spProd?.product_id && isValidUUID(spProd.product_id)) {
-        validProductId = spProd.product_id;
-      }
-    }
-
-    // Si la tienda aún no tiene productos, vincular a cualquier producto existente en la plataforma
-    if (!validProductId) {
-      const { data: anyProd } = await supabase
-        .from('products')
-        .select('id')
-        .limit(1)
-        .maybeSingle();
-      if (anyProd?.id && isValidUUID(anyProd.id)) {
-        validProductId = anyProd.id;
-      }
-    }
+    // Si el producto auto-sembrado no existe, mantener product_id en null (nunca enlazar un producto al azar)
 
     // 5. Registrar reserva activa de 3 horas en la tabla reservations
     let resData: any = null;
@@ -439,7 +417,7 @@ export async function acceptMegaphoneQuote(params: AcceptMegaphoneQuoteParams): 
       name: targetStore.name,
       slug: targetStore.slug,
       address: targetStore.address || targetStore.zone || 'Centro de Cumaná',
-      whatsapp: String(targetStore.whatsapp || '584120000000'),
+      whatsapp: String(targetStore.owner_whatsapp || targetStore.whatsapp || ''),
       logo_url: targetStore.logo_url,
       rating: targetStore.rating || 4.9,
     };
@@ -450,7 +428,7 @@ export async function acceptMegaphoneQuote(params: AcceptMegaphoneQuoteParams): 
       pin_code: resData?.pin_code || pin,
       store_id: targetStore.id,
       store_name: targetStore.name,
-      store_whatsapp: targetStore.whatsapp || '584120000000',
+      store_whatsapp: String(targetStore.owner_whatsapp || targetStore.whatsapp || ''),
       store_address: targetStore.address || targetStore.zone || 'Centro de Cumaná',
       product_id: validProductId || quote.auto_seeded_product_id || null,
       product_name: queryText,
@@ -543,6 +521,20 @@ export async function fetchOpenRequestsForStore(
       .gt('expires_at', now)
       .order('created_at', { ascending: false })
       .limit(20);
+
+    // Filtrar solicitudes por la categoría oficial de la tienda
+    if (categoryId && categoryId.trim()) {
+      const normCat = categoryId.toLowerCase().trim();
+      const catOficial = AURA_OFFICIAL_CATEGORIES.find(
+        (c) =>
+          c.id.toLowerCase() === normCat ||
+          c.name.toLowerCase() === normCat ||
+          c.slug.toLowerCase() === normCat
+      );
+      if (catOficial) {
+        query = query.eq('category_id', catOficial.id);
+      }
+    }
 
     const { data, error } = await query;
     if (error || !data) {

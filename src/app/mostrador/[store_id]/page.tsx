@@ -78,17 +78,17 @@ export default function MostradorPage() {
     try {
       const { data, error } = await supabase
         .from('stores')
-        .select('id, name, slug, logo_url, zone, address, cashier_access_pin, badges, owner_whatsapp')
+        .select('id, name, slug, logo_url, zone, address, badges, owner_whatsapp')
         .eq('id', storeId)
         .maybeSingle();
 
       if (error) throw error;
       if (data) {
         setStore(data as Store);
-        // Verificar si ya tiene sesión en sessionStorage
-        const savedAuth = sessionStorage.getItem(`aura_mostrador_${storeId}`);
-        if (savedAuth === 'true') {
-          setIsAuthenticated(true);
+        const authRes = await fetch(`/api/mostrador/auth?storeId=${encodeURIComponent(storeId)}`, { cache: 'no-store' });
+        if (authRes.ok) {
+          const authData = await authRes.json();
+          if (authData?.authenticated) setIsAuthenticated(true);
         }
       }
     } catch (err) {
@@ -214,25 +214,34 @@ export default function MostradorPage() {
     };
   }, []);
 
-  // Manejar entrada de PIN de Mostrador
-  const handlePinSubmit = (e: React.FormEvent) => {
+  // Manejar entrada de PIN de Mostrador (verificado en servidor con cookie HttpOnly)
+  const handlePinSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const correctPin = store?.cashier_access_pin || '1234';
+    try {
+      const res = await fetch('/api/mostrador/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ storeId, pin: pinAttempt.trim() }),
+      });
 
-    if (pinAttempt.trim() === correctPin.trim()) {
-      setIsAuthenticated(true);
-      sessionStorage.setItem(`aura_mostrador_${storeId}`, 'true');
-      setPinError(false);
-      setPinAttempt('');
-    } else {
+      if (res.ok) {
+        setIsAuthenticated(true);
+        setPinError(false);
+        setPinAttempt('');
+      } else {
+        setPinError(true);
+        setPinAttempt('');
+      }
+    } catch {
       setPinError(true);
-      setPinAttempt('');
     }
   };
 
   // Bloquear el mostrador
-  const handleLock = () => {
-    sessionStorage.removeItem(`aura_mostrador_${storeId}`);
+  const handleLock = async () => {
+    try {
+      await fetch('/api/mostrador/auth', { method: 'DELETE' });
+    } catch {}
     setIsAuthenticated(false);
     setFoundReservation(null);
     setTicketSearch('');
@@ -271,21 +280,22 @@ export default function MostradorPage() {
         await supabase
           .from('reservations')
           .update(updatePayload)
-          .eq('id', reservation.id);
-      }
-
-      if (targetPin) {
+          .eq('id', reservation.id)
+          .eq('store_id', storeId);
+      } else if (targetPin) {
         await supabase
           .from('reservations')
           .update(updatePayload)
-          .eq('pin_code', targetPin);
+          .eq('pin_code', targetPin)
+          .eq('store_id', storeId);
       }
 
-      // Apagar producto en el catálogo si es Amarillo (último par tomado por el cliente) o Rojo (agotado)
+      // Apagar el producto SOLO en el inventario de esta tienda (nunca en el catálogo global)
       if (newStatus === 'ultimo_par' || newStatus === 'cancelled') {
+        const tiendaObjetivoId = reservation.store_id || storeId;
         if (newStatus === 'cancelled') {
           await logLostDemand({
-            storeId: reservation.store_id,
+            storeId: tiendaObjetivoId,
             productId: reservation.product_id,
             productName: reservation.product_name,
             selectedVariant: reservation.selected_size,
@@ -295,45 +305,22 @@ export default function MostradorPage() {
         }
 
         const prodId = reservation.product_id || (reservation as any).products?.id;
+        if (tiendaObjetivoId && prodId) {
+          const { data: desactivado } = await supabase
+            .from('store_products')
+            .update({ is_active: false, stock: 0 })
+            .eq('store_id', tiendaObjetivoId)
+            .eq('product_id', prodId)
+            .select('id');
 
-        // 1. Actualizar tabla products (inactivo y stock/inventario en 0)
-        if (prodId) {
-          const productPayloads = [
-            { is_active: false, stock: 0, status: 'inactive' },
-            { is_active: false, stock: 0 },
-            { is_active: false, stock_quota: 0 },
-            { is_active: false },
-            { status: 'inactive', stock: 0 },
-            { status: 'inactive' },
-          ];
-          for (const payload of productPayloads) {
-            const { error: pErr } = await supabase
-              .from('products')
-              .update(payload)
+          // Fallback si product_id guardaba el id directo de store_products
+          if (!desactivado || desactivado.length === 0) {
+            await supabase
+              .from('store_products')
+              .update({ is_active: false, stock: 0 })
+              .eq('store_id', tiendaObjetivoId)
               .eq('id', prodId);
-            if (!pErr) break;
           }
-        }
-
-        // 2. Actualizar tabla store_products (inventario de la tienda en 0 e inactivo)
-        if (reservation.store_id && prodId) {
-          await supabase
-            .from('store_products')
-            .update({ is_active: false, stock: 0 })
-            .eq('store_id', reservation.store_id)
-            .eq('product_id', prodId);
-        }
-
-        if (prodId) {
-          await supabase
-            .from('store_products')
-            .update({ is_active: false, stock: 0 })
-            .eq('id', prodId);
-
-          await supabase
-            .from('store_products')
-            .update({ is_active: false, stock: 0 })
-            .eq('product_id', prodId);
         }
       }
 
@@ -371,35 +358,26 @@ export default function MostradorPage() {
         const { error: err1 } = await supabase
           .from('reservations')
           .update(updatePayload)
-          .eq('id', reservation.id);
+          .eq('id', reservation.id)
+          .eq('store_id', storeId);
         if (err1) console.error('Error al cancelar reserva por ID:', err1);
-      }
-
-      if (targetPin) {
+      } else if (targetPin) {
         const { error: err2 } = await supabase
           .from('reservations')
           .update(updatePayload)
-          .eq('pin_code', targetPin);
+          .eq('pin_code', targetPin)
+          .eq('store_id', storeId);
         if (err2) console.error('Error al cancelar reserva por PIN:', err2);
       }
 
-      const isUltimoPar = reservation.payment_type === 'ultimo_par' || reservation.status === 'ultimo_par';
+      const tiendaObjetivoId = reservation.store_id || storeId;
       const prodId = reservation.product_id || (reservation as any).products?.id;
-
-      if (prodId) {
-        if (isUltimoPar) {
-          await supabase
-            .from('products')
-            .update({ is_active: true })
-            .eq('id', prodId);
-        }
-        if (reservation.store_id) {
-          await supabase
-            .from('store_products')
-            .update({ is_active: true, stock: 1 })
-            .eq('store_id', reservation.store_id)
-            .eq('product_id', prodId);
-        }
+      if (prodId && tiendaObjetivoId) {
+        await supabase
+          .from('store_products')
+          .update({ is_active: true, stock: 1 })
+          .eq('store_id', tiendaObjetivoId)
+          .eq('product_id', prodId);
       }
 
       await fetchReservations();
@@ -425,6 +403,7 @@ export default function MostradorPage() {
         const resWithProd = await supabase
           .from('reservations')
           .select('*, products(name, imageUrl, archetype)')
+          .eq('store_id', storeId)
           .or(`pin_code.eq.${clean},pin_code.eq.${ticketSearch.trim()}`)
           .order('created_at', { ascending: false })
           .limit(1)
@@ -436,6 +415,7 @@ export default function MostradorPage() {
           const fallback = await supabase
             .from('reservations')
             .select('*')
+            .eq('store_id', storeId)
             .or(`pin_code.eq.${clean},pin_code.eq.${ticketSearch.trim()}`)
             .order('created_at', { ascending: false })
             .limit(1)
@@ -491,14 +471,14 @@ export default function MostradorPage() {
         await supabase
           .from('reservations')
           .update({ status: 'completed' })
-          .eq('id', reservation.id);
-      }
-      
-      if (targetPin) {
+          .eq('id', reservation.id)
+          .eq('store_id', storeId);
+      } else if (targetPin) {
         await supabase
           .from('reservations')
           .update({ status: 'completed' })
-          .eq('pin_code', targetPin);
+          .eq('pin_code', targetPin)
+          .eq('store_id', storeId);
       }
 
       // Si el cliente tiene cuenta de usuario o teléfono registrado en Aura, incrementar su nivel de confianza (+10 puntos)

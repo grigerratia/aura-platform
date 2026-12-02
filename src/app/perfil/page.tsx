@@ -260,7 +260,7 @@ export default function ProfilePage() {
             </span>
             <div className="text-2xl font-black text-white flex items-center gap-2">
               <ShieldCheck size={22} className="text-indigo-400" />
-              <span>{profile.trust_score} / 100</span>
+              <span>{profile.trust_score} pts</span>
             </div>
             <span className="text-[11px] text-indigo-400 font-semibold block">
               {profile.trust_score >= 90 ? '🌟 Cliente Confiable' : 'Puntaje Regular'}

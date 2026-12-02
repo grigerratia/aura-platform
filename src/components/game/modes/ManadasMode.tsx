@@ -1,22 +1,21 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { Product, Store } from '@/types';
 import ThanosCard from '@/components/vfx/ThanosCard';
 import AuroraParticles from '../AuroraParticles';
 import GameControlBar from '../GameControlBar';
+import ManadaJoinModal from '../ManadaJoinModal';
 import { AnimatePresence } from 'framer-motion';
 import {
   Users,
-  Sparkles,
   Flame,
-  Search,
-  X,
-  ArrowRight,
   MapPin,
   Star,
   Heart,
   Compass,
+  CheckCircle2,
+  Sparkles,
 } from 'lucide-react';
 import { useGameSound } from '@/hooks/useGameSound';
 import { matchProductCategory } from '@/lib/categories';
@@ -30,25 +29,32 @@ import {
 import { useFavoriteStores } from '@/store/useFavoriteStores';
 import { useFavoriteProducts } from '@/store/useFavoriteProducts';
 import { matchProductFuzzy } from '@/lib/fuzzySearch';
-import Image from 'next/image';
+import { supabase } from '@/lib/supabase';
+import {
+  GrupoManada,
+  MiembroManada,
+  claveProductoManada,
+  obtenerEstadoManadas,
+} from '@/lib/manadas';
 
 interface Props {
   products: Product[];
   stores?: Store[];
   onSelectProduct: (p: Product) => void;
+  tasa?: number;
 }
 
 export interface ActiveFiltersState {
   near: boolean;
   rating: boolean;
-  favorites: boolean;      // Mis favoritos ❤️
-  followedStores?: boolean; // Vitrinas que sigo 🏪
+  favorites: boolean;
+  followedStores?: boolean;
 }
 
 export default function ManadasMode({
   products,
   stores = [],
-  onSelectProduct,
+  tasa = 500,
 }: Props) {
   const { playTap } = useGameSound();
   const {
@@ -63,7 +69,41 @@ export default function ManadasMode({
     isFavorite: isFavoriteProduct,
   } = useFavoriteProducts();
 
-  // 1. Ubicación del usuario (por defecto Centro de Cumaná, con detección GPS)
+  // Estado real de grupos y participaciones en Supabase
+  const [gruposPorProducto, setGruposPorProducto] = useState<Record<string, GrupoManada>>({});
+  const [miembrosPorGrupo, setMiembrosPorGrupo] = useState<Record<string, MiembroManada>>({});
+  const [productoEnModal, setProductoEnModal] = useState<Product | null>(null);
+
+  const recargarManadas = useCallback(async () => {
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const estado = await obtenerEstadoManadas(session?.user?.id || null);
+      setGruposPorProducto(estado.gruposPorProducto);
+      setMiembrosPorGrupo(estado.miembrosPorGrupo);
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    recargarManadas();
+
+    // Escuchar actualizaciones en vivo de grupos de manada
+    const canal = supabase
+      .channel('manadas_live_groups')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'manada_groups' },
+        () => {
+          recargarManadas();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(canal);
+    };
+  }, [recargarManadas]);
+
+  // Ubicación del usuario
   const [userLocation, setUserLocation] = useState<GeoPoint>(CUMANA_CENTER);
 
   useEffect(() => {
@@ -81,7 +121,6 @@ export default function ManadasMode({
     }
   }, []);
 
-  // 2. Diccionario de tiendas y cálculo de distancias
   const storesMap = useMemo(() => {
     const map = new Map<string, Store>();
     stores.forEach((s) => map.set(s.id, s));
@@ -98,7 +137,6 @@ export default function ManadasMode({
     return distMap;
   }, [stores, userLocation]);
 
-  // 3. Estados de Búsqueda, Categoría y Filtros Multi-Selección (Sin píldoras)
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [searchInputValue, setSearchInputValue] = useState('');
   const [activeQuery, setActiveQuery] = useState('');
@@ -126,46 +164,33 @@ export default function ManadasMode({
     setActiveQuery('');
   };
 
-  // 4. Filtrado y ordenamiento de Manadas
+  // Filtrar EXCLUSIVAMENTE productos reales con venta al mayor habilitada
   const filteredManadaProducts = useMemo(() => {
     const q = activeQuery.trim();
 
-    // Deduplicación preventiva por ID o Nombre
     const seen = new Set<string>();
     const dedupeProducts = products.filter((p) => {
-      const key = p.id || `${p.name}-${p.store_id || ''}`;
+      const key = p.store_product_id || `${p.id}-${p.store_id || ''}`;
       if (seen.has(key)) return false;
       seen.add(key);
       return true;
     });
 
-    let list = dedupeProducts;
-
-    // MANADAS: PRODUCTOS CON VENTA AL MAYOR (Y COMPRAS GRUPALES COLECTIVAS)
-    // Los comercios activan "Venta al mayor" para que sus productos aparezcan en Manadas
-    const wholesaleList = list.filter((p) => {
-      const isWholesale = Boolean(
+    let list = dedupeProducts.filter((p) =>
+      Boolean(
         p.is_wholesale ||
         (p.wholesale_min_units && p.wholesale_min_units > 1) ||
         p.specs?.is_wholesale ||
         (p.specs?.wholesale_min_units && p.specs.wholesale_min_units > 1)
-      );
-      return isWholesale;
-    });
+      )
+    );
 
-    // Si hay productos con venta al mayor activa, mostramos exclusivamente ese catálogo mayorista
-    if (wholesaleList.length > 0) {
-      list = wholesaleList;
-    }
-
-    // Filtro por categoría oficial
     if (selectedCategory !== 'all') {
       list = list.filter((p) =>
         matchProductCategory(p.category, selectedCategory, p.subcategory, p.name)
       );
     }
 
-    // Filtro por búsqueda inteligente y fonética (nombre, descripción, marca, categoría, tienda)
     if (q) {
       list = list.filter((p) => {
         const store = p.store_id ? storesMap.get(p.store_id) : undefined;
@@ -173,8 +198,6 @@ export default function ManadasMode({
       });
     }
 
-    // Filtro Personal Multi-Select: "Mis Favoritos" (❤️) y/o "Vitrinas que sigo" (🏪)
-    // Cuando ambos están activos, se unen (OR): muestra tanto las compras grupales favoritas como las de tiendas seguidas
     if (activeFilters.favorites && activeFilters.followedStores) {
       list = list.filter(
         (p) =>
@@ -187,7 +210,6 @@ export default function ManadasMode({
       list = list.filter((p) => Boolean(p.store_id && favoriteStoreIds.includes(p.store_id)));
     }
 
-    // Filtro MULTI-SELECT 3: "Mejor Atención"
     if (activeFilters.rating) {
       list = list.filter((p) => {
         const store = p.store_id ? storesMap.get(p.store_id) : undefined;
@@ -196,8 +218,14 @@ export default function ManadasMode({
       });
     }
 
-    // Ordenamiento simultáneo
     return list.sort((a, b) => {
+      // Priorizar primero las manadas que ya tienen participantes activos
+      const grupoA = gruposPorProducto[claveProductoManada(a.store_id, a.id)];
+      const grupoB = gruposPorProducto[claveProductoManada(b.store_id, b.id)];
+      const avanceA = grupoA?.current_units || 0;
+      const avanceB = grupoB?.current_units || 0;
+      if (avanceA !== avanceB) return avanceB - avanceA;
+
       const distA = a.store_id ? (storeDistances.get(a.store_id)?.km ?? 999) : 999;
       const distB = b.store_id ? (storeDistances.get(b.store_id)?.km ?? 999) : 999;
       const storeA = a.store_id ? storesMap.get(a.store_id) : undefined;
@@ -216,7 +244,7 @@ export default function ManadasMode({
         return ratingB - ratingA;
       }
 
-      return (b.discount_percent || 0) - (a.discount_percent || 0);
+      return 0;
     });
   }, [
     products,
@@ -227,20 +255,20 @@ export default function ManadasMode({
     favoriteStoreIds,
     storesMap,
     storeDistances,
+    gruposPorProducto,
   ]);
+
+  const grupoModal = productoEnModal
+    ? gruposPorProducto[claveProductoManada(productoEnModal.store_id, productoEnModal.id)]
+    : undefined;
+  const miembroModal = grupoModal ? miembrosPorGrupo[grupoModal.id] : undefined;
 
   return (
     <div className="space-y-3.5 sm:space-y-4 pb-24 select-none">
-      
-      {/* 1. ENCABEZADO COMPACTO CON PARTÍCULAS AURORA Y ESTILO WELCOME PORTAL */}
+      {/* 1. ENCABEZADO */}
       <div className="relative mx-4 rounded-2xl sm:rounded-3xl overflow-hidden bg-[#050b16]/85 backdrop-blur-xl py-3 px-4 sm:py-3.5 sm:px-5 shadow-[0_15px_35px_rgba(0,0,0,0.5)]">
-        {/* Reflejo especular superior de 1px */}
         <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-violet-400/40 to-transparent" />
-
-        {/* Halo de luz ambiental interna */}
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(220px_circle_at_15%_0%,rgba(139,92,246,0.12),transparent_75%)]" />
-
-        {/* Partículas vivas en el fondo del header */}
         <div className="pointer-events-none absolute inset-0 opacity-85 overflow-hidden">
           <AuroraParticles count={18} colors={['#8b5cf6', '#a78bfa', '#06b6d4', '#6366f1', '#c084fc']} />
         </div>
@@ -257,23 +285,23 @@ export default function ManadasMode({
             </h2>
 
             <p className="text-[11px] sm:text-xs font-light text-slate-400 truncate max-w-sm sm:max-w-md hidden sm:block">
-              Únete a otros compradores en la misma tienda para desbloquear precio mayorista.
+              Únete a otros compradores en la misma tienda para desbloquear precio mayorista real.
             </p>
           </div>
 
           <div className="bg-[#030812]/90 backdrop-blur-xl rounded-xl px-3 py-1.5 flex items-center gap-2 shrink-0 shadow-inner">
             <Flame size={15} className="text-violet-400 animate-pulse drop-shadow-[0_0_6px_rgba(139,92,246,0.5)]" />
             <div className="flex flex-col text-right">
-              <span className="text-[9px] uppercase font-light text-slate-400">Meta Grupal</span>
+              <span className="text-[9px] uppercase font-light text-slate-400">En Vivo</span>
               <span className="text-xs font-medium text-slate-200">
-                Precio Mayorista
+                {Object.keys(gruposPorProducto).length} activas
               </span>
             </div>
           </div>
         </div>
       </div>
 
-      {/* 2. BARRA INTEGRADA: BUSCADOR, CATEGORÍAS Y FILTROS EN UNA SOLA FILA */}
+      {/* 2. BARRA INTEGRADA */}
       <GameControlBar
         searchPlaceholder="Buscar manadas, marcas o tiendas..."
         searchValue={searchInputValue}
@@ -292,43 +320,63 @@ export default function ManadasMode({
         accentColor="#8b5cf6"
       />
 
-      {/* 3. CUADRÍCULA DIRECTA: 5 COLUMNAS EN PC, 2 EN MÓVIL (SEPARACIÓN DE 4PX EN MÓVILES) */}
+      {/* 3. CUADRÍCULA DE MANADAS REALES */}
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-1 sm:gap-3 lg:gap-4 px-2 sm:px-4">
         <AnimatePresence mode="popLayout">
-          {filteredManadaProducts.map((product, idx) => {
+          {filteredManadaProducts.map((product) => {
             const store = product.store_id ? storesMap.get(product.store_id) : undefined;
             const distance = product.store_id ? storeDistances.get(product.store_id)?.formatted : undefined;
             const storeRating = store?.rating ?? 4.8;
             const isFavProduct = isFavoriteProduct(product.id);
             const isFollowing = product.store_id ? isFavoriteStore(product.store_id) : false;
 
-            const targetCount = product.wholesale_min_units && product.wholesale_min_units > 1
-              ? product.wholesale_min_units
-              : 6;
-            const joinedCount = (idx % 2 === 0) ? Math.max(1, targetCount - 1) : Math.max(1, Math.floor(targetCount / 2));
-            const remaining = Math.max(1, targetCount - joinedCount);
+            const grupo = gruposPorProducto[claveProductoManada(product.store_id, product.id)];
+            const miParticipacion = grupo ? miembrosPorGrupo[grupo.id] : undefined;
+
+            const targetCount = Math.max(
+              2,
+              Number(grupo?.target_units || product.wholesale_min_units || 6)
+            );
+            const joinedCount = Number(grupo?.current_units || 0);
+            const remaining = Math.max(0, targetCount - joinedCount);
             const progressPercent = Math.min(100, Math.round((joinedCount / targetCount) * 100));
+            const desbloqueadaParaMi = grupo?.status === 'UNLOCKED' && Boolean(miParticipacion?.pin_code);
 
             const regularPrice = product.regular_price_usd || product.price;
             const wholesalePrice = product.wholesale_price_usd || product.aura_price_usd || product.price;
 
             return (
-              <ThanosCard key={product.id} intensity="fast">
+              <ThanosCard
+                key={product.store_product_id || `${product.id}-${product.store_id || ''}`}
+                intensity="fast"
+              >
                 <div
                   onClick={() => {
                     playTap();
-                    onSelectProduct(product);
+                    setProductoEnModal(product);
                   }}
                   className="cursor-pointer group relative flex flex-col justify-between bg-transparent p-0 transition-transform duration-300 hover:scale-[1.01] active:scale-[0.98] select-none"
                 >
                   {/* Imagen y Badges */}
                   <div className="relative w-full aspect-square rounded-2xl overflow-hidden bg-slate-950/80 mb-1.5 shadow-[0_8px_20px_rgba(0,0,0,0.4)]">
-                    <div className="absolute top-2 left-2 z-10 flex items-center gap-1 bg-[#020508]/85 backdrop-blur-md text-violet-300 px-2 py-0.5 rounded-lg text-[10px] font-bold uppercase tracking-wider shadow-md">
-                      <Users size={11} className="text-violet-400" />
-                      <span>Mayor: {targetCount} uds</span>
+                    <div
+                      className={`absolute top-2 left-2 z-10 flex items-center gap-1 bg-[#020508]/85 backdrop-blur-md px-2 py-0.5 rounded-lg text-[10px] font-bold uppercase tracking-wider shadow-md ${
+                        desbloqueadaParaMi ? 'text-[#00ffb2]' : 'text-violet-300'
+                      }`}
+                    >
+                      {desbloqueadaParaMi ? (
+                        <>
+                          <Sparkles size={11} />
+                          <span>PIN #{miParticipacion?.pin_code}</span>
+                        </>
+                      ) : (
+                        <>
+                          <Users size={11} className="text-violet-400" />
+                          <span>Mayor: {targetCount} uds</span>
+                        </>
+                      )}
                     </div>
 
-                    {/* Botón de favorito individual del producto */}
                     <button
                       type="button"
                       title={isFavProduct ? 'Quitar de mis favoritos' : 'Guardar en mis favoritos'}
@@ -346,12 +394,11 @@ export default function ManadasMode({
                     </button>
 
                     {product.imageUrl || product.image_url ? (
-                      <Image
+                      <img
                         src={product.imageUrl || product.image_url || ''}
                         alt={product.name}
-                        fill
-                        sizes="(max-width: 640px) 50vw, (max-width: 1024px) 25vw, 20vw"
-                        className="object-cover group-hover:scale-105 transition-transform duration-500"
+                        loading="lazy"
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                       />
                     ) : (
                       <div className="w-full h-full flex items-center justify-center bg-violet-950/20 text-violet-400 font-bold text-xs">
@@ -425,15 +472,29 @@ export default function ManadasMode({
                       <span className="text-[9px] text-violet-400 font-bold uppercase">/ud al mayor</span>
                     </div>
 
-                    {/* Barra de progreso de la manada */}
+                    {/* Barra de progreso real desde Supabase */}
                     <div className="space-y-0.5 pt-0.5">
                       <div className="flex justify-between items-center text-[9px] text-slate-400">
-                        <span className="text-violet-300 font-medium">{joinedCount}/{targetCount} unidos</span>
-                        <span className="text-slate-500">{remaining === 1 ? '¡Falta 1!' : `Faltan ${remaining}`}</span>
+                        <span className="text-violet-300 font-medium">
+                          {joinedCount}/{targetCount} uds
+                        </span>
+                        <span className="text-slate-500">
+                          {desbloqueadaParaMi
+                            ? '¡Desbloqueada!'
+                            : joinedCount === 0
+                            ? 'Nueva'
+                            : remaining === 1
+                            ? '¡Falta 1!'
+                            : `Faltan ${remaining}`}
+                        </span>
                       </div>
                       <div className="w-full h-1 bg-slate-950 rounded-full overflow-hidden">
                         <div
-                          className="h-full bg-gradient-to-r from-violet-600 via-indigo-500 to-cyan-400 transition-all duration-500"
+                          className={`h-full transition-all duration-500 ${
+                            desbloqueadaParaMi
+                              ? 'bg-[#00ffb2]'
+                              : 'bg-gradient-to-r from-violet-600 via-indigo-500 to-cyan-400'
+                          }`}
                           style={{ width: `${progressPercent}%` }}
                         />
                       </div>
@@ -446,12 +507,30 @@ export default function ManadasMode({
                     onClick={(e) => {
                       e.stopPropagation();
                       playTap();
-                      onSelectProduct(product);
+                      setProductoEnModal(product);
                     }}
-                    className="game-sweep w-full cursor-pointer bg-gradient-to-r from-violet-900/90 via-indigo-700/80 to-purple-800 text-slate-100 font-bold py-1.5 sm:py-2 px-2 rounded-xl text-[11px] sm:text-xs transition flex items-center justify-center gap-1 shadow-sm active:scale-95"
+                    className={`game-sweep w-full cursor-pointer font-bold py-1.5 sm:py-2 px-2 rounded-xl text-[11px] sm:text-xs transition flex items-center justify-center gap-1 shadow-sm active:scale-95 ${
+                      desbloqueadaParaMi
+                        ? 'bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950'
+                        : miParticipacion
+                        ? 'bg-emerald-950/80 border border-emerald-500/40 text-[#00ffb2]'
+                        : 'bg-gradient-to-r from-violet-900/90 via-indigo-700/80 to-purple-800 text-slate-100'
+                    }`}
                   >
-                    <Users size={12} className="text-violet-300" />
-                    <span className="truncate">Unirme a la Manada</span>
+                    {desbloqueadaParaMi || miParticipacion ? (
+                      <CheckCircle2 size={12} />
+                    ) : (
+                      <Users size={12} className="text-violet-300" />
+                    )}
+                    <span className="truncate">
+                      {desbloqueadaParaMi
+                        ? 'Ver mi PIN Mayorista'
+                        : miParticipacion
+                        ? `En Manada (${miParticipacion.units_requested} ud)`
+                        : joinedCount === 0
+                        ? 'Iniciar Manada'
+                        : 'Unirme a la Manada'}
+                    </span>
                   </button>
                 </div>
               </ThanosCard>
@@ -466,19 +545,13 @@ export default function ManadasMode({
               {activeFilters.favorites && activeFilters.followedStores
                 ? 'No encontramos compras grupales de tus favoritos ni de tus vitrinas seguidas'
                 : activeFilters.favorites
-                ? 'No tienes productos en tus favoritos'
+                ? 'No tienes productos mayoristas en tus favoritos'
                 : activeFilters.followedStores
                 ? 'No hay manadas activas de tus vitrinas seguidas'
-                : 'No encontramos compras grupales con estos criterios'}
+                : 'Aún no hay productos con venta al mayor activos con estos filtros'}
             </h4>
             <p className="text-xs text-slate-400 max-w-sm mx-auto font-light">
-              {activeFilters.favorites && activeFilters.followedStores
-                ? 'Guarda compras grupales con el corazón o sigue vitrinas para verlas juntas aquí.'
-                : activeFilters.favorites
-                ? 'Toca el corazón en cualquier producto para guardarlo en tu lista.'
-                : activeFilters.followedStores
-                ? 'Sigue vitrinas comerciales tocando "+ Seguir" para ver sus compras grupales aquí.'
-                : 'Prueba cambiando de categoría, borrando la búsqueda o desactivando filtros.'}
+              Cuando los comercios activen la opción de venta al mayor en su inventario, aparecerán aquí listos para formar Manadas.
             </p>
             {(selectedCategory !== 'all' || activeQuery || !activeFilters.near || activeFilters.rating || activeFilters.favorites || activeFilters.followedStores) && (
               <button
@@ -497,6 +570,16 @@ export default function ManadasMode({
         )}
       </div>
 
+      {/* Modal Real de Compra en Manada */}
+      <ManadaJoinModal
+        producto={productoEnModal}
+        tienda={productoEnModal?.store_id ? storesMap.get(productoEnModal.store_id) : undefined}
+        grupo={grupoModal}
+        miembro={miembroModal}
+        tasa={tasa}
+        onClose={() => setProductoEnModal(null)}
+        onActualizado={recargarManadas}
+      />
     </div>
   );
 }

@@ -111,7 +111,8 @@ export default function GameControlBar({
   const activeFiltersCount =
     (activeFilters.near ? 1 : 0) +
     (activeFilters.rating ? 1 : 0) +
-    (activeFilters.favorites ? 1 : 0);
+    (activeFilters.favorites ? 1 : 0) +
+    (activeFilters.followedStores ? 1 : 0);
 
   return (
     <div className="relative px-3 sm:px-5 z-30 select-none">

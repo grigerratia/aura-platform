@@ -1,12 +1,14 @@
-// src/app/pago-fallido/page.tsx
 'use client';
 
 import React, { Suspense } from 'react';
-import { useRouter } from 'next/navigation';
-import { XCircle, ArrowLeft, RefreshCw } from 'lucide-react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { XCircle, ArrowLeft } from 'lucide-react';
 
 function PagoFallidoContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const pin = searchParams.get('pin') || '';
+  const phase = searchParams.get('phase') || '';
 
   return (
     <div className="min-h-screen bg-[#020508] text-white flex flex-col items-center justify-center p-4">
@@ -24,13 +26,22 @@ function PagoFallidoContent() {
           </p>
         </div>
 
+        {pin && (
+          <div className="p-3 bg-[#020508] border border-slate-800 rounded-2xl flex items-center justify-between text-xs font-mono">
+            <span className="text-slate-400">
+              {phase === 'store_payment' ? 'Pago tienda (PIN):' : 'Reserva PIN:'}
+            </span>
+            <span className="text-amber-300 font-bold">#{pin}</span>
+          </div>
+        )}
+
         <div className="space-y-2 pt-2">
           <button
             onClick={() => router.push('/')}
             className="w-full bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold py-3.5 rounded-2xl text-xs sm:text-sm transition flex items-center justify-center gap-2 cursor-pointer border border-slate-700"
           >
             <ArrowLeft size={16} />
-            <span>Regresar a la Tienda</span>
+            <span>Regresar a Aura para reintentar</span>
           </button>
         </div>
 
@@ -44,9 +55,14 @@ function PagoFallidoContent() {
 
 export default function PagoFallidoPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-[#020508] text-white flex items-center justify-center">Cargando...</div>}>
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-[#020508] text-white flex items-center justify-center">
+          Cargando...
+        </div>
+      }
+    >
       <PagoFallidoContent />
     </Suspense>
   );
 }
-

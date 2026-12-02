@@ -33,7 +33,7 @@ export default function TabDashboard({
   stats: DashboardStats;
   onNavigateTab?: (tab: string) => void;
 }) {
-  const gmv = stats.totalGMV || (stats.mrr ? stats.mrr * 12 : 14500);
+  const gmv = Number(stats.totalGMV || 0);
   const pendingCount = stats.pendingPaymentsCount || 0;
   const pendingUSD = stats.pendingPaymentsUSD || 0;
 

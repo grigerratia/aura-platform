@@ -142,8 +142,19 @@ export default function BusinessRegisterPage() {
     setLoading(true);
 
     try {
-      // 1. Limpieza de números de teléfono
+      // 1. Limpieza de números de teléfono y validación previa de slug único
       const cleanPhone = formData.owner_whatsapp.replace(/\D/g, '');
+      const slugLimpio = formData.slug.trim().toLowerCase();
+
+      const { data: slugExistente } = await supabase
+        .from('stores')
+        .select('id')
+        .eq('slug', slugLimpio)
+        .maybeSingle();
+
+      if (slugExistente) {
+        throw new Error('Ese enlace público (slug) ya está en uso por otra tienda. Elige uno diferente.');
+      }
 
       // 2. Obtener o crear usuario en Supabase Auth
       let userId = '';
@@ -192,32 +203,52 @@ export default function BusinessRegisterPage() {
         }
       }
 
-      // 3. Crear la Tienda en la tabla `stores` (solo con columnas existentes en el schema)
-      const locationSummary = [
-        formData.description.trim(),
-        formData.zone ? `Zona: ${formData.zone}` : '',
-        formData.address ? `Dir: ${formData.address}` : '',
-        formData.reference_point ? `Ref: ${formData.reference_point}` : '',
-        formData.schedule ? `Horario: ${formData.schedule}` : ''
-      ].filter(Boolean).join(' • ');
+      // 3. Crear la Tienda guardando ubicación, insignias y datos de Pago Móvil en sus columnas reales
+      const insigniasTienda: string[] = [];
+      if (formData.accepts_cashea) insigniasTienda.push('Acepta Cashea');
+      if (formData.accepts_pos) insigniasTienda.push('Punto de Venta');
+      if (formData.accepts_pago_movil) insigniasTienda.push('Pago Móvil');
+      if (formData.accepts_usd_cash) insigniasTienda.push('Efectivo / Divisas');
+      if (formData.has_delivery) insigniasTienda.push('Delivery Local');
 
+      const datosPagoMovil = formData.pm_phone.trim()
+        ? {
+            bank: formData.pm_bank.trim(),
+            phone: formData.pm_phone.replace(/\D/g, ''),
+            id_doc: formData.pm_id.trim(),
+          }
+        : {};
+
+      const descripcionTienda =
+        formData.description.trim() ||
+        `Vitrina comercial de ${formData.store_name.trim()} en ${formData.zone}.`;
+
+      const pinMostradorInicial = String(Math.floor(1000 + Math.random() * 9000));
       const coords = getStoreCoordinates({ zone: formData.zone, name: formData.store_name });
 
       const storePayload = {
         name: formData.store_name.trim(),
-        slug: formData.slug.trim(),
+        slug: slugLimpio,
         owner_id: userId,
-        owner_whatsapp: Number(cleanPhone) || null,
-        description: locationSummary || `Vitrina comercial de ${formData.store_name} en Cumaná.`,
+        owner_whatsapp: cleanPhone || null,
+        description: descripcionTienda,
         category: formData.category_name,
+        zone: formData.zone,
+        address: formData.address.trim(),
+        reference_point: formData.reference_point.trim() || null,
+        schedule: formData.schedule.trim(),
+        rif: formData.rif.trim() || null,
+        badges: insigniasTienda,
+        pago_movil_info: datosPagoMovil,
+        has_delivery: Boolean(formData.has_delivery),
         latitude: coords.latitude,
         longitude: coords.longitude,
-        rating: 4.85,
-        reviews_count: 1,
+        rating: 5.0,
+        reviews_count: 0,
         plan_tier: formData.plan_tier,
         subscription_status: 'TRIAL',
-        verification_status: 'VERIFIED',
-        cashier_access_pin: '1234',
+        verification_status: 'DRAFT_UNVERIFIED',
+        cashier_access_pin: pinMostradorInicial,
         rif_or_id_number: formData.rif.trim() || formData.owner_id_doc.trim() || null
       };
 
@@ -232,10 +263,10 @@ export default function BusinessRegisterPage() {
         console.warn('Fallo inserción completa, reintentando con campos mínimos:', storeError);
         const minimalStorePayload = {
           name: formData.store_name.trim(),
-          slug: formData.slug.trim(),
+          slug: slugLimpio,
           owner_id: userId,
-          owner_whatsapp: Number(cleanPhone) || null,
-          description: locationSummary || `Vitrina de ${formData.store_name}`,
+          owner_whatsapp: cleanPhone || null,
+          description: descripcionTienda,
           category: formData.category_name
         };
 
@@ -308,7 +339,7 @@ export default function BusinessRegisterPage() {
               Si tu proyecto de Supabase tiene activa la confirmación de email, revisa la bandeja de entrada de <strong>{formData.email}</strong> para activar tu cuenta.
             </p>
             <div className="pt-2 border-t border-slate-700 text-[11px] text-slate-400">
-              💡 <strong>Tip para Desarrollo:</strong> En tu consola de Supabase ve a <em>Authentication &gt; Users</em> y pulsa los tres puntos al lado de tu usuario para presionar <em>&quot;Confirm email&quot;</em> y entrar al instante.
+              Si no ves el correo en 2 minutos, revisa tu carpeta de Spam o Promociones antes de iniciar sesión.
             </div>
           </div>
 

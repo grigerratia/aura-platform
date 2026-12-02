@@ -48,36 +48,25 @@ export default function PurchaseCelebrationModal({
         comment: `Calificación de atención para compra PIN #${reservation.pin || reservation.pin_code}`,
       });
 
-      // 2. Obtener rating y conteo actual de la tienda para calcular nuevo promedio real
+      // 2. Leer el nuevo promedio calculado automaticamente por el trigger SQL
       const { data: storeData } = await supabase
         .from('stores')
         .select('rating, reviews_count')
         .eq('id', reservation.store_id)
-        .single();
+        .maybeSingle();
 
-      const prevRating = Number(storeData?.rating || 5.0);
-      const prevCount = Number(storeData?.reviews_count || 0);
-      const newCount = prevCount + 1;
-      const newAverage = Number((((prevRating * prevCount) + rating) / newCount).toFixed(2));
-
-      // 3. Actualizar tienda con su nuevo promedio real
-      await supabase
-        .from('stores')
-        .update({
-          rating: newAverage,
-          reviews_count: newCount,
-        })
-        .eq('id', reservation.store_id);
+      const nuevoPromedio = Number(storeData?.rating || rating);
+      const nuevoTotal = Number(storeData?.reviews_count || 1);
 
       setRatingSubmitted(true);
 
-      // 4. Notificar a la app para actualizar estrellas en vivo
+      // 3. Notificar a la app para actualizar estrellas en vivo
       window.dispatchEvent(
         new CustomEvent('aura_store_rating_updated', {
           detail: {
             storeId: reservation.store_id,
-            rating: newAverage,
-            reviewsCount: newCount,
+            rating: nuevoPromedio,
+            reviewsCount: nuevoTotal,
           },
         })
       );

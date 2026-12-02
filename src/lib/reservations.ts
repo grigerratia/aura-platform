@@ -242,20 +242,77 @@ ${reservation.selected_size ? `📏 *Variante / Detalle:* ${reservation.selected
   return `https://wa.me/${targetPhone}?text=${encodeURIComponent(message)}`;
 }
 
-// FILA DE ESPERA (Waitlist con prioridad VIP)
+// FILA DE ESPERA REAL (guarda en tabla dedicada product_waitlist y dispara notificación al reponer stock)
 export async function joinProductWaitlist(params: {
   productId: string;
   productName: string;
   storeId: string;
+  storeProductId?: string | null;
   storeName?: string;
+  userId?: string | null;
   customerName: string;
   customerPhone: string;
   selectedSize?: string;
+  frozenPriceUsd?: number;
   isVip?: boolean;
 }): Promise<WaitlistItem> {
   const now = new Date();
+  const isValidUUID = (id?: string | null): id is string =>
+    Boolean(id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id));
+
+  let resolvedUserId = params.userId || null;
+  if (!resolvedUserId) {
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      resolvedUserId = session?.user?.id || null;
+    } catch {}
+  }
+
+  let posicionReal = params.isVip ? 1 : 1;
+  let registroId = `wl_${Date.now()}`;
+
+  try {
+    // Contar personas ya esperando este producto en la tienda
+    if (isValidUUID(params.storeId) && isValidUUID(params.productId)) {
+      const { count } = await supabase
+        .from('product_waitlist')
+        .select('id', { count: 'exact', head: true })
+        .eq('store_id', params.storeId)
+        .eq('product_id', params.productId)
+        .eq('status', 'WAITING');
+      posicionReal = params.isVip ? 1 : (count || 0) + 1;
+    }
+
+    const { data: inserted, error } = await supabase
+      .from('product_waitlist')
+      .insert([{
+        user_id: isValidUUID(resolvedUserId) ? resolvedUserId : null,
+        store_id: isValidUUID(params.storeId) ? params.storeId : null,
+        product_id: isValidUUID(params.productId) ? params.productId : null,
+        store_product_id: isValidUUID(params.storeProductId) ? params.storeProductId : null,
+        product_name: params.productName,
+        store_name: params.storeName || 'Tienda Aliada',
+        customer_name: params.customerName.trim() || 'Cliente Aura',
+        customer_phone: params.customerPhone.trim(),
+        selected_size: params.selectedSize || 'Única',
+        frozen_price_usd: Number(params.frozenPriceUsd || 0),
+        is_vip: Boolean(params.isVip),
+        status: 'WAITING',
+      }])
+      .select('id')
+      .maybeSingle();
+
+    if (error) {
+      console.error('Error guardando en product_waitlist:', error.message);
+    } else if (inserted?.id) {
+      registroId = inserted.id;
+    }
+  } catch (err) {
+    console.warn('Error registrando fila de espera:', err);
+  }
+
   const waitlistItem: WaitlistItem = {
-    id: `wl_${Date.now()}`,
+    id: registroId,
     product_id: params.productId,
     product_name: params.productName,
     store_id: params.storeId,
@@ -265,37 +322,16 @@ export async function joinProductWaitlist(params: {
     selected_size: params.selectedSize,
     is_vip: params.isVip || false,
     created_at: now.toISOString(),
-    position: params.isVip ? 1 : 2, // Prioridad VIP
+    position: posicionReal,
   };
 
-  // Guardamos en localStorage del navegador
   if (typeof window !== 'undefined') {
     try {
       const stored = localStorage.getItem('aura_waitlist_records');
       const list: WaitlistItem[] = stored ? JSON.parse(stored) : [];
       list.push(waitlistItem);
       localStorage.setItem('aura_waitlist_records', JSON.stringify(list));
-    } catch {
-      // Ignorar errores de storage
-    }
-  }
-
-  // Registrar en reservations como demanda
-  try {
-    await supabase.from('reservations').insert([{
-      pin_code: '0000',
-      store_id: params.storeId || null,
-      product_id: params.productId || null,
-      customer_name: `[FILA DE ESPERA${params.isVip ? ' VIP' : ''}] ${params.customerName.trim()}`,
-      customer_phone: params.customerPhone.trim(),
-      selected_size: params.selectedSize || 'Única',
-      total_price: 0,
-      bcv_rate: 1,
-      status: 'pending',
-      expires_at: new Date(Date.now() + 24 * 3600 * 1000).toISOString(),
-    }]);
-  } catch {
-    // Si la DB falla, el registro local persiste
+    } catch {}
   }
 
   return waitlistItem;

@@ -43,6 +43,7 @@ export default function TopHUD({
   } | null>(null);
 
   const [hasStore, setHasStore] = useState(false);
+  const [saldoBilletera, setSaldoBilletera] = useState<number>(walletCreditUSD);
   const [trustScore, setTrustScore] = useState(100);
   const [xp, setXp] = useState(650);
   const maxXp = 1000;
@@ -72,6 +73,9 @@ export default function TopHUD({
             setTrustScore(profileData.trust_score);
             setXp(Math.min(1000, profileData.trust_score * 10));
           }
+          if (profileData.wallet_credit_usd !== undefined && profileData.wallet_credit_usd !== null) {
+            setSaldoBilletera(Number(profileData.wallet_credit_usd));
+          }
         }
 
         // Verificación de Tienda (por store_id / role owner, o en tabla stores)
@@ -94,13 +98,20 @@ export default function TopHUD({
 
     const initAuth = async () => {
       try {
-        // Usar getSession() primero (instantáneo, sin lock, lee almacenamiento local)
-        const { data: { session } } = await supabase.auth.getSession();
+        // Usar getSession() primero y limpiar si el refresh token guardado venció
+        const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+        if (sessionError?.message?.toLowerCase().includes("refresh token")) {
+          await supabase.auth.signOut({ scope: "local" });
+        }
         let currentUser = session?.user || null;
 
-        if (!currentUser) {
-          const { data: userData } = await supabase.auth.getUser();
-          currentUser = userData?.user || null;
+        if (!currentUser && !sessionError) {
+          const { data: userData, error: userError } = await supabase.auth.getUser();
+          if (userError?.message?.toLowerCase().includes("refresh token")) {
+            await supabase.auth.signOut({ scope: "local" });
+          } else {
+            currentUser = userData?.user || null;
+          }
         }
 
         if (!isMounted) return;
@@ -137,7 +148,14 @@ export default function TopHUD({
       setXp(Math.min(1000, s * 10));
     };
 
+    const handleWalletUpdated = () => {
+      supabase.auth.getUser().then(({ data }) => {
+        if (data?.user) loadUserData(data.user.id);
+      });
+    };
+
     window.addEventListener('aura_trust_score_updated', handleScoreUpdated);
+    window.addEventListener('aura_wallet_updated', handleWalletUpdated);
 
     // Escuchar cambios de autenticación sin llamadas bloqueantes en el callback
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
@@ -157,11 +175,13 @@ export default function TopHUD({
       isMounted = false;
       subscription.unsubscribe();
       window.removeEventListener('aura_trust_score_updated', handleScoreUpdated);
+      window.removeEventListener('aura_wallet_updated', handleWalletUpdated);
     };
   }, []);
 
-  // Efecto de brillo al cambiar saldo
+  // Sincronizar prop externa de saldo y efecto de brillo
   useEffect(() => {
+    if (walletCreditUSD > 0) setSaldoBilletera(walletCreditUSD);
     setBalanceGlow(true);
     const t = setTimeout(() => setBalanceGlow(false), 1200);
     return () => clearTimeout(t);
@@ -553,7 +573,7 @@ export default function TopHUD({
                               </span>
                               <div className="flex items-baseline gap-1">
                                 <span className="text-sm font-black text-slate-100 group-hover:text-[#00ffb2] transition-colors">
-                                  ${walletCreditUSD.toFixed(2)}
+                                  ${saldoBilletera.toFixed(2)}
                                 </span>
                                 <span className="text-[10px] text-emerald-400/90 font-bold">USD</span>
                               </div>
@@ -699,7 +719,7 @@ export default function TopHUD({
                     {levelInfo.name}
                   </h3>
                   <span className="text-xs text-slate-400 font-medium">
-                    Reputación: {trustScore} / 100 • {xp} XP
+                    Reputación: {trustScore} pts • {xp} XP
                   </span>
                 </div>
               </div>
