@@ -1,10 +1,24 @@
-import { createClient } from '@/lib/server';
+import { createClient } from '@supabase/supabase-js';
 import { Store, Product } from '@/types';
 import AuraGameShell from '@/components/game/AuraGameShell';
 import getDolarTasa from '@/util/getDolarTasa';
 
-export const dynamic = 'force-dynamic';
-export const revalidate = 0;
+// Caché ISR de 30 segundos: evita golpear Supabase en cada visita o recarga de portada
+export const revalidate = 30;
+
+function crearClientePublico() {
+  return createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL || '',
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '',
+    {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+        detectSessionInUrl: false,
+      },
+    }
+  );
+}
 
 // Elimina columnas sensibles antes de serializar tiendas al navegador
 function sanitizarTiendaPublica(raw: Record<string, unknown>): Store {
@@ -21,19 +35,34 @@ function sanitizarTiendaPublica(raw: Record<string, unknown>): Store {
 }
 
 export default async function HomePage() {
-  const supabase = await createClient();
+  const supabase = crearClientePublico();
 
   const [tasa, { data: storesData }, { data: storeProductsData }] = await Promise.all([
     getDolarTasa(),
-    supabase.from('stores').select('*'),
+    supabase
+      .from('stores')
+      .select('id, name, slug, description, logo_url, banner_url, owner_id, owner_whatsapp, whatsapp, zone, sector_zone, address, reference_point, schedule, badges, verification_status, latitude, longitude, rating, reviews_count, category, plan_tier, created_at'),
     supabase
       .from('store_products')
       .select(`
-        *,
+        id,
+        store_id,
+        product_id,
+        price,
+        stock,
+        discount_percent,
+        is_active,
+        is_wholesale,
+        wholesale_min_units,
+        wholesale_price_usd,
+        has_discount,
+        metadata,
+        created_at,
         products (*)
       `)
       .eq('is_active', true)
-      .limit(500)
+      .gt('stock', 0)
+      .limit(300),
   ]);
 
   const stores: Store[] = (storesData || []).map((s: Record<string, unknown>) =>
@@ -59,14 +88,14 @@ export default async function HomePage() {
     const regularPrice = Number(sp.products?.regular_price_usd || price);
     const discountPercent = Number(sp.discount_percent || sp.products?.discount_percent || sp.products?.discount_percentage || 0);
 
-    let auraPrice = sp.products?.aura_price_usd ? Number(sp.products.aura_price_usd) : price;
+    let auraPrice = sp.products?.aura_price_usd ? Number(sp.products?.aura_price_usd) : price;
     if (discountPercent > 0 && regularPrice <= auraPrice) {
       auraPrice = Number((regularPrice * (1 - discountPercent / 100)).toFixed(2));
     }
 
     const unlockFee = sp.products?.unlock_fee_usd !== undefined
       ? Number(sp.products?.unlock_fee_usd)
-      : Number((auraPrice * 0.10).toFixed(2));
+      : Number((auraPrice * 0.05).toFixed(2));
 
     const isWholesale = Boolean(
       sp.is_wholesale ||
@@ -104,7 +133,7 @@ export default async function HomePage() {
       id: sp.products?.id || sp.id,
       store_id: sp.store_id,
       store_product_id: sp.id,
-      price: price,
+      price,
       regular_price_usd: regularPrice,
       aura_price_usd: auraPrice,
       unlock_fee_usd: unlockFee,
