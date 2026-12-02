@@ -74,7 +74,8 @@ export default function TabPayments({ onBlockUser }: { onBlockUser?: (userId: st
 
       if (data) {
         const formatted: PaymentItem[] = data.map((r: any) => {
-          const fee = Number(r.unlock_fee_usd) || (r.price_usd ? Number((r.price_usd * 0.05).toFixed(2)) : 0);
+          const precioTotal = Number(r.total_price || r.price_usd || 0);
+          const fee = Number(r.unlock_fee_usd) || (precioTotal > 0 ? Number((precioTotal * 0.05).toFixed(2)) : 0);
           const mode: 'radar' | 'relampago' | 'manadas' = r.aura_fee_mode || 
             (r.payment_type?.includes('relampago') ? 'relampago' : r.payment_type?.includes('manada') ? 'manadas' : 'radar');
           
@@ -85,6 +86,7 @@ export default function TabPayments({ onBlockUser }: { onBlockUser?: (userId: st
 
           return {
             ...r,
+            price_usd: precioTotal,
             unlock_fee_usd: fee,
             aura_fee_mode: mode,
             aura_fee_status: status,
@@ -148,8 +150,12 @@ export default function TabPayments({ onBlockUser }: { onBlockUser?: (userId: st
       // Filtro de modalidad
       if (filterMode !== 'all' && p.aura_fee_mode !== filterMode) return false;
 
-      // Filtro de estado
-      if (filterStatus !== 'all' && p.aura_fee_status !== filterStatus) return false;
+      // Filtro de estado (incluye pagos automáticos 'paid' de SPIDI dentro de Aprobados)
+      if (filterStatus === 'approved') {
+        if (p.aura_fee_status !== 'approved' && p.aura_fee_status !== 'paid') return false;
+      } else if (filterStatus !== 'all' && p.aura_fee_status !== filterStatus) {
+        return false;
+      }
 
       // Filtro de búsqueda
       if (search.trim()) {

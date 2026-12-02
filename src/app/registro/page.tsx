@@ -224,23 +224,27 @@ export default function CustomerRegisterPage() {
         trust_score: 100,
       };
 
-      // Intentamos adjuntar los campos extendidos si la tabla ya los tiene
-      try {
-        await supabase
-          .from('profiles')
-          .upsert({
-            ...profilePayload,
-            id_doc: fullIdDoc,
-            zone: formData.favorite_zone,
-            delivery_address: formData.delivery_address.trim(),
-            phone_alt: cleanPhoneAlt,
-            preferred_categories: formData.preferred_categories
-          });
-      } catch (e) {
-        // Fallback seguro a campos estándar
-        await supabase
+      // Intentamos adjuntar los campos extendidos y verificamos el error explícito de Supabase
+      const { error: errorPerfilExtendido } = await supabase
+        .from('profiles')
+        .upsert({
+          ...profilePayload,
+          id_doc: fullIdDoc,
+          zone: formData.favorite_zone,
+          delivery_address: formData.delivery_address.trim(),
+          phone_alt: cleanPhoneAlt,
+          preferred_categories: formData.preferred_categories
+        });
+
+      if (errorPerfilExtendido) {
+        console.warn('Fallback en perfil extendido:', errorPerfilExtendido.message);
+        const { error: errorPerfilBasico } = await supabase
           .from('profiles')
           .upsert(profilePayload);
+
+        if (errorPerfilBasico) {
+          throw new Error('No se pudo guardar tu perfil de usuario: ' + errorPerfilBasico.message);
+        }
       }
 
       setSuccessRegistration(true);
