@@ -20,6 +20,7 @@ import MegaphoneGlobalListener from './MegaphoneGlobalListener';
 import MegaphoneFloatingCapsule from './MegaphoneFloatingCapsule';
 import MegaphoneRadarPanel from './MegaphoneRadarPanel';
 import WaitlistNotificationListener from './WaitlistNotificationListener';
+import ManadaUnlockedListener from './ManadaUnlockedListener';
 
 interface Props {
   initialProducts: Product[];

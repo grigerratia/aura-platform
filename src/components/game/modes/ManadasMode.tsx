@@ -35,6 +35,8 @@ import {
   MiembroManada,
   claveProductoManada,
   obtenerEstadoManadas,
+  obtenerGrupoManadaPorId,
+  formatearTiempoRestanteManada,
 } from '@/lib/manadas';
 
 interface Props {
@@ -42,6 +44,8 @@ interface Props {
   stores?: Store[];
   onSelectProduct: (p: Product) => void;
   tasa?: number;
+  initialManadaGroupId?: string | null;
+  onInitialManadaHandled?: () => void;
 }
 
 export interface ActiveFiltersState {
@@ -55,6 +59,8 @@ export default function ManadasMode({
   products,
   stores = [],
   tasa = 500,
+  initialManadaGroupId = null,
+  onInitialManadaHandled,
 }: Props) {
   const { playTap } = useGameSound();
   const {
@@ -102,6 +108,35 @@ export default function ManadasMode({
       supabase.removeChannel(canal);
     };
   }, [recargarManadas]);
+
+  // Abrir automáticamente la sala si el usuario entró por un enlace de WhatsApp (?manada=<id>)
+  useEffect(() => {
+    if (!initialManadaGroupId || products.length === 0) return;
+    let cancelado = false;
+
+    const abrirDesdeDeepLink = async () => {
+      const grupo = await obtenerGrupoManadaPorId(initialManadaGroupId);
+      if (cancelado || !grupo) return;
+
+      const prod = products.find(
+        (p) => p.id === grupo.product_id && p.store_id === grupo.store_id
+      ) || products.find((p) => p.id === grupo.product_id);
+
+      if (prod) {
+        setGruposPorProducto((prev) => ({
+          ...prev,
+          [claveProductoManada(grupo.store_id, grupo.product_id)]: grupo,
+        }));
+        setProductoEnModal(prod);
+      }
+      onInitialManadaHandled?.();
+    };
+
+    abrirDesdeDeepLink();
+    return () => {
+      cancelado = true;
+    };
+  }, [initialManadaGroupId, products, onInitialManadaHandled]);
 
   // Ubicación del usuario
   const [userLocation, setUserLocation] = useState<GeoPoint>(CUMANA_CENTER);
@@ -472,19 +507,33 @@ export default function ManadasMode({
                       <span className="text-[9px] text-violet-400 font-bold uppercase">/ud al mayor</span>
                     </div>
 
-                    {/* Barra de progreso real desde Supabase */}
-                    <div className="space-y-0.5 pt-0.5">
+                    {/* Barra de progreso real + tiempo restante y avatares */}
+                    <div className="space-y-1 pt-0.5">
                       <div className="flex justify-between items-center text-[9px] text-slate-400">
-                        <span className="text-violet-300 font-medium">
-                          {joinedCount}/{targetCount} uds
+                        <span className="text-violet-300 font-medium flex items-center gap-1">
+                          <span>{joinedCount}/{targetCount} uds</span>
+                          {grupo?.participantes && grupo.participantes.length > 0 && (
+                            <span className="inline-flex -space-x-1">
+                              {grupo.participantes.slice(0, 3).map((part) => (
+                                <span
+                                  key={part.id}
+                                  className="w-3.5 h-3.5 rounded-full bg-violet-600/80 border border-slate-950 text-[7px] font-bold text-white flex items-center justify-center"
+                                >
+                                  {part.iniciales}
+                                </span>
+                              ))}
+                            </span>
+                          )}
                         </span>
-                        <span className="text-slate-500">
+                        <span className="text-slate-400 font-mono">
                           {desbloqueadaParaMi
                             ? '¡Desbloqueada!'
                             : joinedCount === 0
                             ? 'Nueva'
                             : remaining === 1
                             ? '¡Falta 1!'
+                            : grupo?.expires_at
+                            ? formatearTiempoRestanteManada(grupo.expires_at)
                             : `Faltan ${remaining}`}
                         </span>
                       </div>

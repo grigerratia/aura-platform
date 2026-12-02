@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -22,9 +22,16 @@ import {
   Plus,
   ShieldCheck,
   MessageCircle,
+  Zap,
 } from 'lucide-react';
 import { Product, Store, Reservation } from '@/types';
-import { GrupoManada, MiembroManada, unirseAManada, salirDeManada } from '@/lib/manadas';
+import {
+  GrupoManada,
+  MiembroManada,
+  unirseAManada,
+  salirDeManada,
+  formatearTiempoRestanteManada,
+} from '@/lib/manadas';
 import { supabase } from '@/lib/supabase';
 import { useGameSound } from '@/hooks/useGameSound';
 import { useReservations } from '@/store/useReservations';
@@ -58,23 +65,44 @@ export default function ManadaJoinModal({
   const [cargandoAuth, setCargandoAuth] = useState<boolean>(true);
 
   const [unidades, setUnidades] = useState<number>(1);
+  const [varianteSeleccionada, setVarianteSeleccionada] = useState<string>('Estándar');
   const [enviando, setEnviando] = useState<boolean>(false);
   const [copiado, setCopiado] = useState<boolean>(false);
+  const [confirmandoSalida, setConfirmandoSalida] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [grupoLocal, setGrupoLocal] = useState<GrupoManada | undefined>(grupo);
   const [miembroLocal, setMiembroLocal] = useState<MiembroManada | undefined>(miembro);
 
+  // Opciones reales de tallas / variantes del producto
+  const opcionesVariante = useMemo(() => {
+    if (!producto) return [];
+    const primeraVariante = producto.variants?.[0]?.options || [];
+    if (primeraVariante.length > 0) return primeraVariante;
+    if (producto.sizes && producto.sizes.length > 0) return producto.sizes;
+    return [];
+  }, [producto]);
+
+  const etiquetaVariante = producto?.variants?.[0]?.label || 'Talla / Opción';
+
   useEffect(() => {
     setGrupoLocal(grupo);
     setMiembroLocal(miembro);
+    setConfirmandoSalida(false);
+    setErrorMsg(null);
     if (miembro?.units_requested) {
       setUnidades(miembro.units_requested);
     } else {
       setUnidades(1);
     }
-    setErrorMsg(null);
-  }, [producto?.id, grupo, miembro]);
+    if (miembro?.selected_variant) {
+      setVarianteSeleccionada(miembro.selected_variant);
+    } else if (opcionesVariante.length > 0) {
+      setVarianteSeleccionada(opcionesVariante[0]);
+    } else {
+      setVarianteSeleccionada('Estándar');
+    }
+  }, [producto?.id, grupo, miembro, opcionesVariante]);
 
   useEffect(() => {
     if (!producto) return;
@@ -120,29 +148,45 @@ export default function ManadaJoinModal({
 
   const metaUnidades = Math.max(2, Number(grupoLocal?.target_units || producto.wholesale_min_units || 6));
   const unidadesActuales = Number(grupoLocal?.current_units || 0);
+  const unidadesMiasActuales = miembroLocal?.status === 'JOINED' ? Number(miembroLocal.units_requested || 0) : 0;
+  const unidadesDeOtros = Math.max(0, unidadesActuales - unidadesMiasActuales);
+  const cupoMaximoParaMi = Math.max(1, metaUnidades - unidadesDeOtros);
+
   const faltantes = Math.max(0, metaUnidades - unidadesActuales);
   const porcentaje = Math.min(100, Math.round((unidadesActuales / metaUnidades) * 100));
+  const tiempoRestante = formatearTiempoRestanteManada(grupoLocal?.expires_at);
+  const participantes = grupoLocal?.participantes || [];
 
   const precioRegular = Number(producto.regular_price_usd || producto.price || 10);
   const precioMayorista = Number(
     grupoLocal?.wholesale_price_usd || producto.wholesale_price_usd || producto.aura_price_usd || producto.price || 10
   );
   const ahorroPorUnidad = Math.max(0, precioRegular - precioMayorista);
-  const totalMiPedidoUsd = Number((precioMayorista * unidades).toFixed(2));
+  const unidadesClamped = Math.min(unidades, cupoMaximoParaMi);
+  const totalMiPedidoUsd = Number((precioMayorista * unidadesClamped).toFixed(2));
   const totalMiPedidoVes = Math.round(totalMiPedidoUsd * (tasa || 1));
 
   const estaDesbloqueada = grupoLocal?.status === 'UNLOCKED' && Boolean(miembroLocal?.pin_code);
   const yaParticipa = Boolean(miembroLocal && miembroLocal.status === 'JOINED');
+  const completaLaMetaAhora = unidadesDeOtros + unidadesClamped >= metaUnidades;
 
   const nombreTienda = tienda?.name || 'Comercio Mayorista Aura';
   const zonaTienda = tienda?.zone || tienda?.address || 'Cumaná, Sucre';
   const whatsappTienda = String(tienda?.owner_whatsapp || tienda?.whatsapp || '').replace(/\D/g, '');
+
+  const enlaceDirectoManada =
+    typeof window !== 'undefined' && grupoLocal?.id
+      ? `${window.location.origin}/?manada=${grupoLocal.id}`
+      : typeof window !== 'undefined'
+      ? window.location.origin
+      : '';
 
   const manejarUnirse = async () => {
     if (!usuarioId) return;
     playTap();
     setEnviando(true);
     setErrorMsg(null);
+    setConfirmandoSalida(false);
 
     const resultado = await unirseAManada({
       producto,
@@ -150,7 +194,8 @@ export default function ManadaJoinModal({
       usuarioId,
       nombreCliente,
       telefonoCliente,
-      unidades,
+      unidades: unidadesClamped,
+      varianteSeleccionada,
       tasaBcv: tasa,
     });
 
@@ -165,7 +210,6 @@ export default function ManadaJoinModal({
     setMiembroLocal(resultado.miembro);
     onActualizado();
 
-    // Si con este cupo se alcanzó la meta y se generó el PIN, sincronizar directo en Mis Pases
     if (resultado.grupo.status === 'UNLOCKED' && resultado.miembro.pin_code) {
       playUnlockSuccess();
       const totalFinal = Number((precioMayorista * resultado.miembro.units_requested).toFixed(2));
@@ -181,7 +225,10 @@ export default function ManadaJoinModal({
         product_id: producto.id,
         product_name: producto.name,
         product_image: producto.imageUrl || producto.image_url,
-        selected_size: `${resultado.miembro.units_requested} uds al mayor`,
+        selected_size:
+          varianteSeleccionada !== 'Estándar'
+            ? `${varianteSeleccionada} • ${resultado.miembro.units_requested} uds al mayor`
+            : `${resultado.miembro.units_requested} uds al mayor`,
         price_usd: totalFinal,
         total_price: totalFinal,
         unlock_fee_usd: 0,
@@ -205,8 +252,6 @@ export default function ManadaJoinModal({
 
   const manejarSalir = async () => {
     if (!grupoLocal || !usuarioId) return;
-    if (!confirm('¿Deseas liberar tu cupo en esta manada?')) return;
-
     playTap();
     setEnviando(true);
     const ok = await salirDeManada(grupoLocal.id, usuarioId);
@@ -214,6 +259,7 @@ export default function ManadaJoinModal({
 
     if (ok) {
       setMiembroLocal(undefined);
+      setConfirmandoSalida(false);
       onActualizado();
       onClose();
     } else {
@@ -221,11 +267,11 @@ export default function ManadaJoinModal({
     }
   };
 
-  const textoInvitacion = `¡Únete a mi Manada en Aura Cumaná! Estamos comprando "${producto.name}" en ${nombreTienda} a precio mayorista ($${precioMayorista.toFixed(2)} c/u en vez de $${precioRegular.toFixed(2)}). Solo faltan ${faltantes} unidades para desbloquearlo: ${typeof window !== 'undefined' ? window.location.origin : ''}`;
+  const textoInvitacion = `¡Únete a mi Manada en Aura Cumaná! Estamos sacando "${producto.name}" en ${nombreTienda} a $${precioMayorista.toFixed(2)} c/u (precio normal $${precioRegular.toFixed(2)}). Solo faltan ${faltantes} unidad(es). Entra directo aquí: ${enlaceDirectoManada}`;
 
   const copiarInvitacion = () => {
     playTap();
-    navigator.clipboard.writeText(textoInvitacion);
+    navigator.clipboard.writeText(enlaceDirectoManada || textoInvitacion);
     setCopiado(true);
     setTimeout(() => setCopiado(false), 2500);
   };
@@ -283,9 +329,17 @@ export default function ManadaJoinModal({
               <h2 className="text-base sm:text-lg font-black text-white leading-tight line-clamp-2">
                 {producto.name}
               </h2>
-              <div className="flex items-center gap-1 text-[11px] text-slate-400">
-                <MapPin size={11} className="text-emerald-400 shrink-0" />
-                <span className="truncate">{zonaTienda}</span>
+              <div className="flex items-center gap-2 text-[11px] text-slate-400">
+                <span className="flex items-center gap-1 truncate">
+                  <MapPin size={11} className="text-emerald-400 shrink-0" />
+                  <span className="truncate">{zonaTienda}</span>
+                </span>
+                {grupoLocal && !estaDesbloqueada && (
+                  <span className="flex items-center gap-1 text-amber-300 font-mono shrink-0">
+                    <Clock size={11} />
+                    <span>{tiempoRestante}</span>
+                  </span>
+                )}
               </div>
             </div>
           </div>
@@ -304,14 +358,21 @@ export default function ManadaJoinModal({
                 </div>
                 <div>
                   <span className="text-[10px] uppercase tracking-widest text-slate-400 block">
-                    Tu PIN Mayorista en Caja ({miembroLocal.units_requested} uds):
+                    Tu PIN Mayorista en Caja ({miembroLocal.units_requested} uds
+                    {miembroLocal.selected_variant && miembroLocal.selected_variant !== 'Estándar'
+                      ? ` • ${miembroLocal.selected_variant}`
+                      : ''}
+                    ):
                   </span>
                   <span className="font-mono text-3xl font-black text-[#00ffb2] tracking-widest">
                     #{miembroLocal.pin_code}
                   </span>
                 </div>
                 <div className="text-xs text-slate-300">
-                  Total en caja: <strong className="text-white">${(precioMayorista * miembroLocal.units_requested).toFixed(2)} USD</strong>{' '}
+                  Total en caja:{' '}
+                  <strong className="text-white">
+                    ${(precioMayorista * miembroLocal.units_requested).toFixed(2)} USD
+                  </strong>{' '}
                   <span className="text-emerald-400 font-mono">
                     (Bs. {Math.round(precioMayorista * miembroLocal.units_requested * (tasa || 1)).toLocaleString('es-VE')})
                   </span>
@@ -325,7 +386,7 @@ export default function ManadaJoinModal({
               {whatsappTienda && (
                 <a
                   href={`https://wa.me/${whatsappTienda.startsWith('58') ? whatsappTienda : `58${whatsappTienda}`}?text=${encodeURIComponent(
-                    `Hola ${nombreTienda}, nuestra Manada en Aura completó la meta mayorista para "${producto.name}" (${miembroLocal.units_requested} uds). Mi PIN es #${miembroLocal.pin_code}.`
+                    `Hola ${nombreTienda}, nuestra Manada en Aura completó la meta mayorista para "${producto.name}" (${miembroLocal.units_requested} uds${miembroLocal.selected_variant && miembroLocal.selected_variant !== 'Estándar' ? `, ${miembroLocal.selected_variant}` : ''}). Mi PIN es #${miembroLocal.pin_code}.`
                   )}`}
                   target="_blank"
                   rel="noopener noreferrer"
@@ -345,14 +406,16 @@ export default function ManadaJoinModal({
               </button>
             </div>
           ) : (
-            /* ESTADO B: UNIRSE / VER PROGRESO REAL DE LA MANADA */
+            /* ESTADO B: SALA ACTIVA DE LA MANADA (ESTILO PINDUODUO) */
             <div className="space-y-4">
-              {/* Progreso Real del Grupo */}
+              {/* Progreso Real + Participantes en la Sala */}
               <div className="bg-[#050b16] border border-violet-500/25 rounded-2xl p-4 space-y-3">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-bold text-violet-300 flex items-center gap-1.5">
                     <Users size={14} />
-                    {unidadesActuales === 0 ? 'Sé el primero en iniciar esta Manada' : 'Progreso de la Manada'}
+                    {unidadesActuales === 0
+                      ? 'Sé el primero en abrir esta Manada'
+                      : `${participantes.length} comprador(es) en esta sala`}
                   </span>
                   <span className="font-mono font-black text-white">
                     {unidadesActuales} / {metaUnidades} uds
@@ -378,6 +441,36 @@ export default function ManadaJoinModal({
                     {ahorroPorUnidad > 0 ? `Ahorras $${ahorroPorUnidad.toFixed(2)}/ud` : 'Precio Mayor'}
                   </span>
                 </div>
+
+                {/* Prueba Social: Avatares reales de los participantes */}
+                {participantes.length > 0 && (
+                  <div className="pt-2 border-t border-slate-800/80 flex flex-wrap items-center gap-1.5">
+                    {participantes.map((p) => {
+                      const esMio = usuarioId && p.user_id === usuarioId;
+                      return (
+                        <div
+                          key={p.id}
+                          className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-full text-[10px] border ${
+                            esMio
+                              ? 'bg-emerald-950/50 border-emerald-500/40 text-[#00ffb2]'
+                              : 'bg-slate-900/90 border-slate-800 text-slate-300'
+                          }`}
+                        >
+                          <span className="w-4 h-4 rounded-full bg-violet-600/40 text-violet-200 font-bold text-[9px] flex items-center justify-center">
+                            {p.iniciales}
+                          </span>
+                          <span className="font-semibold">{esMio ? 'Tú' : p.nombreCorto}</span>
+                          <span className="font-mono text-slate-400">×{p.units_requested}</span>
+                        </div>
+                      );
+                    })}
+                    {faltantes > 0 && (
+                      <div className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-[10px] border border-dashed border-violet-500/40 text-violet-300">
+                        <span>+{faltantes} cupo(s) libres</span>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
 
               {/* Comparativa de Precio */}
@@ -391,7 +484,8 @@ export default function ManadaJoinModal({
                 <div className="bg-violet-950/30 border border-violet-500/40 rounded-2xl p-3">
                   <span className="text-[10px] uppercase text-violet-300 font-bold block">Precio en Manada</span>
                   <span className="text-lg font-black text-white">
-                    ${precioMayorista.toFixed(2)} <span className="text-[10px] text-violet-300">USD/ud</span>
+                    ${precioMayorista.toFixed(2)}{' '}
+                    <span className="text-[10px] text-violet-300">USD/ud</span>
                   </span>
                 </div>
               </div>
@@ -429,12 +523,46 @@ export default function ManadaJoinModal({
                 </div>
               ) : (
                 <>
-                  {/* Selector de Unidades */}
+                  {/* Selector de Variantes / Tallas (si el producto tiene) */}
+                  {opcionesVariante.length > 0 && (
+                    <div className="bg-[#050b16] border border-slate-800 rounded-2xl p-3.5 space-y-2">
+                      <span className="text-[11px] font-bold text-slate-300 uppercase tracking-wider block">
+                        Elige tu {etiquetaVariante}:
+                      </span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {opcionesVariante.map((op) => (
+                          <button
+                            key={op}
+                            type="button"
+                            onClick={() => {
+                              playTap();
+                              setVarianteSeleccionada(op);
+                            }}
+                            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                              varianteSeleccionada === op
+                                ? 'bg-violet-500 text-white shadow-sm'
+                                : 'bg-slate-900 text-slate-300 border border-slate-800 hover:bg-slate-800'
+                            }`}
+                          >
+                            {op}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Selector de Unidades (limitado exactamente a los cupos libres) */}
                   <div className="bg-[#050b16] border border-slate-800 rounded-2xl p-4 flex items-center justify-between gap-3">
                     <div>
-                      <span className="text-xs font-bold text-white block">¿Cuántas unidades quieres?</span>
+                      <span className="text-xs font-bold text-white block">
+                        ¿Cuántas unidades quieres?{' '}
+                        <span className="text-[10px] text-slate-400 font-normal">
+                          (máx. {cupoMaximoParaMi})
+                        </span>
+                      </span>
                       <span className="text-[11px] text-slate-400">
-                        Total al desbloquear: <strong className="text-[#00ffb2]">${totalMiPedidoUsd.toFixed(2)} USD</strong>{' '}
+                        Total al desbloquear:{' '}
+                        <strong className="text-[#00ffb2]">${totalMiPedidoUsd.toFixed(2)} USD</strong>{' '}
                         (Bs. {totalMiPedidoVes.toLocaleString('es-VE')})
                       </span>
                     </div>
@@ -442,46 +570,54 @@ export default function ManadaJoinModal({
                     <div className="flex items-center gap-2 shrink-0">
                       <button
                         type="button"
+                        disabled={unidadesClamped <= 1}
                         onClick={() => {
                           playTap();
                           setUnidades((u) => Math.max(1, u - 1));
                         }}
-                        className="w-8 h-8 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-white flex items-center justify-center cursor-pointer"
+                        className="w-8 h-8 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-white flex items-center justify-center cursor-pointer disabled:opacity-40"
                       >
                         <Minus size={14} />
                       </button>
                       <span className="w-8 text-center font-mono text-base font-black text-white">
-                        {unidades}
+                        {unidadesClamped}
                       </span>
                       <button
                         type="button"
+                        disabled={unidadesClamped >= cupoMaximoParaMi}
                         onClick={() => {
                           playTap();
-                          setUnidades((u) => Math.min(metaUnidades, u + 1));
+                          setUnidades((u) => Math.min(cupoMaximoParaMi, u + 1));
                         }}
-                        className="w-8 h-8 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-white flex items-center justify-center cursor-pointer"
+                        className="w-8 h-8 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-white flex items-center justify-center cursor-pointer disabled:opacity-40"
                       >
                         <Plus size={14} />
                       </button>
                     </div>
                   </div>
 
-                  {/* Estado si ya está unido */}
-                  {yaParticipa && (
-                    <div className="p-3 rounded-2xl bg-emerald-950/30 border border-emerald-500/30 text-xs text-emerald-200 space-y-2">
+                  {/* Invitación viral con enlace directo a ESTA Manada */}
+                  {yaParticipa && grupoLocal?.id && (
+                    <div className="p-3.5 rounded-2xl bg-emerald-950/30 border border-emerald-500/30 text-xs text-emerald-200 space-y-2.5">
                       <div className="flex items-center gap-2 font-bold text-[#00ffb2]">
                         <CheckCircle2 size={15} />
-                        <span>Ya estás dentro con {miembroLocal?.units_requested} unidad(es)</span>
+                        <span>
+                          Tu cupo está asegurado ({miembroLocal?.units_requested} ud
+                          {miembroLocal?.selected_variant && miembroLocal.selected_variant !== 'Estándar'
+                            ? ` • ${miembroLocal.selected_variant}`
+                            : ''}
+                          )
+                        </span>
                       </div>
-                      <p className="text-[11px] text-slate-300">
-                        Comparte esta Manada por WhatsApp para completar las {faltantes} unidades restantes más rápido. Al llenarse recibirás tu PIN en <strong>Mis Pases</strong>.
+                      <p className="text-[11px] text-slate-300 leading-relaxed">
+                        Comparte el enlace directo de esta sala por WhatsApp. Quien entre caerá directo en tu Manada para completar las <strong>{faltantes}</strong> unidades restantes.
                       </p>
-                      <div className="flex gap-2 pt-1">
+                      <div className="flex gap-2">
                         <a
                           href={`https://wa.me/?text=${encodeURIComponent(textoInvitacion)}`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] flex items-center justify-center gap-1.5 transition"
+                          className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] flex items-center justify-center gap-1.5 transition"
                         >
                           <Share2 size={13} />
                           <span>Invitar por WhatsApp</span>
@@ -489,19 +625,21 @@ export default function ManadaJoinModal({
                         <button
                           type="button"
                           onClick={copiarInvitacion}
-                          className="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700 font-bold text-[11px] flex items-center gap-1 cursor-pointer"
+                          className="px-3.5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700 font-bold text-[11px] flex items-center gap-1 cursor-pointer"
                         >
                           {copiado ? <Check size={13} className="text-[#00ffb2]" /> : <Copy size={13} />}
-                          <span>{copiado ? 'Copiado' : 'Copiar'}</span>
+                          <span>{copiado ? 'Enlace copiado' : 'Copiar link'}</span>
                         </button>
                       </div>
                     </div>
                   )}
 
-                  {/* Nota de Cero Riesgo */}
+                  {/* Nota de Protección */}
                   <div className="flex items-center gap-2 text-[11px] text-slate-400 px-1">
                     <ShieldCheck size={15} className="text-violet-400 shrink-0" />
-                    <span>Pagas $0 ahora. Solo pagas en caja de {nombreTienda} cuando la manada alcance las {metaUnidades} unidades.</span>
+                    <span>
+                      Pagas $0 hoy. Solo pagas en {nombreTienda} cuando la sala llegue a {metaUnidades} unidades (respaldado por tu Reputación Aura).
+                    </span>
                   </div>
 
                   {/* Botón Principal */}
@@ -509,39 +647,77 @@ export default function ManadaJoinModal({
                     type="button"
                     disabled={enviando || cargandoAuth}
                     onClick={manejarUnirse}
-                    className="w-full py-3.5 px-5 rounded-2xl font-black text-xs sm:text-sm bg-gradient-to-r from-violet-600 via-indigo-500 to-cyan-500 hover:brightness-110 text-white shadow-lg shadow-violet-600/25 flex items-center justify-center gap-2 transition active:scale-95 cursor-pointer disabled:opacity-50"
+                    className={`w-full py-3.5 px-5 rounded-2xl font-black text-xs sm:text-sm shadow-lg flex items-center justify-center gap-2 transition active:scale-95 cursor-pointer disabled:opacity-50 ${
+                      completaLaMetaAhora
+                        ? 'bg-gradient-to-r from-emerald-500 via-[#00ffb2] to-teal-400 text-slate-950 shadow-emerald-500/25'
+                        : 'bg-gradient-to-r from-violet-600 via-indigo-500 to-cyan-500 text-white shadow-violet-600/25 hover:brightness-110'
+                    }`}
                   >
                     {enviando ? (
                       <>
                         <Loader2 size={16} className="animate-spin" />
-                        <span>Registrando tu cupo...</span>
+                        <span>Procesando tu cupo...</span>
+                      </>
+                    ) : completaLaMetaAhora ? (
+                      <>
+                        <Zap size={16} />
+                        <span>
+                          {unidadesDeOtros === 0
+                            ? `Desbloquear Lote Completo (${unidadesClamped} uds al mayor)`
+                            : `¡Completar Manada y Generar PIN Ahora!`}
+                        </span>
                       </>
                     ) : (
                       <>
                         <Users size={16} />
                         <span>
                           {yaParticipa
-                            ? `Actualizar mi cupo a ${unidades} ud(s)`
-                            : unidades >= faltantes && unidadesActuales > 0
-                            ? `¡Completar Manada y Desbloquear Precio!`
-                            : unidades >= metaUnidades
-                            ? `Llevar lote completo (${unidades} uds al mayor)`
-                            : `Unirme con ${unidades} unidad(es) ($0 hoy)`}
+                            ? `Actualizar mi cupo a ${unidadesClamped} ud(s)`
+                            : `Unirme con ${unidadesClamped} unidad(es) ($0 hoy)`}
                         </span>
                       </>
                     )}
                   </button>
 
+                  {/* Salida sin confirm() nativo del navegador */}
                   {yaParticipa && (
-                    <button
-                      type="button"
-                      disabled={enviando}
-                      onClick={manejarSalir}
-                      className="w-full py-2 text-xs text-slate-400 hover:text-rose-400 flex items-center justify-center gap-1.5 transition cursor-pointer"
-                    >
-                      <LogOut size={13} />
-                      <span>Liberar mi cupo y salir de esta manada</span>
-                    </button>
+                    <div className="pt-0.5">
+                      {!confirmandoSalida ? (
+                        <button
+                          type="button"
+                          disabled={enviando}
+                          onClick={() => {
+                            playTap();
+                            setConfirmandoSalida(true);
+                          }}
+                          className="w-full py-2 text-xs text-slate-400 hover:text-rose-400 flex items-center justify-center gap-1.5 transition cursor-pointer"
+                        >
+                          <LogOut size={13} />
+                          <span>Liberar mi cupo y salir de esta manada</span>
+                        </button>
+                      ) : (
+                        <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-rose-950/40 border border-rose-500/35 text-xs">
+                          <span className="text-rose-200 font-medium pl-1">¿Liberar tu cupo?</span>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setConfirmandoSalida(false)}
+                              className="px-3 py-1.5 rounded-lg bg-slate-900 text-slate-300 font-semibold cursor-pointer"
+                            >
+                              Cancelar
+                            </button>
+                            <button
+                              type="button"
+                              disabled={enviando}
+                              onClick={manejarSalir}
+                              className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold cursor-pointer"
+                            >
+                              Sí, salir
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   )}
                 </>
               )}
