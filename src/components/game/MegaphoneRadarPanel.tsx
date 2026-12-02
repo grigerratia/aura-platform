@@ -319,9 +319,9 @@ export default function MegaphoneRadarPanel({
               {step === 'SCANNING' && (
                 <button
                   type="button"
-                  onClick={() => {
+                  onClick={async () => {
                     playTap();
-                    if (window.confirm('¿Deseas iniciar una nueva búsqueda con El Megáfono?')) {
+                    if (await confirm({ title: 'Nueva búsqueda', message: '¿Iniciar una nueva búsqueda con El Megáfono?', confirmText: 'Iniciar' })) {
                       clearActiveMegaphone();
                       setStep('EMIT');
                     }

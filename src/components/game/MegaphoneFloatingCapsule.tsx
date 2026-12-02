@@ -110,10 +110,10 @@ export default function MegaphoneFloatingCapsule({ hasActiveReservation = false 
 
           <button
             type="button"
-            onClick={(e) => {
+            onClick={async (e) => {
               e.stopPropagation();
               playTap();
-              if (window.confirm('¿Deseas cerrar esta búsqueda de Megáfono?')) {
+              if (await confirm({ title: 'Cerrar búsqueda', message: '¿Cerrar esta búsqueda de Megáfono?', confirmText: 'Cerrar', danger: true })) {
                 clearActiveMegaphone();
               }
             }}
