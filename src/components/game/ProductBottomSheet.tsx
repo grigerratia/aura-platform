@@ -714,7 +714,10 @@ export default function ProductBottomSheet({
             spidi_status: 'paid',
             spidi_bank_reference: auraRef,
             initial_deposit: Number(store.amountUsd) || undefined,
-            store_pay_balance_usd: Number((auraPrice - (Number(store.amountUsd) || 0)).toFixed(2)),
+            store_pay_balance_usd:
+              mode === 'full_95'
+                ? 0
+                : Math.max(0, Number((auraPrice - auraUnlockFeeUSD - (Number(store.amountUsd) || 0)).toFixed(2))),
             current_step: 'OPTION_B_CONFIRMED',
           };
           setActiveRes(confirmedRes);
