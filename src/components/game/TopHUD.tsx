@@ -719,7 +719,7 @@ export default function TopHUD({
                     {levelInfo.name}
                   </h3>
                   <span className="text-xs text-slate-400 font-medium">
-                    Reputación: {trustScore} / 100 • {xp} XP
+                    Reputación: {trustScore} pts • {xp} XP
                   </span>
                 </div>
               </div>

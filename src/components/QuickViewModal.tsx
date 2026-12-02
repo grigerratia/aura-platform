@@ -250,7 +250,7 @@ export function QuickViewModal({
             <div className="flex items-center justify-between text-[11px] text-slate-400 px-1 pt-0.5">
               <div className="flex items-center gap-1 text-emerald-400 font-medium">
                 <ShieldCheck size={13} />
-                <span>Aparta 7 días con 10%</span>
+                <span>Aparta 7 días con 5%</span>
               </div>
 
               <Link

@@ -139,8 +139,8 @@ export function calculateSplitPayment(product: Product): SplitPaymentBreakdown {
   if (typeof product.unlock_fee_usd === 'number' && product.unlock_fee_usd > 0) {
     fee = product.unlock_fee_usd;
   } else if (product.is_clearance || discountPercentage >= 15 || archetype === 'GASTRO_FLASH') {
-    // 10% del precio de oferta Aura
-    const rawFee = auraPrice * 0.10;
+    // 5% de desbloqueo oficial Aura (alineado con SPIDI)
+    const rawFee = auraPrice * 0.05;
     // Aplicamos el tope del arquetipo
     fee = Math.min(rawFee, config.maxUnlockFeeCap);
     // Redondear a 2 decimales

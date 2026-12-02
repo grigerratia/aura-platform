@@ -87,7 +87,7 @@ export default function WalletWidget({
           </span>
           <div className="text-2xl font-black text-white flex items-center gap-1.5">
             <ShieldCheck size={20} className="text-emerald-400" />
-            <span>{trustScore} / 100</span>
+            <span>{trustScore} pts</span>
           </div>
           <span className="text-[11px] font-semibold text-emerald-400 block">
             {trustScore >= 90 ? '🌟 Cliente Confiable' : 'Puntaje en desarrollo'}

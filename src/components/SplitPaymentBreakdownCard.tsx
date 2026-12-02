@@ -69,7 +69,7 @@ export default function SplitPaymentBreakdownCard({ product, tasa }: Props) {
         </div>
 
         <span className="text-[11px] font-bold text-[#00ffb2] bg-emerald-950/60 px-2.5 py-1 rounded-xl border border-emerald-800/40 flex items-center gap-1">
-          <Sparkles size={12} /> Split 10% - 90%
+          <Sparkles size={12} /> Split 5% - 95%
         </span>
       </div>
 
