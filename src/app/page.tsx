@@ -20,7 +20,7 @@ function crearClientePublico() {
   );
 }
 
-// Elimina columnas sensibles antes de serializar tiendas al navegador
+// Elimina columnas sensibles en servidor antes de serializar tiendas al navegador
 function sanitizarTiendaPublica(raw: Record<string, unknown>): Store {
   const tiendaPublica = { ...raw };
   delete tiendaPublica.cashier_access_pin;
@@ -37,33 +37,19 @@ function sanitizarTiendaPublica(raw: Record<string, unknown>): Store {
 export default async function HomePage() {
   const supabase = crearClientePublico();
 
-  const [tasa, { data: storesData }, { data: storeProductsData }] = await Promise.all([
-    getDolarTasa(),
-    supabase
-      .from('stores')
-      .select('id, name, slug, description, logo_url, banner_url, owner_id, owner_whatsapp, whatsapp, zone, sector_zone, address, reference_point, schedule, badges, verification_status, latitude, longitude, rating, reviews_count, category, plan_tier, created_at'),
-    supabase
-      .from('store_products')
-      .select(`
-        id,
-        store_id,
-        product_id,
-        price,
-        stock,
-        discount_percent,
-        is_active,
-        is_wholesale,
-        wholesale_min_units,
-        wholesale_price_usd,
-        has_discount,
-        metadata,
-        created_at,
-        products (*)
-      `)
-      .eq('is_active', true)
-      .gt('stock', 0)
-      .limit(300),
-  ]);
+  const [tasa, { data: storesData, error: storesError }, { data: storeProductsData, error: spError }] =
+    await Promise.all([
+      getDolarTasa(),
+      supabase.from('stores').select('*'),
+      supabase
+        .from('store_products')
+        .select('*, products(*)')
+        .neq('is_active', false)
+        .limit(400),
+    ]);
+
+  if (storesError) console.error('Error cargando stores en HomePage:', storesError.message);
+  if (spError) console.error('Error cargando store_products en HomePage:', spError.message);
 
   const stores: Store[] = (storesData || []).map((s: Record<string, unknown>) =>
     sanitizarTiendaPublica(s)
@@ -71,9 +57,12 @@ export default async function HomePage() {
 
   const activeStoreIds = new Set(stores.map((s) => s.id));
 
-  const verifiedStoreProducts = (storeProductsData || []).filter((sp: any) =>
-    activeStoreIds.has(sp.store_id)
-  );
+  const verifiedStoreProducts = (storeProductsData || []).filter((sp: any) => {
+    const tiendaValida = activeStoreIds.has(sp.store_id);
+    const productoExiste = Boolean(sp.products);
+    const tieneStock = sp.stock === null || sp.stock === undefined || Number(sp.stock) > 0;
+    return tiendaValida && productoExiste && tieneStock;
+  });
 
   const products: Product[] = verifiedStoreProducts.map((sp: any) => {
     const rawCat = (sp.products?.category || '').toLowerCase();
