@@ -3,11 +3,8 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Product, Store } from '@/types';
 import GameProductCard from '../GameProductCard';
-import { QuickViewModal } from '@/components/QuickViewModal';
-import ThanosCard from '@/components/vfx/ThanosCard';
-import AuroraParticles from '../AuroraParticles';
+import './CatalogMode.css';
 import GameControlBar from '../GameControlBar';
-import { AnimatePresence } from 'framer-motion';
 import {
   Zap,
   Clock,
@@ -47,7 +44,6 @@ export default function RelampagoMode({
   tasa = 500,
 }: Props) {
   const { playTap } = useGameSound();
-  const [quickViewProduct, setQuickViewProduct] = useState<Product | null>(null);
   const {
     favorites: favoriteStoreIds,
     toggleFavorite: toggleFavoriteStore,
@@ -280,57 +276,29 @@ export default function RelampagoMode({
   ]);
 
   return (
-    <div className="space-y-3.5 sm:space-y-4 pb-24 select-none">
-      
-      {/* 1. ENCABEZADO COMPACTO CON PARTÍCULAS AURORA Y ESTILO WELCOME PORTAL */}
-      <div className="relative mx-4 rounded-2xl sm:rounded-3xl overflow-hidden bg-[#050b16]/85 backdrop-blur-xl py-3 px-4 sm:py-3.5 sm:px-5 shadow-[0_15px_35px_rgba(0,0,0,0.5)]">
-        {/* Reflejo especular superior fino de 1px */}
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-rose-400/40 to-transparent" />
-
-        {/* Halo de luz ambiental interna */}
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(220px_circle_at_15%_0%,rgba(244,63,94,0.12),transparent_75%)]" />
-
-        {/* Partículas vivas en el fondo del header */}
-        <div className="pointer-events-none absolute inset-0 opacity-85 overflow-hidden">
-          <AuroraParticles count={18} colors={['#f43f5e', '#fb7185', '#f59e0b', '#fbbf24', '#fda4af']} />
+    <div className="aura-mode">
+      {/* 1. Encabezado minimalista */}
+      <header className="aura-mode__header">
+        <div className="aura-mode__heading">
+          <span className="aura-mode__icon aura-mode__icon--rose" aria-hidden="true">
+            <Zap size={16} />
+          </span>
+          <h2 className="aura-mode__title">Relámpago</h2>
         </div>
 
-        <div className="relative z-10 flex items-center justify-between gap-3">
-          <div className="space-y-0.5 min-w-0">
-            <div className="flex items-center gap-1.5 text-rose-400 text-[10px] sm:text-xs font-semibold tracking-wider uppercase">
-              <Zap size={13} className="fill-rose-400 text-rose-400 drop-shadow-[0_0_6px_rgba(244,63,94,0.6)]" />
-              <span>Liquidaciones & Oportunidades del Día</span>
-            </div>
-
-            <h2 className="text-lg sm:text-xl md:text-2xl font-black tracking-tight bg-gradient-to-r from-rose-300 via-amber-200 to-rose-400 bg-clip-text text-transparent">
-              Relámpago Aura
-            </h2>
-
-            <p className="text-[11px] sm:text-xs font-light text-slate-400 truncate max-w-sm sm:max-w-md hidden sm:block">
-              Últimas unidades a precio de remate físico y cupos gastronómicos antes de cerrar caja.
-            </p>
-          </div>
-
-          {/* Reloj Digital de Cuenta Regresiva Compacto */}
-          <div className="bg-[#030812]/90 backdrop-blur-xl rounded-xl px-3 py-1.5 flex items-center gap-2 shrink-0 shadow-inner">
-            <Clock size={15} className="text-rose-400 animate-pulse drop-shadow-[0_0_6px_rgba(244,63,94,0.5)]" />
-            <div className="flex flex-col text-right">
-              <span className="text-[9px] uppercase font-light text-slate-400">Vence hoy</span>
-              <div className="flex items-center gap-0.5 font-mono text-xs sm:text-sm font-bold text-slate-100">
-                <span>{String(timeLeft.hours).padStart(2, '0')}</span>
-                <span className="text-rose-400">:</span>
-                <span>{String(timeLeft.minutes).padStart(2, '0')}</span>
-                <span className="text-rose-400">:</span>
-                <span className="text-rose-400">{String(timeLeft.seconds).padStart(2, '0')}</span>
-              </div>
-            </div>
-          </div>
+        <div className="aura-countdown" title="Tiempo restante de las ofertas de hoy">
+          <Clock size={13} className="aura-icon--rose" />
+          <span>
+            {String(timeLeft.hours).padStart(2, '0')}:
+            {String(timeLeft.minutes).padStart(2, '0')}:
+            {String(timeLeft.seconds).padStart(2, '0')}
+          </span>
         </div>
-      </div>
+      </header>
 
-      {/* 2. BARRA INTEGRADA: BUSCADOR, CATEGORÍAS Y FILTROS EN UNA SOLA FILA */}
+      {/* 2. Barra de búsqueda y filtros */}
       <GameControlBar
-        searchPlaceholder="Buscar en relámpago, marcas o tiendas..."
+        searchPlaceholder="Buscar ofertas, marcas o tiendas..."
         searchValue={searchInputValue}
         onSearchChange={(val) => {
           setSearchInputValue(val);
@@ -347,96 +315,88 @@ export default function RelampagoMode({
         accentColor="#f43f5e"
       />
 
-      {/* 3. CUADRÍCULA DIRECTA: 5 COLUMNAS EN PC, 2 EN MÓVIL (SEPARACIÓN DE 4PX EN MÓVILES) */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-1 sm:gap-3 lg:gap-4 px-2 sm:px-4">
-        <AnimatePresence mode="popLayout">
-          {filteredFlashProducts.map((product) => {
-            const store = product.store_id ? storesMap.get(product.store_id) : undefined;
-            const distance = product.store_id ? storeDistances.get(product.store_id)?.formatted : undefined;
-            const storeRating = store?.rating !== undefined && store?.rating !== null ? Number(store.rating) : 5.0;
-            const isFavProduct = isFavoriteProduct(product.id);
-            const isFollowing = product.store_id ? isFavoriteStore(product.store_id) : false;
+      {/* 3. Cuadrícula de ofertas */}
+      <div className="aura-product-grid">
+        {filteredFlashProducts.map((product) => {
+          const store = product.store_id ? storesMap.get(product.store_id) : undefined;
+          const distance = product.store_id ? storeDistances.get(product.store_id)?.formatted : undefined;
+          const storeRating =
+            store?.rating !== undefined && store?.rating !== null ? Number(store.rating) : 5.0;
+          const isFavProduct = isFavoriteProduct(product.id);
+          const isFollowing = product.store_id ? isFavoriteStore(product.store_id) : false;
 
-            const calcDiscount = product.discount_percent && product.discount_percent > 0
+          const calcDiscount =
+            product.discount_percent && product.discount_percent > 0
               ? product.discount_percent
-              : (product.regular_price_usd && product.aura_price_usd && product.regular_price_usd > product.aura_price_usd)
-              ? Math.round(((product.regular_price_usd - product.aura_price_usd) / product.regular_price_usd) * 100)
+              : product.regular_price_usd &&
+                product.aura_price_usd &&
+                product.regular_price_usd > product.aura_price_usd
+              ? Math.round(
+                  ((product.regular_price_usd - product.aura_price_usd) /
+                    product.regular_price_usd) *
+                    100
+                )
               : 0;
 
-            return (
-              <ThanosCard key={product.store_product_id || `${product.id}-${product.store_id || ''}`} intensity="epic">
-                <GameProductCard
-                  product={product}
-                  onSelect={onSelectProduct}
-                  onViewDetails={(p) => setQuickViewProduct(p)}
-                  badgeType="clearance"
-                  customBadge={calcDiscount > 0 ? `-${calcDiscount}%` : 'Oferta'}
-                  storeName={store?.name}
-                  storeRating={storeRating}
-                  distanceFormatted={distance}
-                  isFavoriteProduct={isFavProduct}
-                  onToggleFavoriteProduct={() => toggleFavoriteProduct(product.id)}
-                  isFollowingStore={isFollowing}
-                  onToggleFollowStore={
-                    product.store_id ? () => toggleFavoriteStore(product.store_id!) : undefined
-                  }
-                />
-              </ThanosCard>
-            );
-          })}
-        </AnimatePresence>
+          return (
+            <GameProductCard
+              key={product.store_product_id || `${product.id}-${product.store_id || ''}`}
+              product={product}
+              onSelect={onSelectProduct}
+              badgeType="clearance"
+              customBadge={calcDiscount > 0 ? `-${calcDiscount}%` : 'Oferta'}
+              storeName={store?.name}
+              storeRating={storeRating}
+              distanceFormatted={distance}
+              isFavoriteProduct={isFavProduct}
+              onToggleFavoriteProduct={() => toggleFavoriteProduct(product.id)}
+              isFollowingStore={isFollowing}
+              onToggleFollowStore={
+                product.store_id ? () => toggleFavoriteStore(product.store_id!) : undefined
+              }
+            />
+          );
+        })}
 
         {filteredFlashProducts.length === 0 && (
-          <div className="col-span-full py-16 text-center space-y-3 bg-[#050b16]/75 backdrop-blur-xl rounded-3xl p-6 shadow-xl">
-            <Compass size={36} className="text-rose-400/50 mx-auto" />
-            <h4 className="text-sm font-semibold text-slate-200">
-              {activeFilters.favorites && activeFilters.followedStores
-                ? 'No encontramos ofertas de tus favoritos ni de tus vitrinas seguidas'
-                : activeFilters.favorites
-                ? 'No tienes productos en tus favoritos'
+          <div className="aura-empty">
+            <Compass size={30} className="aura-empty__icon" />
+            <h4 className="aura-empty__title">Sin ofertas activas</h4>
+            <p className="aura-empty__desc">
+              {activeFilters.favorites
+                ? 'Aún no tienes ofertas en favoritos.'
                 : activeFilters.followedStores
-                ? 'No hay liquidaciones de tus vitrinas seguidas'
-                : 'No encontramos remates activos con estos criterios'}
-            </h4>
-            <p className="text-xs text-slate-400 max-w-sm mx-auto font-light">
-              {activeFilters.favorites && activeFilters.followedStores
-                ? 'Guarda ofertas con el corazón o sigue vitrinas para ver sus liquidaciones juntas aquí.'
-                : activeFilters.favorites
-                ? 'Toca el corazón en cualquier producto para guardarlo en tus favoritos.'
-                : activeFilters.followedStores
-                ? 'Sigue vitrinas comerciales tocando "+ Seguir" para ver sus remates exclusivos aquí.'
-                : 'Prueba cambiando de categoría, borrando la búsqueda o desactivando filtros.'}
+                ? 'Tus vitrinas seguidas no tienen ofertas ahora.'
+                : 'Prueba cambiando de categoría o limpiando los filtros.'}
             </p>
-            {(selectedCategory !== 'all' || activeQuery || !activeFilters.near || activeFilters.rating || activeFilters.favorites || activeFilters.followedStores) && (
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedCategory('all');
-                  handleClearSearch();
-                  setActiveFilters({ near: true, rating: false, favorites: false, followedStores: false });
-                }}
-                className="mt-2 cursor-pointer bg-gradient-to-r from-emerald-800 to-teal-700 hover:from-[#00ffb2] hover:to-emerald-400 text-slate-100 hover:text-black font-bold px-4 py-2 rounded-xl text-xs transition active:scale-95"
-              >
-                Restablecer filtros
-              </button>
+            {(selectedCategory !== 'all' ||
+              activeQuery ||
+              !activeFilters.near ||
+              activeFilters.rating ||
+              activeFilters.favorites ||
+              activeFilters.followedStores) && (
+              <div className="aura-empty__actions">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedCategory('all');
+                    handleClearSearch();
+                    setActiveFilters({
+                      near: true,
+                      rating: false,
+                      favorites: false,
+                      followedStores: false,
+                    });
+                  }}
+                  className="aura-btn aura-btn--secondary"
+                >
+                  Limpiar filtros
+                </button>
+              </div>
             )}
           </div>
         )}
       </div>
-
-      {/* Modal de Vista Rápida de Detalles del Producto */}
-      <QuickViewModal
-        product={quickViewProduct}
-        isOpen={!!quickViewProduct}
-        onClose={() => setQuickViewProduct(null)}
-        store={quickViewProduct?.store_id ? storesMap.get(quickViewProduct.store_id) : undefined}
-        tasa={tasa}
-        onSelectProduct={(p) => {
-          setQuickViewProduct(null);
-          onSelectProduct(p);
-        }}
-      />
-
     </div>
   );
 }

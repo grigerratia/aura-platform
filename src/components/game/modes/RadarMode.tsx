@@ -4,9 +4,7 @@ import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { Product, Store } from '@/types';
 import GameProductCard from '../GameProductCard';
-import { QuickViewModal } from '@/components/QuickViewModal';
-import ThanosCard from '@/components/vfx/ThanosCard';
-import AuroraParticles from '../AuroraParticles';
+import './CatalogMode.css';
 import GameControlBar from '../GameControlBar';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
@@ -18,8 +16,6 @@ import {
   Heart,
   Radar as RadarIcon,
   Store as StoreIcon,
-  Radio,
-  Sparkles,
   Megaphone,
 } from 'lucide-react';
 import { useGameSound } from '@/hooks/useGameSound';
@@ -57,7 +53,6 @@ export default function RadarMode({
   tasa = 500,
 }: Props) {
   const { playTap } = useGameSound();
-  const [quickViewProduct, setQuickViewProduct] = useState<Product | null>(null);
   const {
     favorites: favoriteStoreIds,
     toggleFavorite: toggleFavoriteStore,
@@ -278,82 +273,59 @@ export default function RadarMode({
   ]);
 
   return (
-    <div className="space-y-3.5 sm:space-y-4 pb-24 select-none">
-      
-      {/* 1. ENCABEZADO COMPACTO CON PARTÍCULAS AURORA Y ESTILO WELCOME PORTAL */}
-      <div className="relative mx-4 rounded-2xl sm:rounded-3xl overflow-hidden bg-[#050b16]/85 backdrop-blur-xl py-3 px-4 sm:py-3.5 sm:px-5 shadow-[0_15px_35px_rgba(0,0,0,0.5)]">
-        {/* Reflejo especular superior fino */}
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-[#00ffb2]/40 to-transparent" />
-
-        {/* Halo de luz ambiental interna */}
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(220px_circle_at_15%_0%,rgba(0,255,178,0.12),transparent_75%)]" />
-
-        {/* Partículas vivas en el fondo del header */}
-        <div className="pointer-events-none absolute inset-0 opacity-85 overflow-hidden">
-          <AuroraParticles count={18} colors={['#00ffb2', '#10b981', '#38bdf8', '#a7f3d0']} />
+    <div className="aura-mode">
+      {/* 1. Encabezado minimalista */}
+      <header className="aura-mode__header">
+        <div className="aura-mode__heading">
+          <span className="aura-mode__icon aura-mode__icon--emerald" aria-hidden="true">
+            <RadarIcon size={16} />
+          </span>
+          <h2 className="aura-mode__title">Radar</h2>
         </div>
 
-        <div className="relative z-10 flex items-center justify-between gap-3">
-          <div className="space-y-0.5 min-w-0">
-            <div className="flex items-center gap-1.5 text-emerald-400 text-[10px] sm:text-xs font-semibold tracking-wider uppercase">
-              <RadarIcon size={13} className="text-[#00ffb2] animate-pulse drop-shadow-[0_0_6px_rgba(0,255,178,0.5)]" />
-              <span>Exploración en Vivo • Cumaná</span>
-            </div>
+        <div className="aura-mode__actions">
+          <button
+            type="button"
+            onClick={() => {
+              playTap();
+              openMegaphoneWithQuery(
+                activeQuery || inputValue,
+                selectedCategory !== 'all' ? selectedCategory : 'moda'
+              );
+            }}
+            className="aura-pill-btn"
+            title="Preguntar con El Megáfono"
+          >
+            <Megaphone size={14} className="aura-icon--emerald" />
+            <span className="aura-pill-btn__label-desktop">Megáfono</span>
+          </button>
 
-            <h2 className="text-lg sm:text-xl md:text-2xl font-black tracking-tight bg-gradient-to-r from-emerald-200 via-[#00ffb2] to-cyan-200 bg-clip-text text-transparent">
-              Radar Aura
-            </h2>
-
-            <p className="text-[11px] sm:text-xs font-light text-slate-400 truncate max-w-sm sm:max-w-md hidden sm:block">
-              Encuentra productos físicos en tiendas locales y aparta con precio especial.
-            </p>
-          </div>
-
-          {/* Botón y contador interactivo de vitrinas comerciales registradas */}
           <button
             type="button"
             onClick={() => {
               playTap();
               setShowStoresModal(true);
             }}
-            className={`group relative bg-[#030812]/90 hover:bg-[#071322] backdrop-blur-xl rounded-xl px-3 py-1.5 flex items-center gap-2.5 shrink-0 transition-all cursor-pointer border ${
-              selectedStoreId
-                ? 'border-slate-600 shadow-md'
-                : 'border-slate-800/80 hover:border-slate-700 shadow-inner'
-            } active:scale-95`}
-            title="Ver comercios registrados y explorar sus vitrinas"
+            className={`aura-pill-btn ${selectedStoreId ? 'aura-pill-btn--active' : ''}`}
           >
-            <div
-              className={`p-1 rounded-lg transition-colors ${
-                selectedStoreId
-                  ? 'bg-[#00ffb2] text-black'
-                  : 'bg-slate-900 text-slate-300 group-hover:text-white'
-              }`}
-            >
-              <StoreIcon size={14} />
-            </div>
-            <div className="flex flex-col text-right">
-              <span className="text-[9px] uppercase font-light text-slate-400 flex items-center justify-end gap-1">
-                {selectedStoreId ? (
-                  <span className="text-[#00ffb2] font-bold flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#00ffb2] animate-pulse" />
-                    Filtrada
-                  </span>
-                ) : (
-                  'Vitrinas'
-                )}
-              </span>
-              <span className="font-mono text-xs sm:text-sm font-bold text-slate-100 group-hover:text-emerald-300 transition-colors">
-                {selectedStoreId ? (selectedStore?.name ? (selectedStore.name.length > 12 ? selectedStore.name.slice(0, 10) + '…' : selectedStore.name) : '1') : registeredStores.length}
-              </span>
-            </div>
+            <StoreIcon size={14} />
+            <span>
+              {selectedStore?.name
+                ? selectedStore.name.length > 12
+                  ? selectedStore.name.slice(0, 11) + '…'
+                  : selectedStore.name
+                : 'Vitrinas'}
+            </span>
+            {!selectedStoreId && (
+              <span className="aura-pill-btn__count">{registeredStores.length}</span>
+            )}
           </button>
         </div>
-      </div>
+      </header>
 
-      {/* 2. BARRA INTEGRADA: BUSCADOR, CATEGORÍAS Y FILTROS EN UNA SOLA FILA */}
+      {/* 2. Barra de búsqueda y filtros */}
       <GameControlBar
-        searchPlaceholder="Buscar por producto, marca o tienda..."
+        searchPlaceholder="Buscar producto, marca o tienda..."
         searchValue={inputValue}
         onSearchChange={(val) => {
           setInputValue(val);
@@ -370,167 +342,131 @@ export default function RadarMode({
         accentColor="#00ffb2"
       />
 
-      {/* 2.2 ACCESO DISCRETO: EL MEGÁFONO */}
-      <div className="mx-2 sm:mx-4">
-        <button
-          type="button"
-          onClick={() => {
-            playTap();
-            openMegaphoneWithQuery(activeQuery || inputValue, selectedCategory !== 'all' ? selectedCategory : 'moda');
-          }}
-          className="flex items-center gap-2 py-1 px-1 text-left group cursor-pointer transition"
-        >
-          <Megaphone size={16} className="text-[#00ffb2] shrink-0 group-hover:scale-110 transition-transform" />
-          <span className="text-xs sm:text-sm font-bold text-white group-hover:text-[#00ffb2] transition-colors">
-            El Megáfono
-          </span>
-        </button>
-      </div>
-
-      {/* 2.5 BANNER DE VITRINA COMERCIAL ACTIVA (FILTRADO POR TIENDA) */}
+      {/* 3. Barra compacta cuando hay una tienda filtrada */}
       {selectedStore && (
-        <div className="relative mx-4 rounded-2xl overflow-hidden bg-[#050b16]/90 border border-slate-800 p-3 sm:p-3.5 backdrop-blur-xl shadow-[0_10px_25px_rgba(0,0,0,0.5)] flex flex-wrap items-center justify-between gap-3">
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-slate-600/30 to-transparent" />
-          
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-center text-[#00ffb2] font-black text-xs shrink-0 shadow-inner">
+        <div className="aura-store-bar">
+          <div className="aura-store-bar__info">
+            <div className="aura-store-bar__avatar">
               {selectedStore.name.slice(0, 2).toUpperCase()}
             </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <span className="text-[9px] uppercase font-bold text-[#00ffb2] tracking-wider">
-                  Vitrina Comercial Activa
-                </span>
+            <div className="aura-store-bar__text">
+              <h4 className="aura-store-bar__name">{selectedStore.name}</h4>
+              <div className="aura-store-bar__sub">
                 {selectedStore.zone && (
-                  <span className="text-[9px] text-slate-400 flex items-center gap-0.5">
-                    <MapPin size={9} className="text-emerald-400" />
+                  <span className="aura-store-item__meta-chip">
+                    <MapPin size={10} className="aura-icon--emerald" />
                     {selectedStore.zone}
                   </span>
                 )}
+                <span>• {filteredProducts.length} prod.</span>
               </div>
-              <h4 className="text-xs sm:text-sm font-bold text-white truncate">
-                {selectedStore.name}
-                <span className="ml-2 font-mono text-[11px] font-normal text-slate-400">
-                  • {filteredProducts.length} {filteredProducts.length === 1 ? 'producto en Radar' : 'productos en Radar'}
-                </span>
-              </h4>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="aura-store-bar__actions">
             <Link
               href={`/${selectedStore.slug}`}
               onClick={() => playTap()}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold border border-slate-800 transition active:scale-95 shadow-sm"
+              className="aura-btn aura-btn--secondary"
             >
-              <span>Ir a Tienda Ecommerce</span>
+              <span>Tienda</span>
               <ArrowRight size={12} />
             </Link>
             <button
               type="button"
+              aria-label="Ver todas las vitrinas"
               onClick={() => {
                 playTap();
                 setSelectedStoreId(null);
               }}
-              className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-900/80 hover:bg-slate-800 text-slate-300 hover:text-white text-xs font-semibold border border-slate-700/80 transition cursor-pointer active:scale-95"
-              title="Quitar filtro y ver todas las vitrinas"
+              className="aura-btn aura-btn--secondary aura-btn--icon"
             >
-              <X size={13} />
-              <span className="hidden sm:inline">Ver todas</span>
+              <X size={14} />
             </button>
           </div>
         </div>
       )}
 
-      {/* 3. CUADRÍCULA DIRECTA: 5 COLUMNAS EN PC, 2 EN MÓVIL (SEPARACIÓN DE 4PX EN MÓVIL, MÁS GRANDE) */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-1 sm:gap-3 lg:gap-4 px-2 sm:px-4">
-        <AnimatePresence mode="popLayout">
-          {filteredProducts.map((product) => {
-            const store = product.store_id ? storesById.get(product.store_id) : undefined;
-            const distance = product.store_id ? storeDistances.get(product.store_id)?.formatted : undefined;
-            const storeRating = store?.rating !== undefined && store?.rating !== null ? Number(store.rating) : 5.0;
-            const isFavProduct = isFavoriteProduct(product.id);
-            const isFollowing = product.store_id ? isFavoriteStore(product.store_id) : false;
+      {/* 4. Cuadrícula de productos */}
+      <div className="aura-product-grid">
+        {filteredProducts.map((product) => {
+          const store = product.store_id ? storesById.get(product.store_id) : undefined;
+          const distance = product.store_id ? storeDistances.get(product.store_id)?.formatted : undefined;
+          const storeRating =
+            store?.rating !== undefined && store?.rating !== null ? Number(store.rating) : 5.0;
+          const isFavProduct = isFavoriteProduct(product.id);
+          const isFollowing = product.store_id ? isFavoriteStore(product.store_id) : false;
 
-            return (
-              <ThanosCard
-                key={product.store_product_id || `${product.id}-${product.store_id || ''}`}
-                intensity={product.stock && product.stock <= 1 ? 'epic' : 'fast'}
-              >
-                <GameProductCard
-                  product={product}
-                  onSelect={onSelectProduct}
-                  onViewDetails={(p) => setQuickViewProduct(p)}
-                  hideDiscounts={true}
-                  storeName={store?.name}
-                  storeRating={storeRating}
-                  distanceFormatted={distance}
-                  isFavoriteProduct={isFavProduct}
-                  onToggleFavoriteProduct={() => toggleFavoriteProduct(product.id)}
-                  isFollowingStore={isFollowing}
-                  onToggleFollowStore={
-                    product.store_id ? () => toggleFavoriteStore(product.store_id!) : undefined
-                  }
-                  onSelectStore={(storeId) => {
-                    setSelectedStoreId(storeId);
-                  }}
-                />
-              </ThanosCard>
-            );
-          })}
-        </AnimatePresence>
+          return (
+            <GameProductCard
+              key={product.store_product_id || `${product.id}-${product.store_id || ''}`}
+              product={product}
+              onSelect={onSelectProduct}
+              hideDiscounts={true}
+              storeName={store?.name}
+              storeRating={storeRating}
+              distanceFormatted={distance}
+              isFavoriteProduct={isFavProduct}
+              onToggleFavoriteProduct={() => toggleFavoriteProduct(product.id)}
+              isFollowingStore={isFollowing}
+              onToggleFollowStore={
+                product.store_id ? () => toggleFavoriteStore(product.store_id!) : undefined
+              }
+              onSelectStore={(storeId) => setSelectedStoreId(storeId)}
+            />
+          );
+        })}
 
         {filteredProducts.length === 0 && (
-          <div className="col-span-full py-16 text-center space-y-3 bg-[#050b16]/75 backdrop-blur-xl rounded-3xl p-6 shadow-xl">
-            <Compass size={36} className="text-emerald-500/40 mx-auto" />
-            <h4 className="text-sm font-semibold text-slate-200">
-              {activeFilters.favorites && activeFilters.followedStores
-                ? 'No encontramos productos de tus favoritos ni de tus vitrinas seguidas'
-                : activeFilters.favorites
-                ? 'No tienes productos en tus favoritos'
+          <div className="aura-empty">
+            <Compass size={30} className="aura-empty__icon" />
+            <h4 className="aura-empty__title">Sin resultados</h4>
+            <p className="aura-empty__desc">
+              {activeFilters.favorites
+                ? 'Aún no tienes productos guardados.'
                 : activeFilters.followedStores
-                ? 'No hay productos de las vitrinas que sigues'
-                : selectedStore
-                ? `No encontramos productos en ${selectedStore.name} con estos criterios`
-                : 'No encontramos productos con estos criterios'}
-            </h4>
-            <p className="text-xs text-slate-400 max-w-sm mx-auto font-light">
-              {activeFilters.favorites && activeFilters.followedStores
-                ? 'Guarda productos con el corazón o sigue vitrinas con "+ Seguir" para verlos juntos aquí.'
-                : activeFilters.favorites
-                ? 'Toca el corazón en cualquier producto para guardarlo en tu lista.'
-                : activeFilters.followedStores
-                ? 'Sigue vitrinas comerciales tocando "+ Seguir" en las tarjetas de producto o en el panel de Vitrinas.'
-                : selectedStore
-                ? 'Puedes limpiar los filtros de búsqueda o ver los productos de todas las vitrinas.'
-                : 'Prueba buscando otro término, cambiando de categoría o desactivando filtros.'}
+                ? 'No hay productos de tus vitrinas seguidas.'
+                : 'Prueba otro término o pregunta a las tiendas con El Megáfono.'}
             </p>
-            {/* Botón directo para lanzar el Megáfono si no hay resultados */}
-            <div className="pt-2 flex flex-wrap items-center justify-center gap-2">
+            <div className="aura-empty__actions">
               <button
                 type="button"
                 onClick={() => {
                   playTap();
-                  openMegaphoneWithQuery(activeQuery || inputValue, selectedCategory !== 'all' ? selectedCategory : 'moda');
+                  openMegaphoneWithQuery(
+                    activeQuery || inputValue,
+                    selectedCategory !== 'all' ? selectedCategory : 'moda'
+                  );
                 }}
-                className="cursor-pointer bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-[#00ffb2] hover:to-emerald-400 text-slate-950 font-bold px-4 py-2.5 rounded-xl text-xs flex items-center gap-1.5 transition active:scale-95 shadow-md"
+                className="aura-btn aura-btn--primary"
               >
                 <Megaphone size={14} />
-                <span>Preguntar con El Megáfono</span>
+                <span>Usar El Megáfono</span>
               </button>
 
-              {(selectedStoreId || activeQuery || selectedCategory !== 'all' || !activeFilters.near || activeFilters.rating || activeFilters.favorites || activeFilters.followedStores) && (
+              {(selectedStoreId ||
+                activeQuery ||
+                selectedCategory !== 'all' ||
+                !activeFilters.near ||
+                activeFilters.rating ||
+                activeFilters.favorites ||
+                activeFilters.followedStores) && (
                 <button
                   type="button"
                   onClick={() => {
                     setSelectedStoreId(null);
                     setSelectedCategory('all');
                     handleClearSearch();
-                    setActiveFilters({ near: true, rating: false, favorites: false, followedStores: false });
+                    setActiveFilters({
+                      near: true,
+                      rating: false,
+                      favorites: false,
+                      followedStores: false,
+                    });
                   }}
-                  className="cursor-pointer bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold px-3 py-2.5 rounded-xl text-xs transition active:scale-95"
+                  className="aura-btn aura-btn--secondary"
                 >
-                  Restablecer filtros
+                  Limpiar filtros
                 </button>
               )}
             </div>
@@ -538,66 +474,56 @@ export default function RadarMode({
         )}
       </div>
 
-      {/* 4. MODAL DE VITRINAS COMERCIALES REGISTRADAS */}
+      {/* 5. Modal de Vitrinas */}
       <AnimatePresence>
         {showStoresModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md">
+          <div
+            className="aura-modal-backdrop"
+            onClick={() => {
+              playTap();
+              setShowStoresModal(false);
+            }}
+          >
             <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 10 }}
+              initial={{ opacity: 0, scale: 0.96, y: 8 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 10 }}
-              transition={{ duration: 0.2 }}
-              className="relative w-full max-w-lg rounded-2xl sm:rounded-3xl bg-[#040913]/95 border border-slate-800 shadow-[0_25px_60px_rgba(0,0,0,0.85)] overflow-hidden flex flex-col max-h-[85vh]"
+              exit={{ opacity: 0, scale: 0.96, y: 8 }}
+              transition={{ duration: 0.16 }}
+              onClick={(e) => e.stopPropagation()}
+              className="aura-modal"
             >
-              {/* Reflejo especular superior fino */}
-              <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-slate-600/30 to-transparent" />
-
-              {/* Halo de luz de fondo */}
-              <div className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-64 h-64 rounded-full bg-slate-800/20 blur-[80px]" />
-
-              {/* Header del Modal */}
-              <div className="relative z-10 px-5 pt-5 pb-3 border-b border-slate-800/80 flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-center text-[#00ffb2]">
-                    <StoreIcon size={16} />
-                  </div>
-                  <div>
-                    <h3 className="text-base font-bold text-white tracking-tight flex items-center gap-2">
-                      Vitrinas Comerciales
-                      <span className="text-[10px] font-mono font-normal px-2 py-0.5 rounded-full bg-slate-900 text-slate-300 border border-slate-800">
-                        {registeredStores.length} {registeredStores.length === 1 ? 'registrada' : 'registradas'}
-                      </span>
-                    </h3>
-                    <p className="text-[11px] text-slate-400 font-light">
-                      Explora el catálogo exclusivo y la tienda online de cada comercio local
-                    </p>
-                  </div>
+              <div className="aura-modal__header">
+                <div className="aura-modal__title-wrap">
+                  <StoreIcon size={16} className="aura-icon--emerald" />
+                  <h3 className="aura-modal__title">Vitrinas</h3>
+                  <span className="aura-modal__count">{registeredStores.length}</span>
                 </div>
                 <button
+                  type="button"
+                  aria-label="Cerrar"
                   onClick={() => {
                     playTap();
                     setShowStoresModal(false);
                   }}
-                  className="p-1.5 rounded-xl bg-slate-900/80 hover:bg-slate-800 text-slate-400 hover:text-white transition cursor-pointer"
+                  className="aura-btn aura-btn--secondary aura-btn--icon"
                 >
-                  <X size={16} />
+                  <X size={15} />
                 </button>
               </div>
 
-              {/* Lista de Vitrinas / Comercios */}
-              <div className="relative z-10 p-4 sm:p-5 overflow-y-auto space-y-3 flex-1 custom-scrollbar">
-                {/* Opción para quitar filtro si hay una vitrina activa */}
+              <div className="aura-modal__body">
                 {selectedStoreId && (
                   <button
+                    type="button"
                     onClick={() => {
                       playTap();
                       setSelectedStoreId(null);
                       setShowStoresModal(false);
                     }}
-                    className="w-full p-2.5 rounded-xl bg-slate-900/60 hover:bg-slate-800/80 border border-dashed border-slate-700/80 text-slate-300 hover:text-white text-xs font-semibold flex items-center justify-center gap-2 transition cursor-pointer"
+                    className="aura-btn aura-btn--secondary"
                   >
-                    <X size={14} className="text-rose-400" />
-                    <span>Ver todos los productos (todas las vitrinas)</span>
+                    <X size={13} />
+                    <span>Ver todas las vitrinas</span>
                   </button>
                 )}
 
@@ -610,118 +536,78 @@ export default function RadarMode({
                   return (
                     <div
                       key={store.id}
-                      className={`p-3.5 rounded-2xl transition-all border ${
-                        isSelected
-                          ? 'bg-slate-900/90 border-slate-600 shadow-lg'
-                          : 'bg-[#060c18]/80 hover:bg-[#081224] border-slate-800/80 hover:border-slate-700'
-                      }`}
+                      className={`aura-store-item ${isSelected ? 'aura-store-item--selected' : ''}`}
                     >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex items-center gap-3 min-w-0">
-                          <div className="w-10 h-10 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-center text-white font-black text-sm shrink-0">
+                      <div className="aura-store-item__top">
+                        <div className="aura-store-item__left">
+                          <div className="aura-store-bar__avatar">
                             {store.name.slice(0, 2).toUpperCase()}
                           </div>
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-2">
-                              <h4 className="text-sm font-bold text-white truncate">
-                                {store.name}
-                              </h4>
-                              <span className="text-[9px] px-1.5 py-0.5 rounded bg-slate-900 text-slate-300 font-semibold border border-slate-800 shrink-0">
-                                Verificado
-                              </span>
-                            </div>
-                            <div className="flex items-center gap-2.5 text-[10px] text-slate-400 mt-0.5 font-light flex-wrap">
+                          <div className="aura-store-bar__text">
+                            <h4 className="aura-store-bar__name">{store.name}</h4>
+                            <div className="aura-store-item__meta">
                               {store.zone && (
-                                <span className="flex items-center gap-0.5">
-                                  <MapPin size={10} className="text-emerald-400" />
+                                <span className="aura-store-item__meta-chip">
+                                  <MapPin size={10} className="aura-icon--emerald" />
                                   {store.zone}
                                 </span>
                               )}
-                              {distance && <span>• {distance}</span>}
-                              <span>• {storeProductsCount} {storeProductsCount === 1 ? 'producto' : 'productos'}</span>
-                              <span className="flex items-center gap-0.5 text-amber-300 font-medium">
-                                <Star size={10} className="fill-amber-400 text-amber-400" />
+                              {distance && <span>{distance}</span>}
+                              <span>{storeProductsCount} prod.</span>
+                              <span className="aura-store-item__meta-chip aura-store-item__meta-chip--rating">
+                                <Star size={10} className="aura-icon--star" />
                                 {(store.rating || 4.8).toFixed(1)}
                               </span>
                             </div>
                           </div>
                         </div>
 
-                        {/* Botón Seguir / Siguiendo Tienda en el Modal */}
                         <button
                           type="button"
                           onClick={() => {
                             playTap();
                             toggleFavoriteStore(store.id);
                           }}
-                          className={`px-2.5 py-1 rounded-xl text-[10.5px] font-semibold transition-all flex items-center gap-1.5 cursor-pointer shrink-0 border ${
-                            isFollowing
-                              ? 'bg-slate-800 text-[#00ffb2] border-slate-700 shadow-sm'
-                              : 'bg-slate-900/80 hover:bg-slate-800 text-slate-300 hover:text-white border-slate-700/80'
-                          }`}
+                          className={`aura-follow-btn ${isFollowing ? 'aura-follow-btn--active' : ''}`}
                         >
-                          <Heart
-                            size={12}
-                            className={isFollowing ? 'fill-emerald-400 text-emerald-400' : 'text-slate-400'}
-                          />
+                          <Heart size={11} className={isFollowing ? 'aura-icon--heart-active' : ''} />
                           <span>{isFollowing ? 'Siguiendo' : 'Seguir'}</span>
                         </button>
                       </div>
 
-                      {/* Botones de Acción para este comercio */}
-                      <div className="mt-3 pt-3 border-t border-slate-800/60 flex items-center gap-2">
+                      <div className="aura-store-item__actions">
                         <button
+                          type="button"
                           onClick={() => {
                             playTap();
                             setSelectedStoreId(isSelected ? null : store.id);
                             setShowStoresModal(false);
                           }}
-                          className={`flex-1 py-1.5 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${
-                            isSelected
-                              ? 'bg-emerald-500 text-black shadow-md'
-                              : 'bg-slate-900 hover:bg-slate-800 text-white border border-slate-800'
+                          className={`aura-btn aura-btn--grow ${
+                            isSelected ? 'aura-btn--primary' : 'aura-btn--secondary'
                           }`}
                         >
                           <RadarIcon size={12} />
-                          <span>{isSelected ? 'Mostrando en Radar' : 'Explorar en Radar'}</span>
+                          <span>{isSelected ? 'Activa en Radar' : 'Filtrar'}</span>
                         </button>
 
                         <Link
                           href={`/${store.slug}`}
                           onClick={() => playTap()}
-                          className="py-1.5 px-3 rounded-xl text-xs font-bold bg-[#0a1528] hover:bg-[#0f203c] text-slate-200 hover:text-white border border-slate-700/80 transition flex items-center gap-1.5 shrink-0"
+                          className="aura-btn aura-btn--secondary"
                         >
-                          <span>Tienda Web</span>
-                          <ArrowRight size={12} className="text-emerald-400" />
+                          <span>Tienda</span>
+                          <ArrowRight size={12} className="aura-icon--emerald" />
                         </Link>
                       </div>
                     </div>
                   );
                 })}
               </div>
-
-              {/* Footer del Modal */}
-              <div className="relative z-10 px-5 py-3 border-t border-slate-800/80 bg-[#030710]/90 text-[11px] text-slate-400 flex items-center justify-between">
-                <span>Selecciona un comercio para aislar sus productos en Radar o visita su ecommerce directo.</span>
-              </div>
             </motion.div>
           </div>
         )}
       </AnimatePresence>
-
-      {/* Modal de Vista Rápida de Detalles del Producto */}
-      <QuickViewModal
-        product={quickViewProduct}
-        isOpen={!!quickViewProduct}
-        onClose={() => setQuickViewProduct(null)}
-        store={quickViewProduct?.store_id ? storesById.get(quickViewProduct.store_id) : undefined}
-        tasa={tasa}
-        onSelectProduct={(p) => {
-          setQuickViewProduct(null);
-          onSelectProduct(p);
-        }}
-      />
-
     </div>
   );
 }
