@@ -5,11 +5,18 @@
   background: transparent;
   cursor: pointer;
   user-select: none;
+  -webkit-tap-highlight-color: transparent;
   transition: transform 0.2s ease;
 }
 
-.aura-card:hover {
-  transform: translateY(-2px);
+@media (hover: hover) {
+  .aura-card:hover {
+    transform: translateY(-2px);
+  }
+
+  .aura-card:hover .aura-card__img {
+    transform: scale(1.03);
+  }
 }
 
 .aura-card:active {
@@ -31,11 +38,8 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  display: block;
   transition: transform 0.35s ease;
-}
-
-.aura-card:hover .aura-card__img {
-  transform: scale(1.03);
 }
 
 .aura-card__placeholder {
@@ -57,7 +61,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  padding: 0.2rem 0.45rem;
+  padding: 0.2rem 0.48rem;
   border-radius: 7px;
   background: rgba(6, 10, 18, 0.82);
   backdrop-filter: blur(8px);
@@ -81,28 +85,44 @@
 
 .aura-card__fav {
   position: absolute;
-  top: 0.5rem;
-  right: 0.5rem;
+  top: 0.45rem;
+  right: 0.45rem;
   z-index: 2;
-  padding: 0.35rem;
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.08);
   background: rgba(6, 10, 18, 0.78);
   backdrop-filter: blur(8px);
   color: #94a3b8;
   cursor: pointer;
-  transition: transform 0.15s ease, color 0.15s ease;
+  transition: transform 0.15s ease, color 0.15s ease, background 0.15s ease;
 }
 
-.aura-card__fav:hover {
-  transform: scale(1.1);
-  color: #fb7185;
+.aura-card__fav:active {
+  transform: scale(0.9);
+}
+
+@media (hover: hover) {
+  .aura-card__fav:hover {
+    transform: scale(1.08);
+    color: #fb7185;
+  }
+}
+
+.aura-card__heart--active {
+  fill: #f43f5e;
+  color: #f43f5e;
 }
 
 .aura-card__body {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  gap: 0.26rem;
   margin-bottom: 0.55rem;
   padding: 0 0.125rem;
 }
@@ -114,12 +134,13 @@
   gap: 0.35rem;
   font-size: 0.72rem;
   color: #94a3b8;
+  min-width: 0;
 }
 
 .aura-card__store-wrap {
   display: flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: 0.3rem;
   min-width: 0;
   flex: 1;
 }
@@ -138,16 +159,20 @@
 }
 
 .aura-card__follow {
-  padding: 0.1rem 0.38rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.12rem 0.36rem;
   border-radius: 5px;
-  font-size: 0.6rem;
+  font-size: 0.62rem;
   font-weight: 600;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  line-height: 1.2;
+  border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.04);
   color: #94a3b8;
   cursor: pointer;
   flex-shrink: 0;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
 .aura-card__follow:hover {
@@ -157,14 +182,32 @@
 
 .aura-card__follow--active {
   background: rgba(16, 185, 129, 0.14);
-  border-color: rgba(16, 185, 129, 0.3);
+  border-color: rgba(16, 185, 129, 0.32);
   color: #34d399;
+}
+
+.aura-card__follow-full {
+  display: none;
+}
+
+.aura-card__follow-short {
+  display: inline;
+}
+
+@media (min-width: 520px) {
+  .aura-card__follow-full {
+    display: inline;
+  }
+
+  .aura-card__follow-short {
+    display: none;
+  }
 }
 
 .aura-card__stats {
   display: flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: 0.32rem;
   flex-shrink: 0;
   font-size: 0.68rem;
 }
@@ -175,11 +218,28 @@
   gap: 0.15rem;
 }
 
+.aura-card__stat--rating {
+  color: #fcd34d;
+  font-weight: 600;
+}
+
+.aura-card__icon-emerald {
+  color: #34d399;
+  flex-shrink: 0;
+}
+
+.aura-card__icon-star {
+  fill: #fbbf24;
+  color: #fbbf24;
+  flex-shrink: 0;
+}
+
 .aura-card__title {
   margin: 0;
-  font-size: 0.84rem;
+  font-size: 0.85rem;
   font-weight: 600;
   color: #f1f5f9;
+  line-height: 1.3;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -216,7 +276,7 @@
   align-items: center;
   justify-content: center;
   gap: 0.35rem;
-  padding: 0.48rem 0.6rem;
+  padding: 0.5rem 0.65rem;
   border-radius: 10px;
   border: 1px solid rgba(16, 185, 129, 0.28);
   background: rgba(16, 185, 129, 0.12);
@@ -234,4 +294,15 @@
 
 .aura-card__cta:active {
   transform: scale(0.97);
+}
+
+.aura-card__cta-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.aura-card__cta-icon {
+  color: #34d399;
+  flex-shrink: 0;
 }

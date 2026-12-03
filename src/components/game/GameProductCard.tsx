@@ -54,6 +54,7 @@ export default function GameProductCard({
       : Number((auraPrice * 0.05).toFixed(2));
 
   const isFav = Boolean(isFavoriteProduct ?? isFavoriteStore);
+  const stockNum = typeof product.stock === 'number' ? product.stock : null;
 
   const renderBadge = () => {
     if (customBadge) {
@@ -66,7 +67,7 @@ export default function GameProductCard({
     }
 
     if (groupJoinedCount !== undefined && groupTargetCount !== undefined) {
-      const remaining = groupTargetCount - groupJoinedCount;
+      const remaining = Math.max(0, groupTargetCount - groupJoinedCount);
       return (
         <span className="aura-card__badge aura-card__badge--violet">
           <Users size={10} />
@@ -75,11 +76,11 @@ export default function GameProductCard({
       );
     }
 
-    if (product.stock && product.stock <= 2) {
+    if (stockNum !== null && stockNum > 0 && stockNum <= 2) {
       return (
         <span className="aura-card__badge aura-card__badge--rose">
           <Flame size={10} />
-          Último par
+          {stockNum === 1 ? 'Última ud.' : `Quedan ${stockNum}`}
         </span>
       );
     }
@@ -127,10 +128,7 @@ export default function GameProductCard({
             }}
             className="aura-card__fav"
           >
-            <Heart
-              size={13}
-              className={isFav ? 'fill-rose-500 text-rose-500' : ''}
-            />
+            <Heart size={14} className={isFav ? 'aura-card__heart--active' : ''} />
           </button>
         )}
 
@@ -171,6 +169,7 @@ export default function GameProductCard({
                 {onToggleFollowStore && (
                   <button
                     type="button"
+                    aria-label={isFollowingStore ? `Dejar de seguir a ${storeName}` : `Seguir a ${storeName}`}
                     onClick={(e) => {
                       e.stopPropagation();
                       playTap();
@@ -180,7 +179,10 @@ export default function GameProductCard({
                       isFollowingStore ? 'aura-card__follow--active' : ''
                     }`}
                   >
-                    {isFollowingStore ? 'Siguiendo' : '+ Seguir'}
+                    <span className="aura-card__follow-short">{isFollowingStore ? '✓' : '+'}</span>
+                    <span className="aura-card__follow-full">
+                      {isFollowingStore ? 'Siguiendo' : '+ Seguir'}
+                    </span>
                   </button>
                 )}
               </div>
@@ -189,13 +191,13 @@ export default function GameProductCard({
             <div className="aura-card__stats">
               {distanceFormatted && (
                 <span className="aura-card__stat">
-                  <MapPin size={10} className="text-emerald-400" />
+                  <MapPin size={10} className="aura-card__icon-emerald" />
                   {distanceFormatted}
                 </span>
               )}
               {storeRating !== undefined && storeRating > 0 && (
-                <span className="aura-card__stat text-amber-300">
-                  <Star size={10} className="fill-amber-400 text-amber-400" />
+                <span className="aura-card__stat aura-card__stat--rating">
+                  <Star size={10} className="aura-card__icon-star" />
                   {storeRating.toFixed(1)}
                 </span>
               )}
@@ -225,8 +227,8 @@ export default function GameProductCard({
         }}
         className="aura-card__cta"
       >
-        <span className="truncate">{ctaLabel}</span>
-        <ArrowRight size={13} className="text-emerald-400 shrink-0" />
+        <span className="aura-card__cta-text">{ctaLabel}</span>
+        <ArrowRight size={13} className="aura-card__cta-icon" />
       </button>
     </article>
   );
