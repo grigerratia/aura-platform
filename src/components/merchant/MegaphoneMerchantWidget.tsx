@@ -6,6 +6,7 @@ import { supabase } from '@/lib/supabase';
 import { Store, MegaphoneRequest } from '@/types';
 import { fetchOpenRequestsForStore, submitMegaphoneQuote } from '@/lib/megaphone';
 import { useGameSound } from '@/hooks/useGameSound';
+import './MegaphoneMerchantWidget.css';
 import {
   Megaphone,
   Radio,
@@ -389,46 +390,37 @@ export default function MegaphoneMerchantWidget({
   const activeCount = requests.filter((r) => !r.alreadyQuoted).length;
 
   return (
-    <div className="space-y-4">
-      {/* HEADER DE ESTADO Y CUOTA */}
-      <div className="relative overflow-hidden rounded-2xl bg-[#030812]/90 border border-emerald-500/30 p-3.5 shadow-sm flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-emerald-950/70 border border-emerald-500/40 flex items-center justify-center text-[#00ffb2]">
+    <div className="aura-mega">
+      {/* HEADER Y CUOTA */}
+      <div className="aura-mega-head">
+        <div className="aura-mega-head__left">
+          <div className="aura-mega-head__icon">
             <Megaphone size={16} />
           </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h4 className="text-sm font-bold text-white tracking-tight flex items-center gap-1.5">
-                El Megáfono
-              </h4>
-              <span className="text-[10px] font-mono font-bold px-2 py-0.2 rounded-full bg-emerald-500/20 text-[#00ffb2] border border-emerald-500/30">
-                {activeCount} {activeCount === 1 ? 'solicitud' : 'solicitudes'}
-              </span>
-            </div>
+          <div className="aura-mega-head__title-row">
+            <h4 className="aura-mega-head__title">El Megáfono</h4>
+            <span className="aura-mega-pill aura-mega-pill--emerald">
+              {activeCount} {activeCount === 1 ? 'solicitud' : 'solicitudes'}
+            </span>
           </div>
         </div>
 
-        {/* Control de Cuota B2B */}
-        <div className="flex items-center gap-3">
-          <div className="text-right">
-            <span className="text-[9px] uppercase tracking-wider text-slate-500 font-bold block">
-              Cuota de Respuestas
-            </span>
-            <div className="flex items-center gap-1.5 justify-end">
-              {isUnlimited ? (
-                <span className="text-xs font-bold text-amber-300 flex items-center gap-1">
-                  <Crown size={12} />
-                  Ilimitadas (Plan Acelerador)
+        <div className="aura-mega-head__right">
+          <div className="aura-mega-quota">
+            <span className="aura-mega-quota__label">Cuota mensual</span>
+            {isUnlimited ? (
+              <span className="aura-mega-quota__val aura-mega-quota__val--amber">
+                <Crown size={12} />
+                Ilimitadas
+              </span>
+            ) : (
+              <span className="aura-mega-quota__val">
+                <span className={quotaUsed >= 5 ? 'aura-mega-quota__num--max' : 'aura-mega-quota__num--ok'}>
+                  {quotaUsed}
                 </span>
-              ) : (
-                <span className="font-mono text-xs font-bold text-slate-200">
-                  <span className={quotaUsed >= 5 ? 'text-rose-400' : 'text-[#00ffb2]'}>
-                    {quotaUsed}
-                  </span>{' '}
-                  / 5 usadas este mes
-                </span>
-              )}
-            </div>
+                / 5 usadas
+              </span>
+            )}
           </div>
 
           {isBasicPlan && (
@@ -438,188 +430,175 @@ export default function MegaphoneMerchantWidget({
                 playTap();
                 setShowUpgradeModal(true);
               }}
-              className="px-2.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-[11px] font-bold flex items-center gap-1 transition active:scale-95 cursor-pointer"
+              className="aura-mega-btn aura-mega-btn--amber-soft aura-mega-btn--sm"
             >
               <Zap size={12} />
-              <span>Subir a Acelerador</span>
+              <span>Plan Acelerador</span>
             </button>
           )}
 
           <button
             type="button"
+            aria-label="Actualizar solicitudes"
             onClick={() => {
               playTap();
               setRefreshing(true);
               loadRequests();
             }}
             disabled={refreshing}
-            className="p-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-white border border-slate-800 transition cursor-pointer"
-            title="Refrescar solicitudes"
+            className="aura-mega-btn aura-mega-btn--secondary aura-mega-btn--icon"
           >
-            <RefreshCw size={14} className={refreshing ? 'animate-spin text-emerald-400' : ''} />
+            <RefreshCw size={14} className={refreshing ? 'aura-mega-spin' : ''} />
           </button>
         </div>
       </div>
 
-      {/* COTIZACIONES GANADORAS ACEPTADAS POR CLIENTES */}
+      {/* COTIZACIONES ACEPTADAS */}
       {acceptedQuotes.length > 0 && (
-        <div className="space-y-2">
+        <div className="aura-mega-list">
           {acceptedQuotes.map((q) => {
             const isValidatingThis = validatingQuoteId === q.id;
             return (
-              <div
-                key={q.id}
-                className="p-3.5 sm:p-4 rounded-2xl bg-gradient-to-r from-emerald-950/90 via-[#030914] to-slate-900 border border-emerald-500/60 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-in fade-in"
-              >
-                <div className="flex items-start sm:items-center gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-xl bg-emerald-500/20 text-[#00ffb2] flex items-center justify-center border border-emerald-500/40 shrink-0">
-                    <Ticket size={20} className="animate-pulse" />
+              <article key={q.id} className="aura-mega-accepted">
+                <div className="aura-mega-accepted__info">
+                  <div className="aura-mega-accepted__icon">
+                    <Ticket size={18} />
                   </div>
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-[10px] uppercase font-bold text-[#00ffb2] tracking-wider block">
-                        ¡Cotización Aceptada por el Cliente!
-                      </span>
-                      {q.pin_code && (
-                        <span className="font-mono text-xs font-black px-2 py-0.5 rounded bg-emerald-500/20 text-[#00ffb2] border border-emerald-500/40">
-                          PIN #{q.pin_code}
-                        </span>
-                      )}
+                  <div className="aura-mega-accepted__body">
+                    <div className="aura-mega-accepted__tags">
+                      <span className="aura-mega-pill aura-mega-pill--emerald">Aceptada</span>
+                      {q.pin_code && <span className="aura-mega-pin">#{q.pin_code}</span>}
                     </div>
-                    <h5 className="text-sm font-bold text-white leading-tight truncate">
-                      {q.query_text} • ${q.price_usd} USD
+                    <h5 className="aura-mega-accepted__title">
+                      {q.query_text} · ${q.price_usd} USD
                     </h5>
-                    <p className="text-[11px] text-slate-300">
-                      El cliente congeló el precio por 3 horas y tiene su PIN listo para retirar en tu local.
+                    <p className="aura-mega-accepted__sub">
+                      Precio congelado 3h · PIN listo para entrega en tienda.
                     </p>
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  {/* Botón 1: Validar y Entregar Directo */}
+                <div className="aura-mega-accepted__actions">
                   <button
                     type="button"
                     onClick={() => handleDirectValidate(q)}
                     disabled={isValidatingThis}
-                    className="cursor-pointer px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs flex items-center justify-center gap-1.5 transition active:scale-95 shadow-md disabled:opacity-50"
+                    className="aura-mega-btn aura-mega-btn--primary aura-mega-btn--sm"
                   >
-                    {isValidatingThis ? (
-                      <Loader2 size={14} className="animate-spin" />
-                    ) : (
-                      <CheckCircle2 size={14} />
-                    )}
-                    <span>Validar y Entregar</span>
+                    {isValidatingThis ? <Loader2 size={14} className="aura-mega-spin" /> : <CheckCircle2 size={14} />}
+                    <span>Validar y entregar</span>
                   </button>
 
-                  {/* Botón 2: Ver en Semáforo */}
                   {onNavigateToReservations && (
                     <button
                       type="button"
                       onClick={() => onNavigateToReservations(q.pin_code)}
-                      className="cursor-pointer px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white font-semibold text-xs border border-slate-700 flex items-center justify-center gap-1 transition"
-                      title="Abrir en el semáforo de reservas"
+                      className="aura-mega-btn aura-mega-btn--secondary aura-mega-btn--sm"
                     >
-                      <span>Ver en Semáforo</span>
+                      Ver en Semáforo
                     </button>
                   )}
 
-                  {/* Botón 3: Descartar / Archivar */}
                   <button
                     type="button"
+                    aria-label="Descartar cotización"
                     onClick={() => handleDismissQuote(q.id)}
-                    className="cursor-pointer p-2 rounded-xl bg-slate-900/80 hover:bg-rose-950/80 text-slate-400 hover:text-rose-400 border border-slate-800 hover:border-rose-500/40 transition"
-                    title="Descartar esta cotización"
+                    className="aura-mega-btn aura-mega-btn--danger-icon aura-mega-btn--icon"
                   >
                     <X size={14} />
                   </button>
                 </div>
-              </div>
+              </article>
             );
           })}
         </div>
       )}
 
-      {/* MENSAJES DE ESTADO */}
+      {/* MENSAJES */}
       {successMessage && (
-        <div className="p-3 rounded-xl bg-emerald-950/60 border border-emerald-500/50 text-emerald-300 text-xs flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 size={16} className="text-[#00ffb2] shrink-0" />
+        <div className="aura-mega-alert aura-mega-alert--ok">
+          <div className="aura-mega-alert__left">
+            <CheckCircle2 size={15} className="aura-mega-emerald" />
             <span>{successMessage}</span>
           </div>
-          <button onClick={() => setSuccessMessage(null)} className="text-slate-400 hover:text-white">
-            <X size={14} />
+          <button
+            type="button"
+            aria-label="Cerrar"
+            onClick={() => setSuccessMessage(null)}
+            className="aura-mega-btn aura-mega-btn--secondary aura-mega-btn--icon"
+          >
+            <X size={13} />
           </button>
         </div>
       )}
 
       {errorMessage && (
-        <div className="p-3 rounded-xl bg-rose-950/60 border border-rose-500/50 text-rose-300 text-xs flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <AlertCircle size={16} className="text-rose-400 shrink-0" />
+        <div className="aura-mega-alert aura-mega-alert--err">
+          <div className="aura-mega-alert__left">
+            <AlertCircle size={15} className="aura-mega-rose" />
             <span>{errorMessage}</span>
           </div>
-          <button onClick={() => setErrorMessage(null)} className="text-slate-400 hover:text-white">
-            <X size={14} />
+          <button
+            type="button"
+            aria-label="Cerrar"
+            onClick={() => setErrorMessage(null)}
+            className="aura-mega-btn aura-mega-btn--secondary aura-mega-btn--icon"
+          >
+            <X size={13} />
           </button>
         </div>
       )}
 
       {/* LISTADO DE SOLICITUDES */}
       {loading ? (
-        <div className="py-8 text-center space-y-2">
-          <Loader2 size={20} className="animate-spin text-[#00ffb2] mx-auto" />
-          <p className="text-xs text-slate-400">Buscando solicitudes...</p>
+        <div className="aura-mega-empty">
+          <Loader2 size={20} className="aura-mega-spin" />
+          <span>Buscando solicitudes...</span>
         </div>
       ) : requests.length === 0 ? (
-        <div className="p-6 rounded-2xl bg-[#030812]/50 border border-slate-900 text-center space-y-1.5">
-          <Megaphone size={24} className="text-slate-600 mx-auto" />
-          <h5 className="text-xs font-bold text-slate-300">No hay solicitudes pendientes</h5>
+        <div className="aura-mega-empty">
+          <Megaphone size={22} />
+          <span>No hay solicitudes pendientes.</span>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="aura-mega-list">
           {requests.map((req) => {
             const isQuotingThis = activeFormRequestId === req.id;
             const isSubmittingThis = submittingRequestId === req.id;
             const alreadyQuoted = req.alreadyQuoted;
-
-            const createdTime = new Date(req.created_at);
-            const minutesAgo = Math.max(0, Math.floor((Date.now() - createdTime.getTime()) / 60000));
+            const minutesAgo = Math.max(
+              0,
+              Math.floor((Date.now() - new Date(req.created_at).getTime()) / 60000)
+            );
 
             return (
-              <div
+              <article
                 key={req.id}
-                className={`relative overflow-hidden p-4 rounded-2xl border transition ${
-                  alreadyQuoted
-                    ? 'bg-[#02060d]/60 border-slate-800/80 opacity-75'
-                    : 'bg-[#030812]/95 border-emerald-500/40 shadow-sm'
-                }`}
+                className={`aura-mega-card ${alreadyQuoted ? 'aura-mega-card--quoted' : ''}`}
               >
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="space-y-1 min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/30">
+                <div className="aura-mega-card__top">
+                  <div>
+                    <div className="aura-mega-card__meta">
+                      <span className="aura-mega-pill aura-mega-pill--emerald">
                         {req.category_id.toUpperCase()}
                       </span>
-                      <span className="text-[11px] text-slate-400 flex items-center gap-1 font-mono">
-                        <Clock size={11} className="text-emerald-400" />
+                      <span className="aura-mega-card__time">
+                        <Clock size={11} className="aura-mega-emerald" />
                         Hace {minutesAgo} min
                       </span>
                       {alreadyQuoted && (
-                        <span className="text-[10px] font-bold text-[#00ffb2] bg-emerald-950/70 px-2 py-0.5 rounded-full border border-emerald-500/40 flex items-center gap-1">
+                        <span className="aura-mega-pill aura-mega-pill--emerald">
                           <Check size={11} />
-                          Ya cotizaste
+                          Cotizada
                         </span>
                       )}
                     </div>
 
-                    <h4 className="text-sm sm:text-base font-bold text-white tracking-tight">
-                      &ldquo;{req.query_text}&rdquo;
-                    </h4>
-
-                    <div className="text-[11px] text-slate-400 flex items-center gap-2">
-                      <span>Ciudad: {req.city || 'Cumaná'}</span>
-                      {req.customer_name && <span>• Comprador: {req.customer_name}</span>}
-                    </div>
+                    <h4 className="aura-mega-card__query">&ldquo;{req.query_text}&rdquo;</h4>
+                    <p className="aura-mega-card__sub">
+                      {req.city || 'Cumaná'}
+                      {req.customer_name ? ` · ${req.customer_name}` : ''}
+                    </p>
                   </div>
 
                   {!alreadyQuoted && (
@@ -636,36 +615,30 @@ export default function MegaphoneMerchantWidget({
                           setPhotoUrl('');
                         }
                       }}
-                      className={`px-3 py-1.5 rounded-xl font-bold text-xs flex items-center gap-1.5 transition active:scale-95 cursor-pointer ${
-                        isQuotingThis
-                          ? 'bg-slate-800 text-slate-300'
-                          : 'bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-[#00ffb2] hover:to-emerald-400 text-slate-950 shadow-sm'
+                      className={`aura-mega-btn aura-mega-btn--sm ${
+                        isQuotingThis ? 'aura-mega-btn--secondary' : 'aura-mega-btn--primary'
                       }`}
                     >
                       <Zap size={13} />
-                      <span>{isQuotingThis ? 'Cerrar' : 'Responder en 3s'}</span>
+                      <span>{isQuotingThis ? 'Cerrar' : 'Responder'}</span>
                     </button>
                   )}
                 </div>
 
-                {/* FORMULARIO RÁPIDO DE RESPUESTA EN 3 SEGUNDOS */}
                 {isQuotingThis && !alreadyQuoted && (
-                  <div className="mt-3.5 pt-3.5 border-t border-slate-800/80 space-y-3 animate-in fade-in duration-150">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      {/* Campo 1: Precio $ USD (Obligatorio) */}
-                      <div className="space-y-1">
-                        <label className="text-xs font-semibold text-slate-200 flex items-center justify-between">
-                          <span>Precio en Dólares ($ USD) *</span>
+                  <div className="aura-mega-form">
+                    <div className="aura-mega-form__grid">
+                      <div className="aura-mega-field">
+                        <div className="aura-mega-field__head">
+                          <span>Precio ($ USD)</span>
                           {priceInput && !isNaN(parseFloat(priceInput)) && (
-                            <span className="text-[10px] text-slate-400 font-mono">
-                              ≈ Bs. {(parseFloat(priceInput) * (bcvRate || 1)).toFixed(2)}
+                            <span className="aura-mega-field__hint">
+                              Bs. {(parseFloat(priceInput) * (bcvRate || 1)).toFixed(2)}
                             </span>
                           )}
-                        </label>
-                        <div className="relative">
-                          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-bold text-sm">
-                            $
-                          </span>
+                        </div>
+                        <div className="aura-mega-price-wrap">
+                          <span className="aura-mega-price-prefix">$</span>
                           <input
                             type="number"
                             step="0.01"
@@ -674,33 +647,29 @@ export default function MegaphoneMerchantWidget({
                             value={priceInput}
                             onChange={(e) => setPriceInput(e.target.value)}
                             autoFocus
-                            className="w-full pl-7 pr-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono text-base font-bold focus:border-[#00ffb2] outline-none"
+                            className="aura-mega-input aura-mega-input--price"
                           />
                         </div>
                       </div>
 
-                      {/* Campo 2: Nota Rápida (Opcional, max 90 chars) */}
-                      <div className="space-y-1">
-                        <label className="text-xs font-semibold text-slate-200 flex items-center justify-between">
-                          <span>Nota Rápida (opcional)</span>
-                          <span className="text-[10px] text-slate-500 font-mono">
-                            {quickNote.length}/90
-                          </span>
-                        </label>
+                      <div className="aura-mega-field">
+                        <div className="aura-mega-field__head">
+                          <span>Nota rápida (opcional)</span>
+                          <span className="aura-mega-field__hint">{quickNote.length}/90</span>
+                        </div>
                         <input
                           type="text"
                           maxLength={90}
-                          placeholder="Ej: Original en caja, entrega inmediata..."
+                          placeholder="Ej: Original en caja, entrega hoy"
                           value={quickNote}
                           onChange={(e) => setQuickNote(e.target.value)}
-                          className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:border-[#00ffb2] outline-none"
+                          className="aura-mega-input"
                         />
                       </div>
                     </div>
 
-                    {/* Chips de notas rápidas para pulsar en 1 segundo */}
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-[10px] text-slate-500 font-semibold">Sugerencias:</span>
+                    <div className="aura-mega-chips">
+                      <span className="aura-mega-chips__label">Rápidas:</span>
                       {noteSuggestions.map((sug, i) => (
                         <button
                           key={i}
@@ -709,107 +678,99 @@ export default function MegaphoneMerchantWidget({
                             playTap();
                             setQuickNote(sug);
                           }}
-                          className="px-2 py-0.5 rounded-lg bg-slate-900/80 hover:bg-slate-850 text-slate-300 hover:text-white border border-slate-800 text-[10px] transition cursor-pointer"
+                          className="aura-mega-chip"
                         >
                           + {sug}
                         </button>
                       ))}
                     </div>
 
-                    {/* Subida opcional de foto */}
-                    <div className="flex items-center gap-3 pt-1">
-                      <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-850 border border-slate-800 text-slate-300 hover:text-white text-xs transition">
-                        <Camera size={14} className="text-emerald-400" />
-                        <span>{uploadingImage ? 'Subiendo...' : photoUrl ? 'Foto añadida ✓' : 'Subir foto (opcional)'}</span>
+                    <div className="aura-mega-upload-row">
+                      <label className="aura-mega-upload-label">
+                        <Camera size={14} className="aura-mega-emerald" />
+                        <span>
+                          {uploadingImage ? 'Subiendo...' : photoUrl ? 'Foto lista ✓' : 'Adjuntar foto'}
+                        </span>
                         <input
                           type="file"
                           accept="image/*"
                           onChange={handlePhotoUpload}
-                          className="hidden"
+                          className="aura-mega-hidden"
                           disabled={uploadingImage}
                         />
                       </label>
-                      {photoUrl && (
-                        <span className="text-[10px] text-emerald-400 font-mono truncate max-w-xs">
-                          Foto lista para adjuntar
-                        </span>
-                      )}
                     </div>
 
-                    {/* BOTÓN DE ACCIÓN: LO TENGO — ENVIAR PRECIO */}
                     <button
                       type="button"
                       onClick={() => handleSubmitQuote(req.id)}
                       disabled={isSubmittingThis || !priceInput}
-                      className="w-full py-2.5 px-4 rounded-xl font-bold text-xs bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-[#00ffb2] hover:to-emerald-400 text-slate-950 flex items-center justify-center gap-2 transition active:scale-95 shadow-md disabled:opacity-50 cursor-pointer"
+                      className="aura-mega-btn aura-mega-btn--primary aura-mega-btn--full"
                     >
                       {isSubmittingThis ? (
                         <>
-                          <Loader2 size={14} className="animate-spin" />
-                          <span>Enviando cotización y sembrando producto...</span>
+                          <Loader2 size={14} className="aura-mega-spin" />
+                          <span>Enviando...</span>
                         </>
                       ) : (
                         <>
                           <Send size={14} />
-                          <span>Lo tengo — Enviar Cotización</span>
+                          <span>Enviar cotización</span>
                         </>
                       )}
                     </button>
                   </div>
                 )}
-              </div>
+              </article>
             );
           })}
         </div>
       )}
 
-      {/* MODAL CANDADO B2B: UPGRADE A PLAN ACELERADOR ($45/MES) */}
+      {/* MODAL UPGRADE */}
       {showUpgradeModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
-          <div className="relative w-full max-w-md rounded-3xl bg-[#040913] border border-amber-500/40 p-6 shadow-2xl text-white space-y-4 overflow-hidden">
-            <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-amber-400/60 to-transparent" />
-            
-            <div className="flex items-start justify-between">
-              <div className="w-10 h-10 rounded-2xl bg-amber-500/20 text-amber-300 flex items-center justify-center border border-amber-500/30">
-                <Crown size={22} />
+        <div className="aura-mega-modal-bg" onClick={() => setShowUpgradeModal(false)}>
+          <div className="aura-mega-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="aura-mega-modal__top">
+              <div className="aura-mega-modal__icon">
+                <Crown size={20} />
               </div>
               <button
                 type="button"
+                aria-label="Cerrar"
                 onClick={() => setShowUpgradeModal(false)}
-                className="p-1 rounded-xl bg-slate-900 text-slate-400 hover:text-white"
+                className="aura-mega-btn aura-mega-btn--secondary aura-mega-btn--icon"
               >
-                <X size={16} />
+                <X size={15} />
               </button>
             </div>
 
-            <div className="space-y-1">
-              <h3 className="text-lg font-bold text-white tracking-tight flex items-center gap-2">
-                Plan Acelerador Aura
-                <span className="text-xs font-mono font-bold text-amber-300 bg-amber-950/60 px-2 py-0.5 rounded-full border border-amber-500/30">
-                  $45/mes
-                </span>
-              </h3>
-              <p className="text-xs text-slate-300">
-                Has alcanzado el límite mensual de 5 respuestas de tu Plan Vitrina. Desbloquea El Megáfono sin restricciones.
+            <div>
+              <div className="aura-mega-modal__title-row">
+                <h3 className="aura-mega-modal__title">Plan Acelerador</h3>
+                <span className="aura-mega-pill aura-mega-pill--amber">$45/mes</span>
+              </div>
+              <p className="aura-mega-modal__desc">
+                Desbloquea respuestas ilimitadas en El Megáfono sin el tope mensual de 5 cotizaciones.
               </p>
             </div>
 
-            <div className="space-y-2 text-xs bg-[#02050b] p-3.5 rounded-2xl border border-slate-900">
-              <div className="flex items-center gap-2 text-slate-200">
-                <Check size={14} className="text-[#00ffb2] shrink-0" />
-                <span>Respuestas ilimitadas al Megáfono en Radar.</span>
+            <div className="aura-mega-perks">
+              <div className="aura-mega-perk">
+                <Check size={14} className="aura-mega-emerald" />
+                <span>Respuestas ilimitadas en Radar</span>
               </div>
-              <div className="flex items-center gap-2 text-slate-200">
-                <Check size={14} className="text-[#00ffb2] shrink-0" />
-                <span>Auto-alimentación automática e infinita de tu catálogo.</span>
+              <div className="aura-mega-perk">
+                <Check size={14} className="aura-mega-emerald" />
+                <span>Carga automática en tu vitrina</span>
               </div>
-              <div className="flex items-center gap-2 text-slate-200">
-                <Check size={14} className="text-[#00ffb2] shrink-0" />
-                <span>Prioridad en cotizaciones modo incógnito ante clientes.</span>
+              <div className="aura-mega-perk">
+                <Check size={14} className="aura-mega-emerald" />
+                <span>Prioridad en cotizaciones a compradores</span>
               </div>
-              <div className="flex items-center gap-2 text-slate-200">
-                <Check size={14} className="text-[#00ffb2] shrink-0" />
-                <span>Contacto directo con enlace a tu WhatsApp de ventas.</span>
+              <div className="aura-mega-perk">
+                <Check size={14} className="aura-mega-emerald" />
+                <span>Enlace directo a tu WhatsApp de ventas</span>
               </div>
             </div>
 
@@ -819,9 +780,9 @@ export default function MegaphoneMerchantWidget({
               )}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="w-full py-3 px-4 rounded-xl font-bold text-xs bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-slate-950 flex items-center justify-center gap-2 transition active:scale-95 shadow-lg"
+              className="aura-mega-btn aura-mega-btn--amber aura-mega-btn--full"
             >
-              <span>Activar Plan Acelerador por $45/mes</span>
+              <span>Activar Plan Acelerador</span>
               <ArrowUpRight size={15} />
             </a>
           </div>
@@ -830,4 +791,3 @@ export default function MegaphoneMerchantWidget({
     </div>
   );
 }
-
