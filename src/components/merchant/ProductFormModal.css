@@ -1,0 +1,294 @@
+.aura-pform-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(4, 7, 14, 0.82);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.85rem;
+  overflow-y: auto;
+}
+
+.aura-pform {
+  width: 100%;
+  max-width: 540px;
+  max-height: 90vh;
+  background: #0b101c;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 20px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  color: #f1f5f9;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75);
+}
+
+.aura-pform__head {
+  padding: 0.95rem 1.15rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.aura-pform__title {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.aura-pform__close {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.04);
+  color: #94a3b8;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.aura-pform__close:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+.aura-pform__body {
+  padding: 1rem 1.15rem 1.25rem;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.aura-pform__group {
+  background: #070b14;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 14px;
+  padding: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.aura-pform__group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.aura-pform__group-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #cbd5e1;
+}
+
+.aura-pform__hint {
+  font-size: 0.68rem;
+  color: #64748b;
+}
+
+.aura-pform__grid-2 {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.6rem;
+}
+
+@media (min-width: 520px) {
+  .aura-pform__grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.aura-pform__grid-2-fixed {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+
+.aura-pform__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+}
+
+.aura-pform__label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #94a3b8;
+}
+
+.aura-pform__input,
+.aura-pform__select,
+.aura-pform__textarea {
+  width: 100%;
+  padding: 0.56rem 0.72rem;
+  border-radius: 10px;
+  background: #0b101c;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  color: #ffffff;
+  font-size: 0.78rem;
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+
+.aura-pform__input--lg {
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+.aura-pform__textarea {
+  resize: none;
+  font-family: inherit;
+}
+
+.aura-pform__input:focus,
+.aura-pform__select:focus,
+.aura-pform__textarea:focus {
+  border-color: #34d399;
+}
+
+.aura-pform__preview {
+  width: 100%;
+  height: 148px;
+  border-radius: 11px;
+  overflow: hidden;
+  background: #0b101c;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.aura-pform__preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.aura-pform__upload {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.8rem;
+  border-radius: 11px;
+  border: 1px dashed rgba(255, 255, 255, 0.18);
+  background: #0b101c;
+  color: #cbd5e1;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.aura-pform__upload:hover {
+  border-color: rgba(52, 211, 153, 0.6);
+  color: #ffffff;
+}
+
+.aura-pform__file-hidden { display: none; }
+
+.aura-pform__link-danger {
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: #fb7185;
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.aura-pform__link-danger:hover { text-decoration: underline; }
+
+.aura-pform__channel {
+  padding: 0.72rem 0.8rem;
+  border-radius: 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.aura-pform__channel--amber {
+  background: rgba(245, 158, 11, 0.08);
+  border: 1px solid rgba(245, 158, 11, 0.25);
+}
+
+.aura-pform__channel--violet {
+  background: rgba(139, 92, 246, 0.08);
+  border: 1px solid rgba(139, 92, 246, 0.25);
+}
+
+.aura-pform__check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #f1f5f9;
+  cursor: pointer;
+}
+
+.aura-pform__check input {
+  width: 15px;
+  height: 15px;
+  accent-color: #10b981;
+  cursor: pointer;
+}
+
+.aura-pform__note {
+  margin: 0;
+  font-size: 0.7rem;
+  line-height: 1.4;
+  color: #cbd5e1;
+}
+
+.aura-pform__summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  padding-top: 0.25rem;
+}
+
+.aura-pform__pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+
+.aura-pform__extras {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding-top: 0.2rem;
+}
+
+.aura-pform__submit {
+  width: 100%;
+  padding: 0.78rem 1rem;
+  border-radius: 12px;
+  border: none;
+  background: #10b981;
+  color: #04120e;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, opacity 0.15s ease;
+}
+
+.aura-pform__submit:hover:not(:disabled) { background: #34d399; }
+.aura-pform__submit:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.aura-pform__spin { animation: auraPFormSpin 1s linear infinite; color: #34d399; }
+@keyframes auraPFormSpin { to { transform: rotate(360deg); } }

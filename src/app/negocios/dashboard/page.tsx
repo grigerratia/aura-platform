@@ -21,6 +21,7 @@ import {
 import Link from 'next/link';
 import MegaphoneMerchantWidget from '@/components/merchant/MegaphoneMerchantWidget';
 import QRCodeView from '@/components/QRCodeView';
+import ProductFormModal from '@/components/merchant/ProductFormModal';
 import './dashboard.css';
 
 export default function OwnerDashboard() {
@@ -1722,100 +1723,79 @@ export default function OwnerDashboard() {
 
         {/* PESTAÑA 2: MI VITRINA */}
         {activeTab === 'inventory' && (
-          <div className="space-y-4">
-            <header className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-              <div>
-                <h2 className="text-lg font-bold text-white tracking-tight">
-                  Inventario de la Tienda ({products.length})
-                </h2>
-                <p className="text-xs text-slate-400">
-                  Tus productos activos en el catálogo de Aura.
-                </p>
-              </div>
-
-              <div className="flex items-center gap-2">
+          <section className="aura-dash-section">
+            <div className="aura-dash-toolbar">
+              <h2 className="aura-dash-section-title">Vitrina ({products.length})</h2>
+              <div className="aura-dash-toolbar__actions">
                 {products.length > 0 && (
                   <button
+                    type="button"
                     onClick={handleClearInventory}
-                    className="cursor-pointer text-slate-400 hover:text-rose-400 text-xs font-bold px-3 py-2 rounded-xl transition border border-slate-850"
+                    className="aura-dash-btn aura-dash-btn--danger aura-dash-btn--sm"
                   >
-                    Vaciar Inventario
+                    Vaciar
                   </button>
                 )}
                 <button
+                  type="button"
                   onClick={() => {
                     setEditingStoreProductId(null);
                     setIsAdding(true);
                   }}
-                  className="cursor-pointer bg-emerald-500 hover:bg-emerald-400 text-black font-bold px-3.5 py-2 rounded-xl text-xs flex items-center gap-1.5 transition"
+                  className="aura-dash-btn aura-dash-btn--primary aura-dash-btn--sm"
                 >
-                  <Plus size={15} />
-                  <span>Añadir Producto</span>
+                  <Plus size={14} />
+                  <span>Nuevo producto</span>
                 </button>
               </div>
-            </header>
+            </div>
 
-            {/* Filtros de Inventario (Visibles vs Pausados) */}
             {products.length > 0 && (
-              <div className="flex items-center gap-1.5 p-1 bg-[#030910] rounded-xl border border-slate-900 w-fit">
+              <div className="aura-dash-filter-bar">
                 <button
                   type="button"
                   onClick={() => setInventoryFilter('all')}
-                  className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
-                    inventoryFilter === 'all'
-                      ? 'bg-slate-800 text-white'
-                      : 'text-slate-400 hover:text-white'
-                  }`}
+                  className={`aura-dash-filter-btn ${inventoryFilter === 'all' ? 'aura-dash-filter-btn--active' : ''}`}
                 >
-                  Todos ({products.length})
+                  <span>Todos ({products.length})</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setInventoryFilter('active')}
-                  className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer flex items-center gap-1.5 ${
-                    inventoryFilter === 'active'
-                      ? 'bg-emerald-950 text-emerald-400 border border-emerald-900'
-                      : 'text-slate-400 hover:text-white'
-                  }`}
+                  className={`aura-dash-filter-btn ${inventoryFilter === 'active' ? 'aura-dash-filter-btn--emerald' : ''}`}
                 >
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                  <span className="aura-dash-dot aura-text-emerald" />
                   <span>Visibles ({products.filter((p) => p.is_active).length})</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setInventoryFilter('paused')}
-                  className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer flex items-center gap-1.5 ${
-                    inventoryFilter === 'paused'
-                      ? 'bg-slate-800 text-amber-300 border border-slate-700'
-                      : 'text-slate-400 hover:text-white'
-                  }`}
+                  className={`aura-dash-filter-btn ${inventoryFilter === 'paused' ? 'aura-dash-filter-btn--amber' : ''}`}
                 >
-                  <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
+                  <span className="aura-dash-dot aura-text-amber" />
                   <span>Pausados ({products.filter((p) => !p.is_active).length})</span>
                 </button>
               </div>
             )}
 
             {products.length === 0 ? (
-              <div className="bg-[#030910] border border-slate-900 rounded-2xl p-10 text-center max-w-md mx-auto space-y-3">
-                <Package size={32} className="text-slate-600 mx-auto" />
-                <h3 className="text-sm font-bold text-white">Tu vitrina no tiene productos</h3>
-                <p className="text-xs text-slate-400">
-                  Agrega tus artículos estrella para que los compradores puedan reservarlos.
-                </p>
+              <div className="aura-dash-empty">
+                <Package size={28} />
+                <span>Tu vitrina aún no tiene productos.</span>
                 <button
+                  type="button"
                   onClick={() => {
                     setEditingStoreProductId(null);
                     setIsAdding(true);
                   }}
-                  className="cursor-pointer bg-emerald-500 hover:bg-emerald-400 text-black px-4 py-2 rounded-xl font-bold text-xs inline-flex items-center gap-1.5 transition"
+                  className="aura-dash-btn aura-dash-btn--primary aura-dash-btn--sm"
                 >
                   <Plus size={14} />
-                  <span>Publicar Mi Primer Producto</span>
+                  <span>Publicar primer producto</span>
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+              <div className="aura-dash-inv-grid">
                 {products
                   .filter((p) => {
                     if (inventoryFilter === 'active') return p.is_active;
@@ -1823,593 +1803,136 @@ export default function OwnerDashboard() {
                     return true;
                   })
                   .map((item) => {
-                  const archetype = getArchetypeConfig(item.products?.category_archetype);
-                  const p = item.products;
+                    const archetype = getArchetypeConfig(item.products?.category_archetype);
+                    const p = item.products;
+                    const isWholesale = Boolean(
+                      item.is_wholesale || p?.is_wholesale || p?.specs?.is_wholesale
+                    );
+                    const minUnits =
+                      item.wholesale_min_units ||
+                      p?.wholesale_min_units ||
+                      p?.specs?.wholesale_min_units ||
+                      6;
 
-                  return (
-                    <div
-                      key={item.id}
-                      className="bg-[#030910] p-4 rounded-2xl border border-slate-900 flex flex-col justify-between space-y-3"
-                    >
-                      <div>
-                        {p?.imageUrl && (
-                          <div className="relative w-full h-36 rounded-xl overflow-hidden bg-slate-950 mb-3 border border-slate-850">
-                            <img
-                              src={p.imageUrl}
-                              alt={p.name || 'Producto'}
-                              className="w-full h-full object-cover"
-                            />
-                          </div>
-                        )}
-
-                        <div className="flex items-start justify-between gap-2 mb-1.5 flex-wrap">
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-slate-900 text-slate-400">
-                              {archetype.name.split(',')[0]}
-                            </span>
-                            {/* Badges de Canal */}
-                            {item.has_discount || item.discount_percent > 0 ? (
-                              <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 flex items-center gap-1">
-                                <Zap size={10} /> Relámpago (-{item.discount_percent}%)
-                              </span>
-                            ) : (
-                              <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded bg-emerald-500/20 text-[#00ffb2] border border-emerald-500/30 flex items-center gap-1">
-                                <span>🧭 Radar</span>
-                              </span>
-                            )}
-                            {(item.is_wholesale || item.products?.is_wholesale || item.products?.specs?.is_wholesale) && (
-                              <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30 flex items-center gap-1">
-                                <Users size={10} /> Manadas (Min {item.wholesale_min_units || item.products?.wholesale_min_units || item.products?.specs?.wholesale_min_units || 6} uds)
-                              </span>
-                            )}
-                          </div>
-                          <span className={`w-2 h-2 rounded-full ${item.is_active ? 'bg-emerald-400' : 'bg-slate-600'}`} />
-                        </div>
-
-                        {p?.brand && (
-                          <span className="text-[10px] text-emerald-400/90 font-bold uppercase tracking-wider block mb-0.5">
-                            {p.brand}
-                          </span>
-                        )}
-
-                        <h3 className="font-bold text-white text-sm leading-snug line-clamp-2">
-                          {p?.name}
-                        </h3>
-
-                        {p?.description && (
-                          <p className="text-[11px] text-slate-400 line-clamp-2 mt-1">
-                            {p.description}
-                          </p>
-                        )}
-
-                        {p?.variants && p.variants.length > 0 && (
-                          <p className="text-[11px] text-slate-400 mt-1 truncate">
-                            {p.variants[0].label}: {p.variants[0].options.join(', ')}
-                          </p>
-                        )}
-
-                        <div className="flex items-baseline justify-between mt-2 pt-2 border-t border-slate-900">
-                          <div>
-                            <span className="text-lg font-black text-white">${item.price}</span>
-                            <span className="text-xs text-slate-400 font-bold ml-1">USD</span>
-                          </div>
-                          <span className="text-xs text-slate-400 font-medium">
-                            Stock: <strong className="text-white">{item.stock ?? 10}</strong> un.
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="pt-2.5 border-t border-slate-900 flex items-center justify-between gap-2 text-xs flex-wrap">
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => handleEditProduct(item)}
-                            className="cursor-pointer px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white font-bold flex items-center gap-1 transition"
-                            title="Editar detalles de este producto"
-                          >
-                            <Edit size={12} className="text-emerald-400" />
-                            <span>Editar</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => handleToggleActive(item.id, item.is_active)}
-                            className={`cursor-pointer px-2 py-1 rounded-lg font-bold flex items-center gap-1 transition text-[11px] ${
-                              item.is_active
-                                ? 'bg-emerald-950/60 text-emerald-400 border border-emerald-900/60 hover:bg-rose-950/40 hover:text-rose-400'
-                                : 'bg-slate-800 text-slate-400 border border-slate-700 hover:bg-emerald-950/60 hover:text-emerald-300'
-                            }`}
-                            title={item.is_active ? 'Click para pausar' : 'Click para activar en vitrina'}
-                          >
-                            <span className={`w-1.5 h-1.5 rounded-full ${item.is_active ? 'bg-emerald-400' : 'bg-slate-500'}`} />
-                            <span>{item.is_active ? 'Visible' : 'Pausado (Activar)'}</span>
-                          </button>
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={() => deleteProduct(item.id)}
-                          className="cursor-pointer text-slate-500 hover:text-rose-400 font-bold flex items-center gap-1 transition text-[11px] ml-auto"
-                          title="Eliminar de la vitrina"
-                        >
-                          <Trash2 size={12} />
-                          <span>Quitar</span>
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-
-            {/* MODAL MULTI-RUBRO DE AÑADIR / EDITAR PRODUCTO */}
-            {isAdding && (
-              <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-in fade-in overflow-y-auto">
-                <div className="bg-[#030910] w-full max-w-lg rounded-3xl overflow-hidden border border-slate-800 shadow-2xl my-4 text-white">
-                  <div className="p-4 sm:p-5 border-b border-slate-900 flex justify-between items-center">
-                    <h3 className="font-bold text-sm text-white">
-                      {editingStoreProductId ? 'Editar Producto en Vitrina' : 'Publicar Producto en Vitrina'}
-                    </h3>
-                    <button
-                      onClick={() => {
-                        setIsAdding(false);
-                        setEditingStoreProductId(null);
-                        setSearchTerm('');
-                      }}
-                      className="p-1 text-slate-400 hover:text-white cursor-pointer"
-                    >
-                      <X size={18} />
-                    </button>
-                  </div>
-
-                  <form onSubmit={handleSaveProduct} className="p-4 sm:p-5 space-y-3.5 max-h-[75vh] overflow-y-auto text-xs">
-                    
-                    {/* Foto del Producto */}
-                    <div className="space-y-2 p-3 bg-[#020508] border border-slate-850 rounded-2xl">
-                      <div className="flex items-center justify-between">
-                        <label className="text-slate-300 font-bold uppercase tracking-wider text-[10px] flex items-center gap-1.5">
-                          <Camera size={13} className="text-emerald-400" />
-                          <span>Foto del Producto</span>
-                        </label>
-                        {formData.imageUrl && (
-                          <button
-                            type="button"
-                            onClick={() => setFormData({ ...formData, imageUrl: '' })}
-                            className="text-[10px] text-rose-400 hover:underline cursor-pointer"
-                          >
-                            Quitar foto
-                          </button>
-                        )}
-                      </div>
-
-                      {formData.imageUrl ? (
-                        <div className="relative w-full h-36 rounded-xl overflow-hidden bg-slate-950 border border-slate-800">
-                          <img
-                            src={formData.imageUrl}
-                            alt="Vista previa"
-                            className="w-full h-full object-cover"
-                          />
-                        </div>
-                      ) : (
-                        <div className="flex flex-col gap-2">
-                          <label className="w-full cursor-pointer bg-slate-900 hover:bg-slate-850 border border-dashed border-slate-700 hover:border-emerald-500/60 rounded-xl py-3 px-3 flex items-center justify-center gap-2 text-slate-300 transition text-xs font-semibold">
-                            {uploadingImage ? (
-                              <>
-                                <Loader2 size={15} className="animate-spin text-emerald-400" />
-                                <span>Subiendo foto a Supabase...</span>
-                              </>
-                            ) : (
-                              <>
-                                <Upload size={15} className="text-emerald-400" />
-                                <span>Subir foto desde dispositivo</span>
-                              </>
-                            )}
-                            <input
-                              type="file"
-                              accept="image/*"
-                              disabled={uploadingImage}
-                              onChange={handleImageUpload}
-                              className="hidden"
-                            />
-                          </label>
-                        </div>
-                      )}
-
-                      <div className="pt-1">
-                        <input
-                          type="url"
-                          placeholder="O pega el enlace de la foto (https://...)"
-                          value={formData.imageUrl}
-                          onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value })}
-                          className="w-full p-2.5 bg-slate-950 border border-slate-850 rounded-xl text-white text-xs placeholder:text-slate-600 outline-none focus:border-emerald-500"
-                        />
-                      </div>
-                    </div>
-
-                    {/* Categoría Oficial y Subcategoría */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      <div className="space-y-1">
-                        <label className="text-slate-400 font-bold uppercase tracking-wider text-[10px]">Categoría Principal</label>
-                        <select
-                          value={formData.category}
-                          onChange={(e) => {
-                            const selectedName = e.target.value;
-                            const catDef = AURA_OFFICIAL_CATEGORIES.find(c => c.name.toLowerCase() === selectedName.toLowerCase()) || AURA_OFFICIAL_CATEGORIES[0];
-                            setFormData({ 
-                              ...formData, 
-                              category: catDef.name,
-                              category_archetype: catDef.archetype,
-                              subcategory: catDef.subcategories[0] || ''
-                            });
-                          }}
-                          className="w-full p-2.5 bg-[#020508] border border-slate-800 rounded-xl text-slate-200 outline-none focus:border-emerald-500 text-xs"
-                        >
-                          {AURA_OFFICIAL_CATEGORIES.map((cat) => (
-                            <option key={cat.id} value={cat.name} className="bg-slate-900 text-slate-200">
-                              {cat.name} ({cat.description})
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      <div className="space-y-1">
-                        <label className="text-slate-400 font-bold uppercase tracking-wider text-[10px]">Subcategoría</label>
-                        {(() => {
-                          const currentCatDef = AURA_OFFICIAL_CATEGORIES.find(
-                            c => c.name.toLowerCase() === formData.category.toLowerCase()
-                          ) || AURA_OFFICIAL_CATEGORIES[0];
-                          return (
-                            <select
-                              value={formData.subcategory}
-                              onChange={(e) => setFormData({ ...formData, subcategory: e.target.value })}
-                              className="w-full p-2.5 bg-[#020508] border border-slate-800 rounded-xl text-slate-200 outline-none focus:border-emerald-500 text-xs"
-                            >
-                              {currentCatDef.subcategories.map((sub) => (
-                                <option key={sub} value={sub} className="bg-slate-900 text-slate-200">
-                                  {sub}
-                                </option>
-                              ))}
-                              <option value="General" className="bg-slate-900 text-slate-200">General / Otro</option>
-                            </select>
-                          );
-                        })()}
-                      </div>
-                    </div>
-
-                    {/* Nombre */}
-                    <div className="space-y-1">
-                      <label className="text-slate-400 font-bold uppercase tracking-wider text-[10px]">Nombre del Producto</label>
-                      <input
-                        type="text"
-                        required
-                        placeholder="Ej: Audífonos Inalámbricos Bluetooth o Zapato Deportivo"
-                        value={formData.name}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          setSearchTerm(val);
-                          setFormData({
-                            ...formData,
-                            name: val,
-                            product_id: editingStoreProductId ? formData.product_id : '',
-                          });
-                        }}
-                        className="w-full p-2.5 bg-[#020508] border border-slate-800 rounded-xl text-white outline-none focus:border-emerald-500"
-                      />
-                    </div>
-
-                    {/* Marca y Stock */}
-                    <div className="grid grid-cols-2 gap-2.5">
-                      <div className="space-y-1">
-                        <label className="text-slate-400 font-bold uppercase tracking-wider text-[10px]">Marca / Fabricante</label>
-                        <input
-                          type="text"
-                          placeholder="Ej: Sony, Nike, Casero, etc."
-                          value={formData.brand}
-                          onChange={(e) => setFormData({ ...formData, brand: e.target.value })}
-                          className="w-full p-2.5 bg-[#020508] border border-slate-800 rounded-xl text-white outline-none focus:border-emerald-500"
-                        />
-                      </div>
-
-                      <div className="space-y-1">
-                        <label className="text-slate-400 font-bold uppercase tracking-wider text-[10px]">Stock / Unidades</label>
-                        <input
-                          type="number"
-                          min="1"
-                          required
-                          placeholder="10"
-                          value={formData.stock}
-                          onChange={(e) => setFormData({ ...formData, stock: parseInt(e.target.value) || 0 })}
-                          className="w-full p-2.5 bg-[#020508] border border-slate-800 rounded-xl text-white outline-none focus:border-emerald-500"
-                        />
-                      </div>
-                    </div>
-
-                    {/* Descripción */}
-                    <div className="space-y-1">
-                      <label className="text-slate-400 font-bold uppercase tracking-wider text-[10px]">Descripción o Detalles</label>
-                      <textarea
-                        rows={2}
-                        placeholder="Describe el producto, materiales, estado o detalles importantes..."
-                        value={formData.description}
-                        onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                        className="w-full p-2.5 bg-[#020508] border border-slate-800 rounded-xl text-white outline-none focus:border-emerald-500 resize-none text-xs"
-                      />
-                    </div>
-
-                    {/* Sección: Estrategia de Precio & Canales (Radar, Relámpago, Manadas) */}
-                    <div className="space-y-3 p-3.5 bg-[#020508] border border-slate-800 rounded-2xl">
-                      <div className="flex items-center justify-between">
-                        <label className="text-slate-300 font-bold uppercase tracking-wider text-[10px]">
-                          Estrategia de Precio y Modalidad Aura
-                        </label>
-                        <span className="text-[10px] text-slate-500 font-medium">Define dónde se publicará</span>
-                      </div>
-
-                      {/* Precio Regular (Obligatorio) */}
-                      <div className="space-y-1">
-                        <label className="text-slate-400 font-bold uppercase tracking-wider text-[10px] flex items-center justify-between">
-                          <span>Precio Regular de Venta en Tienda ($ USD)</span>
-                          <span className="text-[9px] text-emerald-400 font-normal">Obligatorio</span>
-                        </label>
-                        <input
-                          type="number"
-                          step="0.01"
-                          required
-                          placeholder="35.00"
-                          value={formData.price}
-                          onChange={(e) => setFormData({ ...formData, price: e.target.value })}
-                          className="w-full p-2.5 bg-slate-950 border border-slate-800 rounded-xl text-white outline-none focus:border-emerald-500 font-black text-sm"
-                        />
-                      </div>
-
-                      {/* 1. Opción Descuento / Oferta Flash (Para Relámpago) */}
-                      <div className="p-3 bg-amber-950/20 border border-amber-500/30 rounded-xl space-y-2">
-                        <label className="flex items-center gap-2 cursor-pointer text-amber-200 font-bold text-xs">
-                          <input
-                            type="checkbox"
-                            checked={formData.has_discount}
-                            onChange={(e) => setFormData({ ...formData, has_discount: e.target.checked })}
-                            className="w-4 h-4 rounded text-amber-500 cursor-pointer"
-                          />
-                          <Zap size={14} className="text-amber-400 shrink-0" />
-                          <span>¿Tiene Descuento / Oferta Flash? (Publicar en Relámpago)</span>
-                        </label>
-
-                        {formData.has_discount && (
-                          <div className="space-y-2 pt-1.5 animate-in fade-in">
-                            <div className="space-y-1">
-                              <label className="text-amber-300/80 font-bold uppercase tracking-wider text-[10px] block">
-                                Precio con Descuento ($ USD)
-                              </label>
-                              <input
-                                type="number"
-                                step="0.01"
-                                placeholder="Ej: 28.00"
-                                value={formData.sale_price}
-                                onChange={(e) => setFormData({ ...formData, sale_price: e.target.value })}
-                                className="w-full p-2 bg-slate-950 border border-amber-500/40 rounded-xl text-white outline-none focus:border-amber-400 text-xs"
+                    return (
+                      <article
+                        key={item.id}
+                        className={`aura-inv-card ${!item.is_active ? 'aura-inv-card--paused' : ''}`}
+                      >
+                        <div>
+                          {p?.imageUrl && (
+                            <div className="aura-inv-card__media">
+                              <img
+                                src={p.imageUrl}
+                                alt={p.name || 'Producto'}
+                                className="aura-inv-card__img"
                               />
                             </div>
-                            <div className="p-2 bg-amber-500/10 rounded-lg text-[10px] text-amber-300 font-medium leading-relaxed">
-                              ⚡ <strong>Atención:</strong> Al aplicar descuento, este producto aparecerá en <strong>Ofertas Relámpago</strong>. Como Radar es un buscador de catálogo estándar, los productos en oferta no aparecerán en Radar.
-                            </div>
-                          </div>
-                        )}
-                      </div>
-
-                      {/* 2. Opción Venta al Mayor (Para Manadas) */}
-                      <div className="p-3 bg-purple-950/20 border border-purple-500/30 rounded-xl space-y-2">
-                        <label className="flex items-center gap-2 cursor-pointer text-purple-200 font-bold text-xs">
-                          <input
-                            type="checkbox"
-                            checked={formData.is_wholesale}
-                            onChange={(e) => setFormData({ ...formData, is_wholesale: e.target.checked })}
-                            className="w-4 h-4 rounded text-purple-500 cursor-pointer"
-                          />
-                          <Users size={14} className="text-purple-400 shrink-0" />
-                          <span>¿Se vende al mayor? (Publicar en Manadas para compras grupales)</span>
-                        </label>
-
-                        {formData.is_wholesale && (
-                          <div className="space-y-2 pt-1.5 animate-in fade-in">
-                            <div className="grid grid-cols-2 gap-2">
-                              <div className="space-y-1">
-                                <label className="text-purple-300/80 font-bold uppercase tracking-wider text-[10px] block">
-                                  Mínimo de Unidades
-                                </label>
-                                <input
-                                  type="number"
-                                  min="2"
-                                  placeholder="6"
-                                  value={formData.wholesale_min_units}
-                                  onChange={(e) => setFormData({ ...formData, wholesale_min_units: parseInt(e.target.value) || 2 })}
-                                  className="w-full p-2 bg-slate-950 border border-purple-500/40 rounded-xl text-white outline-none focus:border-purple-400 text-xs font-bold"
-                                />
-                              </div>
-                              <div className="space-y-1">
-                                <label className="text-purple-300/80 font-bold uppercase tracking-wider text-[10px] block">
-                                  Precio Mayorista ($/ud)
-                                </label>
-                                <input
-                                  type="number"
-                                  step="0.01"
-                                  placeholder="Ej: 22.00"
-                                  value={formData.wholesale_price}
-                                  onChange={(e) => setFormData({ ...formData, wholesale_price: e.target.value })}
-                                  className="w-full p-2 bg-slate-950 border border-purple-500/40 rounded-xl text-white outline-none focus:border-purple-400 text-xs font-bold"
-                                />
-                              </div>
-                            </div>
-                            <div className="p-2 bg-purple-500/10 rounded-lg text-[10px] text-purple-300 font-medium leading-relaxed">
-                              👥 <strong>Compras en Manada:</strong> Los clientes podrán coordinarse en grupos para sumar las {formData.wholesale_min_units || 6} unidades y desbloquear tu precio mayorista.
-                            </div>
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Resumen de Canales de Publicación */}
-                      <div className="p-2.5 bg-slate-950 border border-slate-850 rounded-xl text-[10px] space-y-1">
-                        <span className="text-slate-400 font-bold uppercase tracking-wider block">
-                          Canales donde aparecerá este producto:
-                        </span>
-                        <div className="flex flex-wrap gap-1.5 pt-0.5">
-                          {!formData.has_discount ? (
-                            <span className="px-2 py-0.5 rounded-md bg-emerald-500/20 text-[#00ffb2] border border-emerald-500/30 font-bold flex items-center gap-1">
-                              <span>🧭 Radar (Buscador y Vitrina)</span>
-                            </span>
-                          ) : (
-                            <span className="px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 border border-amber-500/30 font-bold flex items-center gap-1">
-                              <span>⚡ Relámpago (Oferta con Descuento)</span>
-                            </span>
                           )}
 
-                          {formData.is_wholesale && (
-                            <span className="px-2 py-0.5 rounded-md bg-purple-500/20 text-purple-300 border border-purple-500/30 font-bold flex items-center gap-1">
-                              <span>👥 Manadas (Mayor: a partir de {formData.wholesale_min_units || 6} uds)</span>
-                            </span>
+                          <div className="aura-dash-card__top">
+                            <div className="aura-dash-card__tags">
+                              <span className="aura-dash-pill aura-dash-pill--neutral">
+                                {archetype.name.split(',')[0]}
+                              </span>
+                              {item.has_discount || item.discount_percent > 0 ? (
+                                <span className="aura-dash-pill aura-dash-pill--amber">
+                                  <Zap size={10} />
+                                  -{item.discount_percent}%
+                                </span>
+                              ) : (
+                                <span className="aura-dash-pill aura-dash-pill--emerald">
+                                  <Compass size={10} />
+                                  Radar
+                                </span>
+                              )}
+                              {isWholesale && (
+                                <span className="aura-dash-pill aura-dash-pill--violet">
+                                  <Users size={10} />
+                                  {minUnits}+
+                                </span>
+                              )}
+                            </div>
+                            <span
+                              className={`aura-dash-dot ${item.is_active ? 'aura-text-emerald' : 'aura-dash-dot--off'}`}
+                              title={item.is_active ? 'Visible' : 'Pausado'}
+                            />
+                          </div>
+
+                          {p?.brand && <span className="aura-inv-card__brand">{p.brand}</span>}
+                          <h3 className="aura-dash-card__title">{p?.name}</h3>
+                          {p?.description && <p className="aura-inv-card__desc">{p.description}</p>}
+                          {p?.variants && p.variants.length > 0 && (
+                            <p className="aura-inv-card__variant">
+                              {p.variants[0].label}: {p.variants[0].options.join(', ')}
+                            </p>
                           )}
-                        </div>
-                      </div>
-                    </div>
 
-                    {/* Variantes u Opciones (Universal y Flexible) */}
-                    <div className="space-y-2 p-3 bg-[#020508] border border-slate-850 rounded-2xl">
-                      <div className="flex items-center justify-between">
-                        <label className="text-slate-300 font-bold uppercase tracking-wider text-[10px]">
-                          Variantes u Opciones (Opcional)
-                        </label>
-                        <span className="text-[10px] text-slate-500">Dejar vacío si es producto único</span>
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        <div>
-                          <label className="text-slate-400 text-[10px] block mb-1">Nombre de la Variante</label>
-                          <input
-                            type="text"
-                            placeholder="Ej: Color, Modelo, Versión, Capacidad..."
-                            value={formData.variant_label}
-                            onChange={(e) => setFormData({ ...formData, variant_label: e.target.value })}
-                            className="w-full p-2 bg-slate-950 border border-slate-800 rounded-lg text-white text-xs outline-none focus:border-emerald-500"
-                          />
-                        </div>
-                        <div>
-                          <label className="text-slate-400 text-[10px] block mb-1">Opciones (separadas por coma)</label>
-                          <input
-                            type="text"
-                            placeholder="Ej: Negro, Blanco, Azul o 64GB, 128GB..."
-                            value={formData.variant_options}
-                            onChange={(e) => setFormData({ ...formData, variant_options: e.target.value })}
-                            className="w-full p-2 bg-slate-950 border border-slate-800 rounded-lg text-white text-xs outline-none focus:border-emerald-500"
-                          />
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Especificaciones / Ficha Técnica (Opcional) */}
-                    <div className="space-y-2 p-3 bg-[#020508] border border-slate-850 rounded-2xl">
-                      <label className="text-slate-300 font-bold uppercase tracking-wider text-[10px] block">
-                        Características Clave / Ficha Técnica (Opcional)
-                      </label>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        <div className="flex gap-1.5">
-                          <input
-                            type="text"
-                            placeholder="Propiedad (ej: Conectividad)"
-                            value={formData.spec_1_label}
-                            onChange={(e) => setFormData({ ...formData, spec_1_label: e.target.value })}
-                            className="w-1/2 p-2 bg-slate-950 border border-slate-800 rounded-lg text-white text-xs outline-none focus:border-emerald-500"
-                          />
-                          <input
-                            type="text"
-                            placeholder="Valor (ej: Bluetooth 5.3)"
-                            value={formData.spec_1_val}
-                            onChange={(e) => setFormData({ ...formData, spec_1_val: e.target.value })}
-                            className="w-1/2 p-2 bg-slate-950 border border-slate-800 rounded-lg text-white text-xs outline-none focus:border-emerald-500"
-                          />
+                          <div className="aura-inv-card__price-row">
+                            <div>
+                              <span className="aura-inv-card__price">${item.price}</span>
+                              <span className="aura-inv-card__currency">USD</span>
+                            </div>
+                            <span className="aura-inv-card__stock">
+                              Stock: <strong>{item.stock ?? 10}</strong>
+                            </span>
+                          </div>
                         </div>
 
-                        <div className="flex gap-1.5">
-                          <input
-                            type="text"
-                            placeholder="Propiedad (ej: Garantía)"
-                            value={formData.spec_2_label}
-                            onChange={(e) => setFormData({ ...formData, spec_2_label: e.target.value })}
-                            className="w-1/2 p-2 bg-slate-950 border border-slate-800 rounded-lg text-white text-xs outline-none focus:border-emerald-500"
-                          />
-                          <input
-                            type="text"
-                            placeholder="Valor (ej: 6 meses)"
-                            value={formData.spec_2_val}
-                            onChange={(e) => setFormData({ ...formData, spec_2_val: e.target.value })}
-                            className="w-1/2 p-2 bg-slate-950 border border-slate-800 rounded-lg text-white text-xs outline-none focus:border-emerald-500"
-                          />
+                        <div className="aura-inv-card__foot">
+                          <div className="aura-inv-card__foot-left">
+                            <button
+                              type="button"
+                              onClick={() => handleEditProduct(item)}
+                              className="aura-dash-btn aura-dash-btn--secondary aura-dash-btn--sm"
+                            >
+                              <Edit size={12} className="aura-text-emerald" />
+                              <span>Editar</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => handleToggleActive(item.id, item.is_active)}
+                              className={`aura-dash-btn aura-dash-btn--sm ${
+                                item.is_active ? 'aura-dash-btn--secondary' : 'aura-dash-btn--primary'
+                              }`}
+                            >
+                              <span>{item.is_active ? 'Pausar' : 'Activar'}</span>
+                            </button>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => deleteProduct(item.id)}
+                            className="aura-dash-btn aura-dash-btn--ghost aura-dash-btn--sm"
+                            title="Quitar de vitrina"
+                          >
+                            <Trash2 size={13} />
+                          </button>
                         </div>
-                      </div>
-                    </div>
-
-                    {/* Gastro Flash (Restaurantes) */}
-                    {formData.category_archetype === 'GASTRO_FLASH' && (
-                      <div className="grid grid-cols-2 gap-2 p-3 bg-[#020508] border border-slate-850 rounded-2xl">
-                        <div>
-                          <label className="text-slate-400 font-bold text-[10px] uppercase block mb-1">Cupos Disponibles Hoy</label>
-                          <input
-                            type="number"
-                            min="1"
-                            value={formData.stock_quota}
-                            onChange={(e) => setFormData({ ...formData, stock_quota: parseInt(e.target.value) || 10 })}
-                            className="w-full p-2 bg-slate-950 border border-slate-800 rounded-lg text-white text-xs outline-none focus:border-emerald-500"
-                          />
-                        </div>
-                        <div>
-                          <label className="text-slate-400 font-bold text-[10px] uppercase block mb-1">Válido Hasta (Hora)</label>
-                          <input
-                            type="text"
-                            placeholder="Ej: 21:00"
-                            value={formData.spec_1_val}
-                            onChange={(e) => setFormData({ ...formData, spec_1_val: e.target.value, spec_1_label: 'Válido Hasta' })}
-                            className="w-full p-2 bg-slate-950 border border-slate-800 rounded-lg text-white text-xs outline-none focus:border-emerald-500"
-                          />
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Opciones adicionales */}
-                    <div className="space-y-2 pt-2 border-t border-slate-900">
-                      <label className="flex items-center gap-2 cursor-pointer text-slate-300">
-                        <input
-                          type="checkbox"
-                          checked={formData.is_clearance}
-                          onChange={(e) => setFormData({ ...formData, is_clearance: e.target.checked })}
-                          className="w-4 h-4 rounded text-emerald-500 cursor-pointer"
-                        />
-                        <Flame size={13} className="text-amber-400" />
-                        <span>Destacar en sección &quot;Remates y Liquidaciones&quot;</span>
-                      </label>
-
-                      <label className="flex items-center gap-2 cursor-pointer text-slate-300">
-                        <input
-                          type="checkbox"
-                          checked={formData.is_sponsored}
-                          onChange={(e) => setFormData({ ...formData, is_sponsored: e.target.checked })}
-                          className="w-4 h-4 rounded text-emerald-500 cursor-pointer"
-                        />
-                        <Sparkles size={13} className="text-emerald-400" />
-                        <span>Impulso Aura Ads (Prioridad en búsquedas)</span>
-                      </label>
-                    </div>
-
-                    <button
-                      type="submit"
-                      disabled={loading || uploadingImage}
-                      className="cursor-pointer w-full bg-emerald-500 hover:bg-emerald-400 text-black py-2.5 rounded-xl font-bold text-xs transition mt-2 disabled:opacity-50"
-                    >
-                      {loading ? (editingStoreProductId ? 'Guardando cambios...' : 'Publicando...') : uploadingImage ? 'Subiendo foto...' : (editingStoreProductId ? 'Guardar Cambios' : 'Publicar Producto')}
-                    </button>
-                  </form>
-                </div>
+                      </article>
+                    );
+                  })}
               </div>
             )}
-          </div>
+
+            <ProductFormModal
+              isOpen={isAdding}
+              editingStoreProductId={editingStoreProductId}
+              formData={formData}
+              setFormData={setFormData}
+              setSearchTerm={setSearchTerm}
+              uploadingImage={uploadingImage}
+              loading={loading}
+              onImageUpload={handleImageUpload}
+              onSubmit={handleSaveProduct}
+              onClose={() => {
+                setIsAdding(false);
+                setEditingStoreProductId(null);
+                setSearchTerm('');
+              }}
+            />
+          </section>
         )}
 
         {/* PESTAÑA 3: HABLADOR FÍSICO QR */}
