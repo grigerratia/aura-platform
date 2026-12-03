@@ -20,6 +20,8 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import MegaphoneMerchantWidget from '@/components/merchant/MegaphoneMerchantWidget';
+import QRCodeView from '@/components/QRCodeView';
+import './dashboard.css';
 
 export default function OwnerDashboard() {
   const { toast, confirm } = useFeedback();
@@ -1180,652 +1182,542 @@ export default function OwnerDashboard() {
   const planName = planTier === 'DOMINIO_80' ? 'Dominio' : planTier === 'ACELERADOR_45' ? 'Acelerador' : 'Vitrina';
 
   return (
-    <div className="min-h-screen bg-[#020508] text-slate-200 flex flex-col md:flex-row font-sans selection:bg-[#00ffb2] selection:text-black">
-      {/* 1. SIDEBAR DE COMERCIO */}
-      <aside className="w-full md:w-64 bg-[#030910] border-r border-slate-900 flex flex-col shrink-0">
-        
-        {/* Cabecera del Comercio */}
-        <div className="p-4 md:p-5 border-b border-slate-900 flex items-center justify-between gap-3">
-          <Link
-            href="/"
-            className="flex items-center gap-3 min-w-0 group cursor-pointer"
-            title="Volver a Portada Aura (Modo Cliente)"
-          >
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-teal-500 to-emerald-400 flex items-center justify-center font-black text-base text-black shrink-0 group-hover:shadow-[0_0_12px_rgba(0,255,178,0.4)] group-hover:scale-105 transition-all">
-              A
-            </div>
-            <div className="min-w-0">
-              <h2 className="font-bold text-white text-sm tracking-tight truncate max-w-[130px] group-hover:text-[#00ffb2] transition-colors">
-                {store?.name || 'Mi Comercio'}
-              </h2>
-              <span className="text-[10px] text-emerald-400 font-bold uppercase tracking-wider block">
-                Plan {planName}
-              </span>
+    <div className="aura-dash">
+      {/* SIDEBAR */}
+      <aside className="aura-dash-side">
+        <div className="aura-dash-side__head">
+          <Link href="/" className="aura-dash-brand" title="Ir a portada">
+            <div className="aura-dash-brand__mark">A</div>
+            <div className="aura-dash-brand__text">
+              <h2 className="aura-dash-brand__name">{store?.name || 'Mi Comercio'}</h2>
+              <span className="aura-dash-brand__plan">Plan {planName}</span>
             </div>
           </Link>
 
           <button
+            type="button"
             onClick={() => supabase.auth.signOut().then(() => router.push('/negocios'))}
-            className="md:hidden cursor-pointer p-1.5 text-slate-400 hover:text-rose-400 transition"
-            title="Cerrar Sesión"
+            className="aura-dash-btn aura-dash-btn--ghost aura-dash-btn--sm aura-dash-mobile-only"
+            title="Cerrar sesión"
           >
             <LogOut size={16} />
           </button>
         </div>
 
-        {/* Pestañas de Navegación */}
-        <nav className="flex-1 p-3 space-y-1 flex md:flex-col overflow-x-auto">
+        <nav className="aura-dash-nav">
           <button
+            type="button"
             onClick={() => setActiveTab('reservations')}
-            className={`cursor-pointer flex items-center gap-2.5 w-full p-2.5 rounded-xl font-bold text-xs transition ${
-              activeTab === 'reservations'
-                ? 'bg-slate-900 text-white border border-slate-800'
-                : 'text-slate-400 hover:bg-slate-900/50 hover:text-white'
-            }`}
+            className={`aura-dash-nav__btn ${activeTab === 'reservations' ? 'aura-dash-nav__btn--active' : ''}`}
           >
-            <Clock size={16} className={activeTab === 'reservations' ? 'text-emerald-400' : ''} />
-            <span className="whitespace-nowrap">Semáforo de Reservas</span>
+            <Clock size={16} />
+            <span>Reservas</span>
             {pendingReservations.length > 0 && (
-              <span className="ml-auto bg-emerald-500/20 text-[#00ffb2] px-1.5 py-0.5 rounded text-[10px] font-bold">
+              <span className="aura-dash-nav__badge aura-dash-nav__badge--emerald">
                 {pendingReservations.length}
               </span>
             )}
           </button>
 
           <button
+            type="button"
             onClick={() => setActiveTab('history')}
-            className={`cursor-pointer flex items-center gap-2.5 w-full p-2.5 rounded-xl font-bold text-xs transition ${
-              activeTab === 'history'
-                ? 'bg-slate-900 text-white border border-slate-800'
-                : 'text-slate-400 hover:bg-slate-900/50 hover:text-white'
-            }`}
+            className={`aura-dash-nav__btn ${activeTab === 'history' ? 'aura-dash-nav__btn--active' : ''}`}
           >
-            <CheckCircle2 size={16} className={activeTab === 'history' ? 'text-emerald-400' : ''} />
-            <span className="whitespace-nowrap">Historial de Ventas</span>
+            <CheckCircle2 size={16} />
+            <span>Historial</span>
             {completedReservations.length > 0 && (
-              <span className="ml-auto bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded text-[10px] font-bold">
-                {completedReservations.length}
-              </span>
+              <span className="aura-dash-nav__badge">{completedReservations.length}</span>
             )}
           </button>
 
           <button
+            type="button"
             onClick={() => setActiveTab('inventory')}
-            className={`cursor-pointer flex items-center gap-2.5 w-full p-2.5 rounded-xl font-bold text-xs transition ${
-              activeTab === 'inventory'
-                ? 'bg-slate-900 text-white border border-slate-800'
-                : 'text-slate-400 hover:bg-slate-900/50 hover:text-white'
-            }`}
+            className={`aura-dash-nav__btn ${activeTab === 'inventory' ? 'aura-dash-nav__btn--active' : ''}`}
           >
-            <Package size={16} className={activeTab === 'inventory' ? 'text-emerald-400' : ''} />
-            <span className="whitespace-nowrap">Mi Vitrina ({products.length})</span>
+            <Package size={16} />
+            <span>Vitrina</span>
+            <span className="aura-dash-nav__badge">{products.length}</span>
           </button>
 
           <button
+            type="button"
             onClick={() => setActiveTab('qr')}
-            className={`cursor-pointer flex items-center gap-2.5 w-full p-2.5 rounded-xl font-bold text-xs transition ${
-              activeTab === 'qr'
-                ? 'bg-slate-900 text-white border border-slate-800'
-                : 'text-slate-400 hover:bg-slate-900/50 hover:text-white'
-            }`}
+            className={`aura-dash-nav__btn ${activeTab === 'qr' ? 'aura-dash-nav__btn--active' : ''}`}
           >
-            <QrCode size={16} className={activeTab === 'qr' ? 'text-emerald-400' : ''} />
-            <span className="whitespace-nowrap">Hablador QR</span>
+            <QrCode size={16} />
+            <span>Cartel QR</span>
           </button>
 
           <button
+            type="button"
             onClick={() => setActiveTab('megaphone')}
-            className={`cursor-pointer flex items-center gap-2.5 w-full p-2.5 rounded-xl font-bold text-xs transition ${
-              activeTab === 'megaphone'
-                ? 'bg-slate-900 text-white border border-slate-800'
-                : 'text-slate-400 hover:bg-slate-900/50 hover:text-white'
-            }`}
+            className={`aura-dash-nav__btn ${activeTab === 'megaphone' ? 'aura-dash-nav__btn--active' : ''}`}
           >
-            <Megaphone size={16} className={activeTab === 'megaphone' ? 'text-emerald-400' : 'text-[#00ffb2]'} />
-            <span className="whitespace-nowrap">El Megáfono</span>
+            <Megaphone size={16} />
+            <span>Megáfono</span>
             {openMegaphoneCount > 0 && (
-              <span className="ml-auto bg-emerald-500/20 text-[#00ffb2] px-1.5 py-0.5 rounded text-[10px] font-bold">
+              <span className="aura-dash-nav__badge aura-dash-nav__badge--emerald">
                 {openMegaphoneCount}
               </span>
             )}
           </button>
 
-          <Link
-            href="/"
-            className="cursor-pointer flex items-center gap-2.5 w-full p-2.5 rounded-xl font-bold text-xs text-slate-400 hover:bg-slate-900/50 hover:text-[#00ffb2] transition"
-            title="Volver a Portada Aura (Modo Cliente)"
-          >
-            <Compass size={16} className="text-emerald-400" />
-            <span className="whitespace-nowrap">Ir a Portada</span>
+          <Link href="/" className="aura-dash-nav__btn">
+            <Compass size={16} />
+            <span>Portada</span>
           </Link>
-
-          {/* MODO MOSTRADOR */}
-          <div className="p-3 bg-[#020508] border border-slate-900 rounded-xl mt-4 space-y-2">
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="font-bold text-slate-300 flex items-center gap-1.5">
-                <Lock size={12} className="text-emerald-400" /> Mostrador
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  setCashierPin(store?.cashier_access_pin || '1234');
-                  setShowPinModal(true);
-                }}
-                className="text-slate-400 hover:text-white text-[10px] underline cursor-pointer"
-              >
-                PIN: {store?.cashier_access_pin || '1234'}
-              </button>
-            </div>
-            {storeId && (
-              <Link
-                href={`/mostrador/${storeId}`}
-                target="_blank"
-                className="w-full bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white font-bold py-1.5 px-2.5 rounded-lg flex items-center justify-between transition text-[11px]"
-              >
-                <span>Terminal de Caja</span>
-                <ArrowRight size={12} />
-              </Link>
-            )}
-          </div>
         </nav>
 
-        {/* Pie de Sidebar */}
-        <div className="p-3 border-t border-slate-900 flex items-center justify-between">
-          {storeSlug && (
-            <Link
-              href={`/${storeSlug}`}
-              target="_blank"
-              className="text-xs text-slate-400 hover:text-white flex items-center gap-1 font-semibold transition"
+        <div className="aura-dash-pos-box">
+          <div className="aura-dash-pos-box__row">
+            <span className="aura-dash-pos-box__label">
+              <Lock size={12} className="aura-text-emerald" />
+              Mostrador
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setCashierPin(store?.cashier_access_pin || '1234');
+                setShowPinModal(true);
+              }}
+              className="aura-dash-link-subtle"
             >
-              <span>Ver mi vitrina</span>
-              <ArrowUpRight size={12} />
+              PIN: {store?.cashier_access_pin || '1234'}
+            </button>
+          </div>
+          {storeId && (
+            <Link
+              href={`/mostrador/${storeId}`}
+              target="_blank"
+              className="aura-dash-btn aura-dash-btn--secondary aura-dash-btn--sm aura-dash-btn--full"
+            >
+              <span>Abrir Mostrador</span>
+              <ArrowRight size={13} />
             </Link>
           )}
+        </div>
+
+        <div className="aura-dash-side__foot">
+          {storeSlug ? (
+            <Link href={`/${storeSlug}`} target="_blank" className="aura-dash-btn aura-dash-btn--ghost aura-dash-btn--sm">
+              <span>Ver vitrina</span>
+              <ArrowUpRight size={13} />
+            </Link>
+          ) : <span />}
           <button
+            type="button"
             onClick={() => supabase.auth.signOut().then(() => router.push('/negocios'))}
-            className="cursor-pointer text-slate-500 hover:text-rose-400 transition p-1.5"
-            title="Cerrar Sesión"
+            className="aura-dash-btn aura-dash-btn--ghost aura-dash-btn--sm"
+            title="Cerrar sesión"
           >
-            <LogOut size={16} />
+            <LogOut size={15} />
           </button>
         </div>
       </aside>
 
-      {/* 2. CONTENIDO PRINCIPAL */}
-      <main className="flex-1 p-4 sm:p-6 overflow-y-auto max-w-6xl space-y-5">
-        
-        {/* BARRA SUPERIOR DE ACCIONES */}
-        <div className="bg-[#030910] border border-slate-900 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-slate-900 border border-slate-800 text-emerald-400 flex items-center justify-center font-bold text-sm">
-              {store?.name?.charAt(0) || 'A'}
-            </div>
+      {/* CONTENIDO PRINCIPAL */}
+      <main className="aura-dash-main">
+        <header className="aura-dash-topbar">
+          <div className="aura-dash-topbar__title-wrap">
             <div>
-              <div className="flex items-center gap-2">
-                <h1 className="font-bold text-white text-base">
-                  {store?.name || 'Mi Comercio'}
-                </h1>
-                <span className="w-2 h-2 rounded-full bg-emerald-400" title="En línea" />
-              </div>
-              <p className="text-xs text-slate-400">
-                {store?.zone || 'Cumaná, Sucre'}
-              </p>
+              <h1 className="aura-dash-topbar__title">{store?.name || 'Mi Comercio'}</h1>
+              <p className="aura-dash-topbar__sub">{store?.zone || 'Cumaná, Sucre'}</p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            {/* BOTÓN RETORNO A PORTADA (MODO CLIENTE) */}
-            <Link
-              href="/"
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-400 hover:text-black bg-emerald-950/40 hover:bg-[#00ffb2] border border-emerald-800/50 px-3 py-2 rounded-xl transition-all shadow-[0_0_12px_rgba(0,255,178,0.12)] group cursor-pointer"
-              title="Volver a la Portada de Aura (Modo Cliente)"
-            >
-              <Compass size={14} className="text-emerald-400 group-hover:text-black transition-colors" />
-              <span>Ir a Portada</span>
-            </Link>
-
+          <div className="aura-dash-topbar__actions">
+            {storeId && (
+              <Link
+                href={`/mostrador/${storeId}`}
+                target="_blank"
+                className="aura-dash-btn aura-dash-btn--primary aura-dash-btn--sm"
+              >
+                <span>Mostrador</span>
+                <ArrowUpRight size={13} />
+              </Link>
+            )}
             {storeSlug && (
               <Link
                 href={`/${storeSlug}`}
                 target="_blank"
-                className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-300 hover:text-white bg-slate-900 hover:bg-slate-800 px-3 py-2 rounded-xl transition border border-slate-800"
+                className="aura-dash-btn aura-dash-btn--secondary aura-dash-btn--sm"
               >
-                <span>Vitrina Pública</span>
+                <span>Vitrina</span>
                 <ArrowUpRight size={13} />
               </Link>
             )}
-
             <button
-              onClick={() => setShowPinModal(true)}
-              className="cursor-pointer inline-flex items-center gap-1.5 text-xs font-bold text-slate-300 hover:text-white bg-slate-900 hover:bg-slate-800 px-3 py-2 rounded-xl transition border border-slate-800"
+              type="button"
+              onClick={() => {
+                setCashierPin(store?.cashier_access_pin || '1234');
+                setShowPinModal(true);
+              }}
+              className="aura-dash-btn aura-dash-btn--secondary aura-dash-btn--sm"
             >
-              <Lock size={13} className="text-emerald-400" />
+              <Lock size={13} className="aura-text-emerald" />
               <span>PIN</span>
             </button>
-
-            <button
-              onClick={async () => {
-                await supabase.auth.signOut();
-                router.push('/negocios');
-              }}
-              className="cursor-pointer inline-flex items-center gap-1.5 text-xs font-bold text-rose-400 hover:bg-rose-950/30 px-3 py-2 rounded-xl transition border border-rose-950/50"
-              title="Cerrar Sesión"
-            >
-              <LogOut size={14} />
-              <span>Salir</span>
-            </button>
           </div>
-        </div>
+        </header>
 
-        {/* BANNER DE VERIFICACIÓN (DISCRETO Y DIRECTO) */}
         {(!store?.verification_status || store.verification_status === 'DRAFT_UNVERIFIED') && (
-          <div className="bg-amber-950/30 border border-amber-900/40 p-3.5 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-amber-200">
-            <div className="flex items-center gap-2">
-              <AlertCircle size={16} className="text-amber-400 shrink-0" />
-              <span>Tienda en borrador: Verifícala para aparecer en el buscador público de Cumaná.</span>
+          <div className="aura-dash-banner aura-dash-banner--amber">
+            <div className="aura-dash-banner__left">
+              <AlertCircle size={16} className="aura-text-amber" />
+              <span>Tienda en borrador: verifícala para aparecer en el Radar público.</span>
             </div>
             <button
+              type="button"
               onClick={() => {
                 setVerifyForm({
                   storefront_photo_url: store?.storefront_photo_url || '',
                   rif_or_id_number: store?.rif_or_id_number || store?.rif || '',
-                  instagram_handle: store?.instagram_handle || ''
+                  instagram_handle: store?.instagram_handle || '',
                 });
                 setShowVerifyModal(true);
               }}
-              className="cursor-pointer bg-amber-400 hover:bg-amber-300 text-black font-black px-3.5 py-1.5 rounded-xl text-xs transition shrink-0"
+              className="aura-dash-btn aura-dash-btn--amber aura-dash-btn--sm"
             >
-              Verificar en 1 min
+              Verificar ahora
             </button>
           </div>
         )}
 
         {store?.verification_status === 'PENDING_REVIEW' && (
-          <div className="bg-slate-900/60 border border-slate-800 p-3 rounded-2xl flex items-center gap-2 text-xs text-slate-300">
-            <Clock size={15} className="text-emerald-400 shrink-0" />
-            <span>Verificación en revisión por el equipo de Aura. Se activará en breve.</span>
+          <div className="aura-dash-banner aura-dash-banner--neutral">
+            <div className="aura-dash-banner__left">
+              <Clock size={15} className="aura-text-emerald" />
+              <span>Verificación en revisión. Se activará en breve.</span>
+            </div>
           </div>
         )}
 
-        {/* MÉTRICAS (DISEÑO LIMPIO Y MATE) */}
-        <section className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          
-          <div className="bg-[#030910] p-4 rounded-2xl border border-slate-900 space-y-1">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-              <TrendingUp size={13} className="text-emerald-400" /> Ventas validadas por Aura
+        {/* MÉTRICAS */}
+        <section className="aura-dash-kpis">
+          <div className="aura-dash-kpi">
+            <span className="aura-dash-kpi__label">
+              <TrendingUp size={13} className="aura-text-emerald" />
+              Ventas validadas
             </span>
-            <div className="text-2xl font-black text-white flex items-baseline gap-2">
-              <span>${totalSalesUSD.toFixed(2)}</span>
-              <span className="text-xs text-slate-400 font-bold">USD</span>
-              <span className="text-xs text-emerald-400 font-semibold">
-                ≈ Bs. {totalSalesVES.toLocaleString('es-VE', { minimumFractionDigits: 2 })}
+            <div className="aura-dash-kpi__val-row">
+              <span className="aura-dash-kpi__num">${totalSalesUSD.toFixed(2)}</span>
+              <span className="aura-dash-kpi__ves">
+                Bs. {totalSalesVES.toLocaleString('es-VE', { minimumFractionDigits: 2 })}
               </span>
             </div>
-            <span className="text-[11px] text-slate-400 block">
-              {completedReservations.length} compras completadas en tienda
+            <span className="aura-dash-kpi__sub">
+              {completedReservations.length} entregas completadas
             </span>
           </div>
 
-          <div className="bg-[#030910] p-4 rounded-2xl border border-slate-900 space-y-1">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-              <Users size={13} className="text-amber-400" /> Demanda no satisfecha
+          <div className="aura-dash-kpi">
+            <span className="aura-dash-kpi__label">
+              <Users size={13} className="aura-text-amber" />
+              Demanda sin stock
             </span>
-            <div className="text-2xl font-black text-white flex items-baseline gap-2">
-              <span className="text-amber-400">{missedCustomersCount}</span>
-              <span className="text-xs text-slate-400 font-bold">clientes sin stock</span>
+            <div className="aura-dash-kpi__val-row">
+              <span className="aura-dash-kpi__num aura-dash-kpi__num--amber">{missedCustomersCount}</span>
+              <span className="aura-dash-kpi__sub">solicitudes agotadas</span>
             </div>
-            <span className="text-[11px] text-slate-400 block">
-              Intentaron apartar cuando la talla o cupo estaba agotado
-            </span>
+            <span className="aura-dash-kpi__sub">Clientes que buscaron unidades sin stock</span>
           </div>
-
         </section>
 
-        {/* PESTAÑA 1: SEMÁFORO DE RESERVAS */}
+        {/* PESTAÑA 1: RESERVAS */}
         {activeTab === 'reservations' && (
-          <div className="space-y-4">
-            
-            {/* LISTA DE RESERVAS */}
-            <div className="space-y-3">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-400 font-bold bg-[#030910] p-3 rounded-2xl border border-slate-900">
-                <span className="text-white text-sm font-black">Pedidos por Entregar ({pendingReservations.length})</span>
-                
-                <form onSubmit={handleValidatePin} className="flex items-center gap-1.5 shrink-0">
-                  <input
-                    type="text"
-                    maxLength={6}
-                    placeholder="PIN #0000"
-                    value={pinInput}
-                    onChange={(e) => setPinInput(e.target.value)}
-                    className="px-3 py-1.5 bg-[#020508] text-white rounded-xl font-mono text-center w-28 text-xs border border-slate-800 outline-none focus:border-emerald-500"
-                  />
-                  <button
-                    type="submit"
-                    className="cursor-pointer bg-emerald-500 hover:bg-emerald-400 text-black font-bold px-3 py-1.5 rounded-xl text-xs flex items-center gap-1 transition"
-                  >
-                    <CheckCircle2 size={13} />
-                    <span>Validar</span>
-                  </button>
-                </form>
-              </div>
+          <section className="aura-dash-section">
+            <div className="aura-dash-toolbar">
+              <h2 className="aura-dash-section-title">
+                Pedidos activos ({pendingReservations.length})
+              </h2>
+              <form onSubmit={handleValidatePin} className="aura-dash-pin-form">
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  placeholder="PIN #0000"
+                  value={pinInput}
+                  onChange={(e) => setPinInput(e.target.value)}
+                  className="aura-dash-input aura-dash-input--pin"
+                />
+                <button type="submit" className="aura-dash-btn aura-dash-btn--primary aura-dash-btn--sm">
+                  <CheckCircle2 size={14} />
+                  <span>Validar</span>
+                </button>
+              </form>
+            </div>
 
-              {pinSuccessMessage && (
-                <div className="p-3 bg-emerald-950/40 border border-emerald-900/60 rounded-xl text-emerald-300 text-xs font-semibold flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 size={14} /> <span>{pinSuccessMessage}</span>
-                  </div>
-                  <button onClick={() => setPinSuccessMessage(null)} className="text-emerald-400 hover:text-white cursor-pointer p-0.5">
-                    <X size={14} />
-                  </button>
+            {pinSuccessMessage && (
+              <div className="aura-dash-banner aura-dash-banner--emerald">
+                <div className="aura-dash-banner__left">
+                  <CheckCircle2 size={15} className="aura-text-emerald" />
+                  <span>{pinSuccessMessage}</span>
                 </div>
-              )}
+                <button
+                  type="button"
+                  aria-label="Cerrar"
+                  onClick={() => setPinSuccessMessage(null)}
+                  className="aura-dash-btn aura-dash-btn--ghost aura-dash-btn--sm"
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            )}
 
-              {pendingReservations.length > 0 ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  {pendingReservations.map((res) => {
-                    const hasPagoMovil = res.customer_phone?.includes('PAGO_MOVIL') || res.customer_phone?.includes('REF:');
-                    const isWaitlist = res.customer_name?.includes('[FILA DE ESPERA]');
-                    const archetype = getArchetypeConfig(res.category_archetype);
-                    const orderTime = getOrderTimeDisplay(res.created_at);
+            {pendingReservations.length > 0 ? (
+              <div className="aura-dash-grid-2">
+                {pendingReservations.map((res) => {
+                  const hasPagoMovil = res.customer_phone?.includes('PAGO_MOVIL') || res.customer_phone?.includes('REF:');
+                  const archetype = getArchetypeConfig(res.category_archetype);
+                  const orderTime = getOrderTimeDisplay(res.created_at);
 
-                    return (
-                      <div
-                        key={res.id}
-                        className="bg-[#030910] p-4 rounded-2xl border border-slate-900 flex flex-col justify-between space-y-3"
-                      >
-                        <div>
-                          <div className="flex items-start justify-between gap-2 mb-1.5">
-                            <div className="flex items-center gap-2">
-                              {res.status === 'confirmed' || res.status === 'confirmada' || res.status === 'QR_ACTIVE' ? (
-                                <span className="font-mono text-xs font-black text-emerald-400 bg-slate-950 px-2 py-0.5 rounded border border-slate-800">
-                                  PIN #{res.pin}
-                                </span>
-                              ) : (
-                                <span className="text-[10px] font-bold text-amber-400 bg-amber-950/60 px-2 py-0.5 rounded border border-amber-900/40">
-                                  {res.status === 'STOCK_VERIFIED' ? 'Stock Verificado' : 'Sin Boleto'}
-                                </span>
-                              )}
-                              <span className="text-[10px] text-slate-400 bg-slate-900 px-2 py-0.5 rounded">
-                                {archetype.name.split(',')[0]}
-                              </span>
-                            </div>
-                            {res.status === 'confirmed' || res.status === 'confirmada' || res.status === 'QR_ACTIVE' ? (
-                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-950/60 text-emerald-400 border border-emerald-900/40">
-                                Listo para Entrega
-                              </span>
-                            ) : res.status === 'STOCK_VERIFIED' || res.status === 'ultimo_par' ? (
-                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-950/60 text-amber-400 border border-amber-900/40 flex items-center gap-1">
-                                <Clock size={10} className="text-amber-400 shrink-0" />
-                                <span>Esperando Selección {orderTime ? `(${orderTime.relative})` : ''}</span>
-                              </span>
+                  const isTrueReady =
+                    res.status === 'confirmed' ||
+                    res.status === 'confirmada' ||
+                    res.status === 'QR_ACTIVE' ||
+                    res.current_step === 'OPTION_A_TICKET' ||
+                    res.current_step === 'OPTION_B_CONFIRMED';
+
+                  const isWaitingCustomer =
+                    !isTrueReady &&
+                    (res.status === 'STOCK_VERIFIED' || res.status === 'ultimo_par');
+
+                  const balanceUsd = Number(res.store_pay_balance_usd ?? res.price_usd ?? 0);
+                  const rate = Number(
+                    res.bcv_rate || res.tasa || (res.price_usd > 0 ? res.price_ves / res.price_usd : 0) || tasaUsed || 55
+                  );
+                  const balanceVes =
+                    res.unlock_fee_usd && res.unlock_fee_usd > 0
+                      ? balanceUsd <= 0
+                        ? 0
+                        : Number((balanceUsd * rate).toFixed(2))
+                      : res.price_ves;
+
+                  return (
+                    <article key={res.id} className="aura-dash-card">
+                      <div>
+                        <div className="aura-dash-card__top">
+                          <div className="aura-dash-card__tags">
+                            {isTrueReady ? (
+                              <span className="aura-dash-pin-tag">#{res.pin}</span>
                             ) : (
-                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-900 text-slate-400 border border-slate-800">
-                                Verificar Estante
+                              <span className="aura-dash-pill aura-dash-pill--amber">
+                                {isWaitingCustomer ? 'Sin pase' : 'Pendiente'}
                               </span>
                             )}
+                            <span className="aura-dash-pill aura-dash-pill--neutral">
+                              {archetype.name.split(',')[0]}
+                            </span>
                           </div>
 
-                          <h4 className="font-bold text-white text-sm leading-snug">
-                            {res.product_name}
-                          </h4>
-
-                          {hasPagoMovil && (
-                            <div className="mt-1.5 p-1.5 bg-emerald-950/40 rounded-lg border border-emerald-900/40 text-[11px] text-emerald-300 flex items-center gap-1.5">
-                              <Smartphone size={12} className="text-emerald-400 shrink-0" />
-                              <span className="truncate">{res.customer_phone}</span>
-                            </div>
+                          {isTrueReady ? (
+                            <span className="aura-dash-pill aura-dash-pill--emerald">Listo</span>
+                          ) : isWaitingCustomer ? (
+                            <span className="aura-dash-pill aura-dash-pill--amber">
+                              Esperando cliente
+                            </span>
+                          ) : (
+                            <span className="aura-dash-pill aura-dash-pill--neutral">
+                              Verificar stock
+                            </span>
                           )}
+                        </div>
 
-                          <div className="mt-2 space-y-0.5 text-xs text-slate-400">
-                            {orderTime && (
-                              <div className="flex items-center gap-1.5 text-[11px] text-slate-400 mb-1.5">
-                                <Clock size={12} className="text-teal-400 shrink-0" />
-                                <span>Hora del pedido: <strong className="text-slate-200 font-semibold">{orderTime.timeFormatted}</strong> <span className="text-teal-400 font-medium">({orderTime.relative})</span></span>
-                              </div>
-                            )}
-                            {res.selected_size && (
-                              <p>Variante: <span className="text-white font-medium">{res.selected_size}</span></p>
-                            )}
-                            <p>Cliente: <span className="text-white font-medium">{res.customer_name}</span> ({res.customer_phone})</p>
-                            
-                            {res.unlock_fee_usd && res.unlock_fee_usd > 0 ? (() => {
-                              const balanceUsd = Number(res.store_pay_balance_usd ?? res.price_usd ?? 0);
-                              const rate = Number(res.bcv_rate || res.tasa || (res.price_usd > 0 ? res.price_ves / res.price_usd : 0) || tasaUsed || 55);
-                              const balanceVes = balanceUsd <= 0 ? 0 : Number((balanceUsd * rate).toFixed(2));
-                              return (
-                                <div className="p-2 bg-[#020508] rounded-xl border border-slate-900 mt-1.5 text-xs">
-                                  <span className="text-slate-400">Cobrar en caja: </span>
-                                  <strong className="text-white font-black">${balanceUsd.toFixed(2)} USD</strong>
-                                  <span className="text-emerald-400 ml-1.5 font-bold">Bs. {balanceVes}</span>
-                                </div>
-                              );
-                            })() : (
-                              <p className="pt-1">Total en caja: <strong className="text-white font-black">${res.price_usd} USD</strong> (Bs. {res.price_ves})</p>
+                        <h3 className="aura-dash-card__title">{res.product_name}</h3>
+
+                        {hasPagoMovil && (
+                          <div className="aura-dash-ref-chip">
+                            <Smartphone size={12} />
+                            <span>{res.customer_phone}</span>
+                          </div>
+                        )}
+
+                        <div className="aura-dash-card__meta">
+                          {orderTime && (
+                            <span className="aura-dash-card__time">
+                              <Clock size={12} className="aura-text-emerald" />
+                              {orderTime.timeFormatted} ({orderTime.relative})
+                            </span>
+                          )}
+                          {res.selected_size && (
+                            <span>
+                              Opción: <strong>{res.selected_size}</strong>
+                            </span>
+                          )}
+                          <span>
+                            Cliente: <strong>{res.customer_name}</strong>
+                            {res.customer_phone ? ` · ${res.customer_phone}` : ''}
+                          </span>
+                        </div>
+
+                        <div className="aura-dash-amount-box">
+                          <span className="aura-text-muted">Cobrar en caja</span>
+                          <div>
+                            <strong>${balanceUsd.toFixed(2)} USD</strong>{' '}
+                            {balanceVes > 0 && (
+                              <span className="aura-text-emerald">· Bs. {balanceVes}</span>
                             )}
                           </div>
                         </div>
+                      </div>
 
-                        {/* ACCIONES DE ESTADO: SI YA ESTÁ CONFIRMADA O ES PAGO MÓVIL, MOSTRAR BOTÓN DE COBRAR/ENTREGAR */}
-                        {/* ACCIONES DE ESTADO: DISTINGUIR ENTRE TICKET LISTO, ESPERANDO DECISIÓN DEL CLIENTE Y SEMÁFORO */}
-                        {(() => {
-                          // A. Ticket oficialmente confirmado y listo para entregar
-                          const isTrueReady =
-                            res.status === 'confirmed' ||
-                            res.status === 'confirmada' ||
-                            res.status === 'QR_ACTIVE' ||
-                            res.current_step === 'OPTION_A_TICKET' ||
-                            res.current_step === 'OPTION_B_CONFIRMED';
-
-                          // B. Stock verificado por tienda, pero el cliente está eligiendo 3h o 7d
-                          const isWaitingCustomer =
-                            !isTrueReady &&
-                            (res.status === 'STOCK_VERIFIED' || res.status === 'ultimo_par');
-
-                          if (isTrueReady) {
-                            return (
-                              <div className="pt-2 border-t border-slate-900 space-y-2">
-                                <div className="p-2 bg-emerald-950/40 border border-emerald-500/30 rounded-xl flex items-center justify-between text-xs">
-                                  <span className="text-emerald-300 font-bold flex items-center gap-1.5 text-[11px]">
-                                    <Check size={14} className="text-[#00ffb2]" />
-                                    {hasPagoMovil ? 'Apartado en Depósito (Pago Móvil)' : 'Ticket Activo Listo para Retiro'}
-                                  </span>
-                                  <span className="text-[10px] font-mono text-slate-400">PIN #{res.pin}</span>
-                                </div>
-
-                                <button
-                                  type="button"
-                                  onClick={() => handleCompleteReservation(res)}
-                                  className="w-full cursor-pointer bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 text-slate-950 font-black py-2.5 px-3 rounded-xl text-xs transition flex items-center justify-center gap-1.5 shadow-md shadow-emerald-500/20 active:scale-95"
-                                >
-                                  <CheckCircle2 size={15} />
-                                  <span>Validar y Entregar (PIN #{res.pin})</span>
-                                </button>
-
-                                <button
-                                  type="button"
-                                  onClick={() => handleAttendedNoSale(res)}
-                                  className="w-full text-slate-400 hover:text-white bg-[#020508] hover:bg-slate-900 border border-slate-850 rounded-xl py-1.5 text-[11px] font-medium transition flex items-center justify-center gap-1.5 cursor-pointer"
-                                >
-                                  <ShieldCheck size={12} className="text-emerald-400" />
-                                  <span>Cliente no concretó</span>
-                                </button>
-                              </div>
-                            );
-                          }
-
-                          if (isWaitingCustomer) {
-                            return (
-                              <div className="pt-2 border-t border-slate-900 space-y-2">
-                                <div className="p-2.5 bg-emerald-950/30 border border-emerald-900/50 rounded-xl text-xs text-emerald-300 flex items-center justify-between">
-                                  <div className="flex items-center gap-1.5">
-                                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                                    <span className="font-bold text-[11px]">
-                                      Stock Confirmado • Esperando que el cliente elija (3h o 7d)
-                                    </span>
-                                  </div>
-                                </div>
-
-                                <button
-                                  type="button"
-                                  onClick={() => handleCancelWaitingReservation(res)}
-                                  className="w-full text-rose-300 hover:text-white bg-rose-950/20 hover:bg-rose-950/50 border border-rose-900/50 rounded-xl py-2 px-3 text-xs font-semibold transition flex items-center justify-center gap-1.5 cursor-pointer active:scale-98"
-                                >
-                                  <X size={13} className="text-rose-400" />
-                                  <span>Cancelar pedido por inactividad / Liberar producto</span>
-                                </button>
-                              </div>
-                            );
-                          }
-
-                          return (
-                            <div className="pt-2 border-t border-slate-900 space-y-2">
-                              <div className="grid grid-cols-3 gap-1.5">
-                                <button
-                                  onClick={() => handleUpdateReservationStatus(res, 'confirmed')}
-                                  className="cursor-pointer bg-emerald-600/80 hover:bg-emerald-600 text-white py-1.5 px-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1"
-                                  title="Hay stock disponible"
-                                >
-                                  <Check size={13} />
-                                  <span>Sí Hay</span>
-                                </button>
-
-                                <button
-                                  onClick={() => handleUpdateReservationStatus(res, 'ultimo_par')}
-                                  className="cursor-pointer bg-amber-500/80 hover:bg-amber-500 text-black py-1.5 px-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1"
-                                  title="Última unidad disponible"
-                                >
-                                  <AlertCircle size={13} />
-                                  <span>Último</span>
-                                </button>
-
-                                <button
-                                  onClick={() => handleUpdateReservationStatus(res, 'cancelled')}
-                                  className="cursor-pointer bg-slate-800 hover:bg-rose-950 hover:text-rose-400 text-slate-300 py-1.5 px-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1"
-                                  title="Agotado"
-                                >
-                                  <X size={13} />
-                                  <span>Agotado</span>
-                                </button>
-                              </div>
-
+                      <div className="aura-dash-card__actions">
+                        {isTrueReady ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => handleCompleteReservation(res)}
+                              className="aura-dash-btn aura-dash-btn--primary aura-dash-btn--full"
+                            >
+                              <CheckCircle2 size={15} />
+                              <span>Validar y entregar (#{res.pin})</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleAttendedNoSale(res)}
+                              className="aura-dash-btn aura-dash-btn--secondary aura-dash-btn--sm aura-dash-btn--full"
+                            >
+                              <ShieldCheck size={13} className="aura-text-emerald" />
+                              <span>No concretó</span>
+                            </button>
+                          </>
+                        ) : isWaitingCustomer ? (
+                          <button
+                            type="button"
+                            onClick={() => handleCancelWaitingReservation(res)}
+                            className="aura-dash-btn aura-dash-btn--danger aura-dash-btn--sm aura-dash-btn--full"
+                          >
+                            <X size={13} />
+                            <span>Liberar por inactividad</span>
+                          </button>
+                        ) : (
+                          <>
+                            <div className="aura-dash-sem-row">
                               <button
                                 type="button"
-                                onClick={() => handleAttendedNoSale(res)}
-                                className="w-full text-slate-400 hover:text-white bg-[#020508] hover:bg-slate-900 border border-slate-850 rounded-xl py-1.5 text-[11px] font-medium transition flex items-center justify-center gap-1.5 cursor-pointer"
+                                onClick={() => handleUpdateReservationStatus(res, 'confirmed')}
+                                className="aura-dash-btn aura-dash-btn--primary aura-dash-btn--sm"
                               >
-                                <ShieldCheck size={12} className="text-emerald-400" />
-                                <span>Cliente no concretó</span>
+                                <Check size={13} />
+                                <span>Hay stock</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleUpdateReservationStatus(res, 'ultimo_par')}
+                                className="aura-dash-btn aura-dash-btn--amber aura-dash-btn--sm"
+                              >
+                                <AlertCircle size={13} />
+                                <span>Última</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleUpdateReservationStatus(res, 'cancelled')}
+                                className="aura-dash-btn aura-dash-btn--danger aura-dash-btn--sm"
+                              >
+                                <X size={13} />
+                                <span>Agotado</span>
                               </button>
                             </div>
-                          );
-                        })()}
+                            <button
+                              type="button"
+                              onClick={() => handleAttendedNoSale(res)}
+                              className="aura-dash-btn aura-dash-btn--secondary aura-dash-btn--sm aura-dash-btn--full"
+                            >
+                              <ShieldCheck size={13} className="aura-text-emerald" />
+                              <span>No concretó</span>
+                            </button>
+                          </>
+                        )}
                       </div>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div className="bg-[#030910] p-8 rounded-2xl border border-slate-900 text-center text-xs text-slate-400">
-                  No tienes reservas pendientes en este momento.
-                </div>
-              )}
-            </div>
-
-          </div>
-        )}
-
-        {/* PESTAÑA: HISTORIAL DE VENTAS Y CANJES */}
-        {activeTab === 'history' && (
-          <div className="space-y-4">
-            <header className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-              <div>
-                <h2 className="text-lg font-bold text-white tracking-tight flex items-center gap-2">
-                  <CheckCircle2 size={20} className="text-emerald-400" />
-                  Historial de Ventas y Canjes ({completedReservations.length})
-                </h2>
-                <p className="text-xs text-slate-400">
-                  Registro de productos retirados y cobrados en tu tienda a través de Aura.
-                </p>
-              </div>
-
-              <div className="bg-[#030910] border border-slate-900 px-4 py-2 rounded-xl text-right">
-                <span className="text-[10px] text-slate-400 uppercase font-bold block">Total Recaudado</span>
-                <span className="text-lg font-black text-[#00ffb2]">${totalSalesUSD.toFixed(2)} USD</span>
-              </div>
-            </header>
-
-            {completedReservations.length === 0 ? (
-              <div className="bg-[#030910] p-12 rounded-3xl border border-slate-900 text-center space-y-3">
-                <CheckCircle2 size={40} className="text-slate-600 mx-auto" />
-                <h3 className="text-sm font-bold text-white">Sin ventas completadas todavía</h3>
-                <p className="text-xs text-slate-400 max-w-sm mx-auto">
-                  Cuando un cliente acuda a tu local y valides su PIN de 4 dígitos en caja o escanees su QR, la venta quedará registrada aquí permanentemente.
-                </p>
+                    </article>
+                  );
+                })}
               </div>
             ) : (
-              <div className="space-y-3">
+              <div className="aura-dash-empty">No tienes reservas pendientes ahora.</div>
+            )}
+          </section>
+        )}
+
+        {/* PESTAÑA: HISTORIAL */}
+        {activeTab === 'history' && (
+          <section className="aura-dash-section">
+            <div className="aura-dash-toolbar">
+              <h2 className="aura-dash-section-title">
+                Historial ({completedReservations.length})
+              </h2>
+              <span className="aura-text-emerald" style={{ fontWeight: 800 }}>
+                ${totalSalesUSD.toFixed(2)} USD
+              </span>
+            </div>
+
+            {completedReservations.length === 0 ? (
+              <div className="aura-dash-empty">
+                <CheckCircle2 size={28} />
+                <span>Sin entregas registradas todavía.</span>
+              </div>
+            ) : (
+              <div className="aura-dash-section">
                 {completedReservations.map((res) => {
                   const dateStr = res.confirmed_at || res.created_at;
                   const formattedDate = dateStr
                     ? new Date(dateStr).toLocaleDateString('es-VE', {
                         day: '2-digit',
                         month: 'short',
-                        year: 'numeric',
                         hour: '2-digit',
                         minute: '2-digit',
                       })
                     : 'Reciente';
 
+                  const balanceUsd = Number(res.store_pay_balance_usd ?? res.price_usd ?? 0);
+                  const rate = Number(
+                    res.bcv_rate || res.tasa || (res.price_usd > 0 ? res.price_ves / res.price_usd : 0) || tasaUsed || 55
+                  );
+                  const balanceVes =
+                    res.unlock_fee_usd && res.unlock_fee_usd > 0
+                      ? balanceUsd <= 0
+                        ? 0
+                        : Number((balanceUsd * rate).toFixed(2))
+                      : res.price_ves;
+
                   return (
-                    <div
-                      key={res.id}
-                      className="bg-[#030910] border border-slate-900 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:border-slate-800 transition shadow-sm"
-                    >
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono text-xs font-black text-emerald-400 bg-slate-950 px-2.5 py-0.5 rounded-lg border border-slate-800">
-                            PIN #{res.pin || res.pin_code || 'TICKET'}
+                    <article key={res.id} className="aura-dash-history-row">
+                      <div>
+                        <div className="aura-dash-card__tags">
+                          <span className="aura-dash-pin-tag">
+                            #{res.pin || res.pin_code || 'OK'}
                           </span>
-                          <span className="text-[10px] text-slate-400 font-medium">{formattedDate}</span>
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-950/60 text-emerald-400 border border-emerald-900/40">
-                            ✓ Entregado en Tienda
+                          <span className="aura-dash-pill aura-dash-pill--emerald">Entregado</span>
+                          <span className="aura-text-muted" style={{ fontSize: '0.72rem' }}>
+                            {formattedDate}
                           </span>
                         </div>
+                        <h3 className="aura-dash-card__title">{res.product_name}</h3>
+                        <div className="aura-dash-card__meta">
+                          <span>
+                            {res.customer_name}
+                            {res.customer_phone ? ` · ${res.customer_phone}` : ''}
+                            {res.selected_size ? ` · ${res.selected_size}` : ''}
+                          </span>
+                        </div>
+                      </div>
 
-                        <h4 className="text-sm font-black text-white">{res.product_name}</h4>
-                        <p className="text-xs text-slate-300">
-                          Cliente: <strong>{res.customer_name}</strong> • Tel: {res.customer_phone}
-                        </p>
-                        {res.selected_size && (
-                          <p className="text-[11px] text-slate-400">
-                            Variante / Talla: <span className="text-white font-medium">{res.selected_size}</span>
-                          </p>
+                      <div className="aura-dash-history-price">
+                        <strong style={{ display: 'block', fontSize: '0.96rem' }}>
+                          ${balanceUsd.toFixed(2)} USD
+                        </strong>
+                        {balanceVes > 0 && (
+                          <span className="aura-dash-kpi__ves">Bs. {balanceVes}</span>
                         )}
                       </div>
-
-                      <div className="sm:text-right shrink-0 bg-slate-950/80 p-3 rounded-xl border border-slate-850">
-                        <span className="text-[10px] text-slate-400 uppercase font-bold block">Cobrado en caja</span>
-                        <span className="text-lg font-black text-white">
-                          ${(res.store_pay_balance_usd ?? res.price_usd).toFixed(2)} USD
-                        </span>
-                        {(() => {
-                          const balanceUsd = Number(res.store_pay_balance_usd ?? res.price_usd ?? 0);
-                          const rate = Number(res.bcv_rate || res.tasa || (res.price_usd > 0 ? res.price_ves / res.price_usd : 0) || tasaUsed || 55);
-                          const balanceVes = res.unlock_fee_usd && res.unlock_fee_usd > 0
-                            ? (balanceUsd <= 0 ? 0 : Number((balanceUsd * rate).toFixed(2)))
-                            : res.price_ves;
-                          return (
-                            <span className="block text-[11px] text-emerald-400 font-mono">
-                              Bs. {balanceVes}
-                            </span>
-                          );
-                        })()}
-                      </div>
-                    </div>
+                    </article>
                   );
                 })}
               </div>
             )}
-          </div>
+          </section>
         )}
 
         {/* PESTAÑA 2: MI VITRINA */}
@@ -2522,55 +2414,35 @@ export default function OwnerDashboard() {
 
         {/* PESTAÑA 3: HABLADOR FÍSICO QR */}
         {activeTab === 'qr' && (
-          <div className="space-y-4">
-            <header>
-              <h2 className="text-lg font-bold text-white tracking-tight">
-                Hablador QR para Vitrina
-              </h2>
-              <p className="text-xs text-slate-400">
-                Imprime este código y colócalo en tu mostrador o puerta.
-              </p>
-            </header>
+          <section className="aura-dash-section">
+            <div className="aura-dash-toolbar aura-no-print">
+              <h2 className="aura-dash-section-title">Cartel QR para mostrador</h2>
+            </div>
 
-            <div className="max-w-xs mx-auto bg-[#030910] p-6 rounded-2xl border border-slate-900 text-center space-y-4">
-              <div className="text-[10px] font-bold text-emerald-400 uppercase tracking-wider">
-                AURA • Vitrina Local
+            <div className="aura-dash-qr-card">
+              <span className="aura-dash-pill aura-dash-pill--emerald">Aura · Vitrina</span>
+              <div className="aura-dash-qr-frame">
+                <QRCodeView value={storeUrl || 'https://aura.app'} size={172} />
               </div>
-
-              <div className="p-3 bg-white rounded-xl inline-block">
-                <img
-                  src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(storeUrl)}`}
-                  alt={`QR de ${store?.name}`}
-                  className="w-40 h-40 mx-auto"
-                />
+              <div>
+                <strong style={{ display: 'block', fontSize: '0.95rem' }}>{store?.name}</strong>
+                <span className="aura-dash-field__hint">{storeUrl}</span>
               </div>
-
-              <div className="space-y-0.5">
-                <strong className="block text-white font-bold text-sm">{store?.name}</strong>
-                <span className="text-[11px] text-slate-400 font-mono truncate block">{storeUrl}</span>
-              </div>
-
               <button
+                type="button"
                 onClick={() => window.print()}
-                className="cursor-pointer w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-2.5 px-4 rounded-xl text-xs transition flex items-center justify-center gap-2 border border-slate-800"
+                className="aura-dash-btn aura-dash-btn--secondary aura-dash-btn--full aura-no-print"
               >
                 <Printer size={14} />
-                <span>Imprimir Cartel</span>
+                <span>Imprimir cartel</span>
               </button>
             </div>
-          </div>
+          </section>
         )}
 
-        {/* PESTAÑA 5: EL MEGÁFONO EN VIVO */}
+        {/* PESTAÑA 5: EL MEGÁFONO */}
         {activeTab === 'megaphone' && store && (
-          <div className="space-y-4">
-            <header className="flex items-center justify-between">
-              <h2 className="text-base font-bold text-white tracking-tight flex items-center gap-2">
-                <Megaphone size={18} className="text-[#00ffb2]" />
-                <span>El Megáfono</span>
-              </h2>
-            </header>
-
+          <section className="aura-dash-section">
             <MegaphoneMerchantWidget
               store={store}
               bcvRate={tasaUsed}
@@ -2583,70 +2455,68 @@ export default function OwnerDashboard() {
                 if (storeId) fetchInventory(storeId);
               }}
             />
-          </div>
+          </section>
         )}
 
         {/* MODAL 1: VERIFICACIÓN */}
         {showVerifyModal && (
-          <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-in fade-in">
-            <div className="bg-[#030910] max-w-sm w-full rounded-2xl p-5 border border-slate-800 shadow-2xl space-y-4 text-white">
-              <div className="flex justify-between items-start">
+          <div className="aura-dash-modal-bg" onClick={() => setShowVerifyModal(false)}>
+            <div className="aura-dash-modal" onClick={(e) => e.stopPropagation()}>
+              <div className="aura-dash-modal__head">
                 <div>
-                  <h3 className="text-base font-bold text-white">Verificar Tienda</h3>
-                  <p className="text-xs text-slate-400">Activa tu vitrina en el buscador de Cumaná.</p>
+                  <h3 className="aura-dash-modal__title">Verificar tienda</h3>
+                  <p className="aura-dash-modal__sub">Activa tu vitrina en el Radar público.</p>
                 </div>
                 <button
                   type="button"
+                  aria-label="Cerrar"
                   onClick={() => setShowVerifyModal(false)}
-                  className="p-1 text-slate-400 hover:text-white"
+                  className="aura-dash-btn aura-dash-btn--ghost aura-dash-btn--sm"
                 >
                   <X size={16} />
                 </button>
               </div>
 
-              <form onSubmit={handleRequestVerification} className="space-y-3 text-xs">
-                <div className="space-y-1">
-                  <label className="text-slate-400 font-bold uppercase text-[10px]">Foto de Fachada (URL) *</label>
+              <form onSubmit={handleRequestVerification} className="aura-dash-section">
+                <div className="aura-dash-field">
+                  <label className="aura-dash-field__label">Foto de fachada (URL)</label>
                   <input
                     type="url"
                     required
-                    placeholder="https://ejemplo.com/mifachada.jpg"
+                    placeholder="https://ejemplo.com/fachada.jpg"
                     value={verifyForm.storefront_photo_url}
                     onChange={(e) => setVerifyForm({ ...verifyForm, storefront_photo_url: e.target.value })}
-                    className="w-full p-2.5 bg-[#020508] border border-slate-800 rounded-xl text-white outline-none focus:border-emerald-500"
+                    className="aura-dash-input"
                   />
                 </div>
-
-                <div className="space-y-1">
-                  <label className="text-slate-400 font-bold uppercase text-[10px]">RIF o Cédula *</label>
+                <div className="aura-dash-field">
+                  <label className="aura-dash-field__label">RIF o Cédula</label>
                   <input
                     type="text"
                     required
                     placeholder="J-40123456-7"
                     value={verifyForm.rif_or_id_number}
                     onChange={(e) => setVerifyForm({ ...verifyForm, rif_or_id_number: e.target.value })}
-                    className="w-full p-2.5 bg-[#020508] border border-slate-800 rounded-xl text-white outline-none focus:border-emerald-500"
+                    className="aura-dash-input"
                   />
                 </div>
-
-                <div className="space-y-1">
-                  <label className="text-slate-400 font-bold uppercase text-[10px]">Instagram Comercial (@) *</label>
+                <div className="aura-dash-field">
+                  <label className="aura-dash-field__label">Instagram (@)</label>
                   <input
                     type="text"
                     required
-                    placeholder="@mitiendacumana"
+                    placeholder="@mitienda"
                     value={verifyForm.instagram_handle}
                     onChange={(e) => setVerifyForm({ ...verifyForm, instagram_handle: e.target.value })}
-                    className="w-full p-2.5 bg-[#020508] border border-slate-800 rounded-xl text-white outline-none focus:border-emerald-500"
+                    className="aura-dash-input"
                   />
                 </div>
-
                 <button
                   type="submit"
                   disabled={verifyLoading}
-                  className="cursor-pointer w-full bg-emerald-500 hover:bg-emerald-400 text-black font-bold py-2.5 rounded-xl text-xs transition mt-2"
+                  className="aura-dash-btn aura-dash-btn--primary aura-dash-btn--full"
                 >
-                  {verifyLoading ? "Enviando..." : "Enviar Verificación"}
+                  {verifyLoading ? 'Enviando...' : 'Enviar verificación'}
                 </button>
               </form>
             </div>
@@ -2655,53 +2525,50 @@ export default function OwnerDashboard() {
 
         {/* MODAL 2: PIN DE MOSTRADOR */}
         {showPinModal && (
-          <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-in fade-in">
-            <div className="bg-[#030910] max-w-xs w-full rounded-2xl p-5 border border-slate-800 shadow-2xl space-y-4 text-white">
-              <div className="flex justify-between items-start">
+          <div className="aura-dash-modal-bg" onClick={() => setShowPinModal(false)}>
+            <div className="aura-dash-modal aura-dash-modal--sm" onClick={(e) => e.stopPropagation()}>
+              <div className="aura-dash-modal__head">
                 <div>
-                  <h3 className="text-base font-bold text-white">PIN de Mostrador</h3>
-                  <p className="text-xs text-slate-400">Para tus empleados en caja.</p>
+                  <h3 className="aura-dash-modal__title">PIN de Mostrador</h3>
+                  <p className="aura-dash-modal__sub">Acceso rápido para caja.</p>
                 </div>
                 <button
                   type="button"
+                  aria-label="Cerrar"
                   onClick={() => setShowPinModal(false)}
-                  className="p-1 text-slate-400 hover:text-white"
+                  className="aura-dash-btn aura-dash-btn--ghost aura-dash-btn--sm"
                 >
                   <X size={16} />
                 </button>
               </div>
 
-              <form onSubmit={handleUpdateCashierPin} className="space-y-3 text-xs">
-                <div className="space-y-1">
-                  <label className="text-slate-400 font-bold text-[10px] uppercase">Nuevo PIN (4 a 6 dígitos)</label>
+              <form onSubmit={handleUpdateCashierPin} className="aura-dash-section">
+                <div className="aura-dash-field">
+                  <label className="aura-dash-field__label">Nuevo PIN (4 a 6 dígitos)</label>
                   <input
                     type="password"
+                    inputMode="numeric"
                     maxLength={6}
                     required
                     placeholder="1234"
                     value={cashierPin}
                     onChange={(e) => setCashierPin(e.target.value)}
-                    className="w-full p-2.5 bg-[#020508] border border-slate-800 rounded-xl font-mono text-center text-lg text-white outline-none focus:border-emerald-500"
+                    className="aura-dash-input aura-dash-input--pin-lg"
                   />
-                  <p className="text-[10px] text-slate-500">
-                    Acceso en: <span className="font-mono text-slate-400">/mostrador/{storeId}</span>
-                  </p>
+                  <span className="aura-dash-field__hint">/mostrador/{storeId}</span>
                 </div>
-
                 <button
                   type="submit"
                   disabled={pinLoading}
-                  className="cursor-pointer w-full bg-emerald-500 hover:bg-emerald-400 text-black font-bold py-2 rounded-xl text-xs transition"
+                  className="aura-dash-btn aura-dash-btn--primary aura-dash-btn--full"
                 >
-                  {pinLoading ? "Guardando..." : "Guardar PIN"}
+                  {pinLoading ? 'Guardando...' : 'Guardar PIN'}
                 </button>
               </form>
             </div>
           </div>
         )}
-
       </main>
-
     </div>
   );
 }
