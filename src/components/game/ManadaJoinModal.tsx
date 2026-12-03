@@ -36,6 +36,7 @@ import { supabase } from '@/lib/supabase';
 import { useGameSound } from '@/hooks/useGameSound';
 import { useReservations } from '@/store/useReservations';
 import QRCodeView from '@/components/QRCodeView';
+import './ManadaJoinModal.css';
 
 interface Props {
   producto: Product | null;
@@ -74,7 +75,6 @@ export default function ManadaJoinModal({
   const [grupoLocal, setGrupoLocal] = useState<GrupoManada | undefined>(grupo);
   const [miembroLocal, setMiembroLocal] = useState<MiembroManada | undefined>(miembro);
 
-  // Opciones reales de tallas / variantes del producto
   const opcionesVariante = useMemo(() => {
     if (!producto) return [];
     const primeraVariante = producto.variants?.[0]?.options || [];
@@ -83,18 +83,15 @@ export default function ManadaJoinModal({
     return [];
   }, [producto]);
 
-  const etiquetaVariante = producto?.variants?.[0]?.label || 'Talla / Opción';
+  const etiquetaVariante = producto?.variants?.[0]?.label || 'Opción';
 
   useEffect(() => {
     setGrupoLocal(grupo);
     setMiembroLocal(miembro);
     setConfirmandoSalida(false);
     setErrorMsg(null);
-    if (miembro?.units_requested) {
-      setUnidades(miembro.units_requested);
-    } else {
-      setUnidades(1);
-    }
+    setUnidades(miembro?.units_requested || 1);
+
     if (miembro?.selected_variant) {
       setVarianteSeleccionada(miembro.selected_variant);
     } else if (opcionesVariante.length > 0) {
@@ -111,7 +108,9 @@ export default function ManadaJoinModal({
     const cargarUsuario = async () => {
       setCargandoAuth(true);
       try {
-        const { data: { user } } = await supabase.auth.getUser();
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
         if (!activo) return;
         if (user) {
           setUsuarioId(user.id);
@@ -123,10 +122,16 @@ export default function ManadaJoinModal({
 
           if (!activo) return;
           setNombreCliente(
-            perfil?.full_name || user.user_metadata?.full_name || user.email?.split('@')[0] || 'Cliente Aura'
+            perfil?.full_name ||
+              user.user_metadata?.full_name ||
+              user.email?.split('@')[0] ||
+              'Cliente Aura'
           );
           setTelefonoCliente(
-            perfil?.phone || user.user_metadata?.phone || localStorage.getItem('aura_customer_phone') || ''
+            perfil?.phone ||
+              user.user_metadata?.phone ||
+              localStorage.getItem('aura_customer_phone') ||
+              ''
           );
         } else {
           setUsuarioId(null);
@@ -148,7 +153,8 @@ export default function ManadaJoinModal({
 
   const metaUnidades = Math.max(2, Number(grupoLocal?.target_units || producto.wholesale_min_units || 6));
   const unidadesActuales = Number(grupoLocal?.current_units || 0);
-  const unidadesMiasActuales = miembroLocal?.status === 'JOINED' ? Number(miembroLocal.units_requested || 0) : 0;
+  const unidadesMiasActuales =
+    miembroLocal?.status === 'JOINED' ? Number(miembroLocal.units_requested || 0) : 0;
   const unidadesDeOtros = Math.max(0, unidadesActuales - unidadesMiasActuales);
   const cupoMaximoParaMi = Math.max(1, metaUnidades - unidadesDeOtros);
 
@@ -159,7 +165,11 @@ export default function ManadaJoinModal({
 
   const precioRegular = Number(producto.regular_price_usd || producto.price || 10);
   const precioMayorista = Number(
-    grupoLocal?.wholesale_price_usd || producto.wholesale_price_usd || producto.aura_price_usd || producto.price || 10
+    grupoLocal?.wholesale_price_usd ||
+      producto.wholesale_price_usd ||
+      producto.aura_price_usd ||
+      producto.price ||
+      10
   );
   const ahorroPorUnidad = Math.max(0, precioRegular - precioMayorista);
   const unidadesClamped = Math.min(unidades, cupoMaximoParaMi);
@@ -267,7 +277,7 @@ export default function ManadaJoinModal({
     }
   };
 
-  const textoInvitacion = `¡Únete a mi Manada en Aura Cumaná! Estamos sacando "${producto.name}" en ${nombreTienda} a $${precioMayorista.toFixed(2)} c/u (precio normal $${precioRegular.toFixed(2)}). Solo faltan ${faltantes} unidad(es). Entra directo aquí: ${enlaceDirectoManada}`;
+  const textoInvitacion = `¡Únete a mi Manada en Aura Cumaná! "${producto.name}" en ${nombreTienda} a $${precioMayorista.toFixed(2)} c/u (normal $${precioRegular.toFixed(2)}). Faltan ${faltantes} ud(s). Entra aquí: ${enlaceDirectoManada}`;
 
   const copiarInvitacion = () => {
     playTap();
@@ -278,64 +288,61 @@ export default function ManadaJoinModal({
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 select-none overflow-y-auto">
+      <div className="aura-mmodal-wrap">
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           onClick={onClose}
-          className="fixed inset-0 bg-black/85 backdrop-blur-md"
+          className="aura-mmodal-backdrop"
         />
 
         <motion.div
-          initial={{ opacity: 0, scale: 0.95, y: 15 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.95, y: 15 }}
-          transition={{ type: 'spring', damping: 28, stiffness: 300 }}
-          className="relative w-full max-w-lg bg-[#040913]/95 border border-violet-500/30 rounded-3xl shadow-[0_25px_60px_rgba(0,0,0,0.9)] p-5 sm:p-6 max-h-[90vh] overflow-y-auto z-10 my-auto space-y-4"
+          initial={{ opacity: 0, y: 24 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: 24 }}
+          transition={{ type: 'spring', damping: 28, stiffness: 320 }}
+          className="aura-mmodal"
         >
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-violet-400/60 to-transparent" />
-
           <button
             type="button"
+            aria-label="Cerrar"
             onClick={() => {
               playTap();
               onClose();
             }}
-            className="absolute top-4 right-4 p-2 text-slate-400 hover:text-white bg-slate-900/80 rounded-full transition cursor-pointer"
+            className="aura-mmodal__close"
           >
-            <X size={18} />
+            <X size={16} />
           </button>
 
           {/* Encabezado del producto */}
-          <div className="flex gap-3.5 items-center pr-8">
-            <div className="w-20 h-20 rounded-2xl overflow-hidden bg-slate-950 shrink-0 border border-slate-800 flex items-center justify-center">
+          <div className="aura-mmodal-product">
+            <div className="aura-mmodal-product__media">
               {producto.imageUrl || producto.image_url ? (
                 <img
                   src={producto.imageUrl || producto.image_url || ''}
                   alt={producto.name}
-                  className="w-full h-full object-cover"
+                  className="aura-mmodal-product__img"
                 />
               ) : (
-                <span className="text-xs font-bold text-violet-400">Aura</span>
+                <span className="aura-mmodal-product__placeholder">Aura</span>
               )}
             </div>
 
-            <div className="min-w-0 flex-1 space-y-1">
-              <div className="flex items-center gap-1.5 text-xs text-violet-300 font-bold">
-                <StoreIcon size={13} className="text-violet-400 shrink-0" />
-                <span className="truncate">{nombreTienda}</span>
+            <div className="aura-mmodal-product__info">
+              <div className="aura-mmodal-product__store">
+                <StoreIcon size={13} className="aura-mmodal-icon--violet" />
+                <span>{nombreTienda}</span>
               </div>
-              <h2 className="text-base sm:text-lg font-black text-white leading-tight line-clamp-2">
-                {producto.name}
-              </h2>
-              <div className="flex items-center gap-2 text-[11px] text-slate-400">
-                <span className="flex items-center gap-1 truncate">
-                  <MapPin size={11} className="text-emerald-400 shrink-0" />
-                  <span className="truncate">{zonaTienda}</span>
+              <h2 className="aura-mmodal-product__title">{producto.name}</h2>
+              <div className="aura-mmodal-product__meta">
+                <span className="aura-mmodal-product__meta-item">
+                  <MapPin size={11} className="aura-mmodal-icon--emerald" />
+                  <span>{zonaTienda}</span>
                 </span>
                 {grupoLocal && !estaDesbloqueada && (
-                  <span className="flex items-center gap-1 text-amber-300 font-mono shrink-0">
+                  <span className="aura-mmodal-product__meta-item aura-mmodal-product__meta-item--time">
                     <Clock size={11} />
                     <span>{tiempoRestante}</span>
                   </span>
@@ -344,192 +351,177 @@ export default function ManadaJoinModal({
             </div>
           </div>
 
-          {/* ESTADO A: MANADA DESBLOQUEADA CON PIN OFICIAL */}
+          {/* ESTADO A: MANADA DESBLOQUEADA */}
           {estaDesbloqueada && miembroLocal?.pin_code ? (
-            <div className="space-y-4 text-center pt-1">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 text-[#00ffb2] text-xs font-black uppercase tracking-wider border border-emerald-500/30">
-                <Sparkles size={13} />
-                <span>¡Meta Alcanzada! Precio Mayorista Desbloqueado</span>
-              </div>
+            <div className="aura-mmodal-stack aura-mmodal-stack--center">
+              <span className="aura-mmodal-badge">
+                <Sparkles size={12} />
+                Precio mayorista desbloqueado
+              </span>
 
-              <div className="bg-[#030812] border border-emerald-500/40 rounded-2xl p-5 space-y-3">
-                <div className="flex justify-center">
-                  <QRCodeView value={miembroLocal.pin_code} size={140} />
-                </div>
+              <div className="aura-mmodal-qr">
+                <QRCodeView value={miembroLocal.pin_code} size={136} />
                 <div>
-                  <span className="text-[10px] uppercase tracking-widest text-slate-400 block">
-                    Tu PIN Mayorista en Caja ({miembroLocal.units_requested} uds
+                  <span className="aura-mmodal-qr__pin-label">
+                    PIN mayorista ({miembroLocal.units_requested} ud
                     {miembroLocal.selected_variant && miembroLocal.selected_variant !== 'Estándar'
-                      ? ` • ${miembroLocal.selected_variant}`
+                      ? ` · ${miembroLocal.selected_variant}`
                       : ''}
-                    ):
+                    )
                   </span>
-                  <span className="font-mono text-3xl font-black text-[#00ffb2] tracking-widest">
-                    #{miembroLocal.pin_code}
-                  </span>
+                  <span className="aura-mmodal-qr__pin">#{miembroLocal.pin_code}</span>
                 </div>
-                <div className="text-xs text-slate-300">
+                <div className="aura-mmodal-qr__total">
                   Total en caja:{' '}
-                  <strong className="text-white">
-                    ${(precioMayorista * miembroLocal.units_requested).toFixed(2)} USD
-                  </strong>{' '}
-                  <span className="text-emerald-400 font-mono">
-                    (Bs. {Math.round(precioMayorista * miembroLocal.units_requested * (tasa || 1)).toLocaleString('es-VE')})
+                  <strong>${(precioMayorista * miembroLocal.units_requested).toFixed(2)} USD</strong>{' '}
+                  <span className="aura-mmodal-qr__ves">
+                    (Bs.{' '}
+                    {Math.round(
+                      precioMayorista * miembroLocal.units_requested * (tasa || 1)
+                    ).toLocaleString('es-VE')}
+                    )
                   </span>
                 </div>
-                <div className="flex items-center justify-center gap-1.5 text-[11px] text-amber-300">
+                <div className="aura-mmodal-qr__expiry">
                   <Clock size={12} />
-                  <span>Tienes 24 horas para retirar y pagar en {nombreTienda}</span>
+                  <span>Válido 24h en {nombreTienda}</span>
                 </div>
               </div>
 
               {whatsappTienda && (
                 <a
-                  href={`https://wa.me/${whatsappTienda.startsWith('58') ? whatsappTienda : `58${whatsappTienda}`}?text=${encodeURIComponent(
-                    `Hola ${nombreTienda}, nuestra Manada en Aura completó la meta mayorista para "${producto.name}" (${miembroLocal.units_requested} uds${miembroLocal.selected_variant && miembroLocal.selected_variant !== 'Estándar' ? `, ${miembroLocal.selected_variant}` : ''}). Mi PIN es #${miembroLocal.pin_code}.`
+                  href={`https://wa.me/${
+                    whatsappTienda.startsWith('58') ? whatsappTienda : `58${whatsappTienda}`
+                  }?text=${encodeURIComponent(
+                    `Hola ${nombreTienda}, nuestra Manada en Aura completó la meta para "${producto.name}" (${miembroLocal.units_requested} uds${
+                      miembroLocal.selected_variant && miembroLocal.selected_variant !== 'Estándar'
+                        ? `, ${miembroLocal.selected_variant}`
+                        : ''
+                    }). Mi PIN es #${miembroLocal.pin_code}.`
                   )}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-2 transition"
+                  className="aura-mmodal-btn aura-mmodal-btn--whatsapp"
                 >
                   <MessageCircle size={15} />
-                  <span>Avisar a la Tienda por WhatsApp</span>
+                  <span>Avisar por WhatsApp</span>
                 </a>
               )}
 
               <button
                 type="button"
                 onClick={onClose}
-                className="w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-200 font-bold text-xs cursor-pointer transition"
+                className="aura-mmodal-btn aura-mmodal-btn--secondary"
               >
-                Listo • Ver en Mis Pases
+                Listo · Ver en Mis Pases
               </button>
             </div>
           ) : (
-            /* ESTADO B: SALA ACTIVA DE LA MANADA (ESTILO PINDUODUO) */
-            <div className="space-y-4">
-              {/* Progreso Real + Participantes en la Sala */}
-              <div className="bg-[#050b16] border border-violet-500/25 rounded-2xl p-4 space-y-3">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-bold text-violet-300 flex items-center gap-1.5">
+            /* ESTADO B: SALA ACTIVA */
+            <div className="aura-mmodal-stack">
+              {/* Progreso + Participantes */}
+              <div className="aura-mmodal-progress-card">
+                <div className="aura-mmodal-progress-card__head">
+                  <span className="aura-mmodal-progress-card__title">
                     <Users size={14} />
                     {unidadesActuales === 0
-                      ? 'Sé el primero en abrir esta Manada'
-                      : `${participantes.length} comprador(es) en esta sala`}
+                      ? 'Sala nueva'
+                      : `${participantes.length} en esta sala`}
                   </span>
-                  <span className="font-mono font-black text-white">
+                  <span className="aura-mmodal-progress-card__count">
                     {unidadesActuales} / {metaUnidades} uds
                   </span>
                 </div>
 
-                <div className="w-full h-2.5 bg-slate-950 rounded-full overflow-hidden border border-slate-800">
+                <div className="aura-mmodal-progress-card__bar">
                   <div
-                    className="h-full bg-gradient-to-r from-violet-600 via-indigo-500 to-cyan-400 transition-all duration-500"
+                    className="aura-mmodal-progress-card__fill"
                     style={{ width: `${porcentaje}%` }}
                   />
                 </div>
 
-                <div className="flex items-center justify-between text-[11px] text-slate-400">
+                <div className="aura-mmodal-progress-card__foot">
                   <span>
                     {faltantes === 0
-                      ? '¡Meta completada!'
+                      ? 'Meta completada'
                       : faltantes === 1
-                      ? '¡Solo falta 1 unidad para desbloquear!'
-                      : `Faltan ${faltantes} unidades para precio mayorista`}
+                      ? 'Falta 1 unidad'
+                      : `Faltan ${faltantes} unidades`}
                   </span>
-                  <span className="text-emerald-400 font-semibold">
-                    {ahorroPorUnidad > 0 ? `Ahorras $${ahorroPorUnidad.toFixed(2)}/ud` : 'Precio Mayor'}
+                  <span className="aura-mmodal-progress-card__save">
+                    {ahorroPorUnidad > 0 ? `Ahorras $${ahorroPorUnidad.toFixed(2)}/ud` : 'Al mayor'}
                   </span>
                 </div>
 
-                {/* Prueba Social: Avatares reales de los participantes */}
                 {participantes.length > 0 && (
-                  <div className="pt-2 border-t border-slate-800/80 flex flex-wrap items-center gap-1.5">
+                  <div className="aura-mmodal-progress-card__members">
                     {participantes.map((p) => {
-                      const esMio = usuarioId && p.user_id === usuarioId;
+                      const esMio = Boolean(usuarioId && p.user_id === usuarioId);
                       return (
-                        <div
+                        <span
                           key={p.id}
-                          className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-full text-[10px] border ${
-                            esMio
-                              ? 'bg-emerald-950/50 border-emerald-500/40 text-[#00ffb2]'
-                              : 'bg-slate-900/90 border-slate-800 text-slate-300'
-                          }`}
+                          className={`aura-mmodal-member ${esMio ? 'aura-mmodal-member--me' : ''}`}
                         >
-                          <span className="w-4 h-4 rounded-full bg-violet-600/40 text-violet-200 font-bold text-[9px] flex items-center justify-center">
-                            {p.iniciales}
-                          </span>
-                          <span className="font-semibold">{esMio ? 'Tú' : p.nombreCorto}</span>
-                          <span className="font-mono text-slate-400">×{p.units_requested}</span>
-                        </div>
+                          <span className="aura-mmodal-member__avatar">{p.iniciales}</span>
+                          <span>{esMio ? 'Tú' : p.nombreCorto}</span>
+                          <span className="aura-mmodal-member__qty">×{p.units_requested}</span>
+                        </span>
                       );
                     })}
                     {faltantes > 0 && (
-                      <div className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-[10px] border border-dashed border-violet-500/40 text-violet-300">
-                        <span>+{faltantes} cupo(s) libres</span>
-                      </div>
+                      <span className="aura-mmodal-slots">+{faltantes} libre(s)</span>
                     )}
                   </div>
                 )}
               </div>
 
-              {/* Comparativa de Precio */}
-              <div className="grid grid-cols-2 gap-2.5 text-xs">
-                <div className="bg-slate-950/70 border border-slate-800 rounded-2xl p-3">
-                  <span className="text-[10px] uppercase text-slate-500 font-bold block">Precio al Detal</span>
-                  <span className="text-base font-bold text-slate-400 line-through">
-                    ${precioRegular.toFixed(2)} USD
-                  </span>
+              {/* Comparativa de precios */}
+              <div className="aura-mmodal-prices">
+                <div className="aura-mmodal-prices__box">
+                  <span className="aura-mmodal-prices__label">Detal</span>
+                  <span className="aura-mmodal-prices__old">${precioRegular.toFixed(2)} USD</span>
                 </div>
-                <div className="bg-violet-950/30 border border-violet-500/40 rounded-2xl p-3">
-                  <span className="text-[10px] uppercase text-violet-300 font-bold block">Precio en Manada</span>
-                  <span className="text-lg font-black text-white">
+                <div className="aura-mmodal-prices__box aura-mmodal-prices__box--violet">
+                  <span className="aura-mmodal-prices__label">En Manada</span>
+                  <span className="aura-mmodal-prices__val">
                     ${precioMayorista.toFixed(2)}{' '}
-                    <span className="text-[10px] text-violet-300">USD/ud</span>
+                    <span className="aura-mmodal-prices__unit">/ud</span>
                   </span>
                 </div>
               </div>
 
-              {errorMsg && (
-                <div className="p-3 rounded-xl bg-rose-950/60 border border-rose-500/40 text-rose-200 text-xs">
-                  {errorMsg}
-                </div>
-              )}
+              {errorMsg && <div className="aura-mmodal-error">{errorMsg}</div>}
 
-              {/* Control de Acceso */}
               {!usuarioId && !cargandoAuth ? (
-                <div className="bg-[#050b16] border border-slate-800 rounded-2xl p-4 text-center space-y-3">
-                  <p className="text-xs text-slate-300">
-                    Inicia sesión para apartar tu cupo mayorista y recibir tu PIN automáticamente al llenarse la manada.
+                <div className="aura-mmodal-auth">
+                  <p className="aura-mmodal-auth__text">
+                    Inicia sesión para apartar tu cupo y recibir tu PIN al llenarse la sala.
                   </p>
-                  <div className="flex items-center justify-center gap-2">
+                  <div className="aura-mmodal-auth__actions">
                     <Link
                       href="/registro"
                       onClick={onClose}
-                      className="bg-violet-500 hover:bg-violet-400 text-white font-bold px-4 py-2.5 rounded-xl text-xs flex items-center gap-1.5 transition"
+                      className="aura-mmodal-btn aura-mmodal-btn--violet aura-mmodal-btn--sm"
                     >
                       <UserPlus size={14} />
-                      <span>Crear Cuenta</span>
+                      <span>Crear cuenta</span>
                     </Link>
                     <Link
                       href="/login"
                       onClick={onClose}
-                      className="bg-slate-900 hover:bg-slate-800 text-slate-200 font-bold px-4 py-2.5 rounded-xl text-xs flex items-center gap-1.5 border border-slate-800 transition"
+                      className="aura-mmodal-btn aura-mmodal-btn--secondary aura-mmodal-btn--sm"
                     >
                       <LogIn size={14} />
-                      <span>Iniciar Sesión</span>
+                      <span>Entrar</span>
                     </Link>
                   </div>
                 </div>
               ) : (
                 <>
-                  {/* Selector de Variantes / Tallas (si el producto tiene) */}
                   {opcionesVariante.length > 0 && (
-                    <div className="bg-[#050b16] border border-slate-800 rounded-2xl p-3.5 space-y-2">
-                      <span className="text-[11px] font-bold text-slate-300 uppercase tracking-wider block">
-                        Elige tu {etiquetaVariante}:
-                      </span>
-                      <div className="flex flex-wrap gap-1.5">
+                    <div className="aura-mmodal-section">
+                      <span className="aura-mmodal-section__label">{etiquetaVariante}</span>
+                      <div className="aura-mmodal-pills">
                         {opcionesVariante.map((op) => (
                           <button
                             key={op}
@@ -538,10 +530,8 @@ export default function ManadaJoinModal({
                               playTap();
                               setVarianteSeleccionada(op);
                             }}
-                            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-                              varianteSeleccionada === op
-                                ? 'bg-violet-500 text-white shadow-sm'
-                                : 'bg-slate-900 text-slate-300 border border-slate-800 hover:bg-slate-800'
+                            className={`aura-mmodal-pill ${
+                              varianteSeleccionada === op ? 'aura-mmodal-pill--active' : ''
                             }`}
                           >
                             {op}
@@ -551,173 +541,163 @@ export default function ManadaJoinModal({
                     </div>
                   )}
 
-                  {/* Selector de Unidades (limitado exactamente a los cupos libres) */}
-                  <div className="bg-[#050b16] border border-slate-800 rounded-2xl p-4 flex items-center justify-between gap-3">
-                    <div>
-                      <span className="text-xs font-bold text-white block">
-                        ¿Cuántas unidades quieres?{' '}
-                        <span className="text-[10px] text-slate-400 font-normal">
-                          (máx. {cupoMaximoParaMi})
-                        </span>
+                  {/* Cantidad */}
+                  <div className="aura-mmodal-qty">
+                    <div className="aura-mmodal-qty__info">
+                      <span className="aura-mmodal-qty__title">
+                        Unidades <span className="aura-mmodal-qty__max">(máx. {cupoMaximoParaMi})</span>
                       </span>
-                      <span className="text-[11px] text-slate-400">
-                        Total al desbloquear:{' '}
-                        <strong className="text-[#00ffb2]">${totalMiPedidoUsd.toFixed(2)} USD</strong>{' '}
-                        (Bs. {totalMiPedidoVes.toLocaleString('es-VE')})
+                      <span className="aura-mmodal-qty__sub">
+                        Total: <strong>${totalMiPedidoUsd.toFixed(2)} USD</strong> (Bs.{' '}
+                        {totalMiPedidoVes.toLocaleString('es-VE')})
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="aura-mmodal-qty__controls">
                       <button
                         type="button"
+                        aria-label="Restar unidad"
                         disabled={unidadesClamped <= 1}
                         onClick={() => {
                           playTap();
                           setUnidades((u) => Math.max(1, u - 1));
                         }}
-                        className="w-8 h-8 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-white flex items-center justify-center cursor-pointer disabled:opacity-40"
+                        className="aura-mmodal-qty__step-btn"
                       >
                         <Minus size={14} />
                       </button>
-                      <span className="w-8 text-center font-mono text-base font-black text-white">
-                        {unidadesClamped}
-                      </span>
+                      <span className="aura-mmodal-qty__num">{unidadesClamped}</span>
                       <button
                         type="button"
+                        aria-label="Sumar unidad"
                         disabled={unidadesClamped >= cupoMaximoParaMi}
                         onClick={() => {
                           playTap();
                           setUnidades((u) => Math.min(cupoMaximoParaMi, u + 1));
                         }}
-                        className="w-8 h-8 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-white flex items-center justify-center cursor-pointer disabled:opacity-40"
+                        className="aura-mmodal-qty__step-btn"
                       >
                         <Plus size={14} />
                       </button>
                     </div>
                   </div>
 
-                  {/* Invitación viral con enlace directo a ESTA Manada */}
+                  {/* Invitar por enlace directo */}
                   {yaParticipa && grupoLocal?.id && (
-                    <div className="p-3.5 rounded-2xl bg-emerald-950/30 border border-emerald-500/30 text-xs text-emerald-200 space-y-2.5">
-                      <div className="flex items-center gap-2 font-bold text-[#00ffb2]">
-                        <CheckCircle2 size={15} />
-                        <span>
-                          Tu cupo está asegurado ({miembroLocal?.units_requested} ud
-                          {miembroLocal?.selected_variant && miembroLocal.selected_variant !== 'Estándar'
-                            ? ` • ${miembroLocal.selected_variant}`
-                            : ''}
-                          )
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-slate-300 leading-relaxed">
-                        Comparte el enlace directo de esta sala por WhatsApp. Quien entre caerá directo en tu Manada para completar las <strong>{faltantes}</strong> unidades restantes.
+                    <div className="aura-mmodal-share">
+                      <span className="aura-mmodal-share__head">
+                        <CheckCircle2 size={14} />
+                        Cupo asegurado ({miembroLocal?.units_requested} ud
+                        {miembroLocal?.selected_variant &&
+                        miembroLocal.selected_variant !== 'Estándar'
+                          ? ` · ${miembroLocal.selected_variant}`
+                          : ''}
+                        )
+                      </span>
+                      <p className="aura-mmodal-share__text">
+                        Invita a tus contactos para completar las {faltantes} unidad(es) restantes.
                       </p>
-                      <div className="flex gap-2">
+                      <div className="aura-mmodal-share__actions">
                         <a
                           href={`https://wa.me/?text=${encodeURIComponent(textoInvitacion)}`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] flex items-center justify-center gap-1.5 transition"
+                          className="aura-mmodal-btn aura-mmodal-btn--whatsapp aura-mmodal-btn--sm"
                         >
                           <Share2 size={13} />
-                          <span>Invitar por WhatsApp</span>
+                          <span>WhatsApp</span>
                         </a>
                         <button
                           type="button"
                           onClick={copiarInvitacion}
-                          className="px-3.5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700 font-bold text-[11px] flex items-center gap-1 cursor-pointer"
+                          className="aura-mmodal-btn aura-mmodal-btn--secondary aura-mmodal-btn--sm aura-mmodal-btn--auto"
                         >
-                          {copiado ? <Check size={13} className="text-[#00ffb2]" /> : <Copy size={13} />}
-                          <span>{copiado ? 'Enlace copiado' : 'Copiar link'}</span>
+                          {copiado ? (
+                            <Check size={13} className="aura-mmodal-icon--emerald" />
+                          ) : (
+                            <Copy size={13} />
+                          )}
+                          <span>{copiado ? 'Copiado' : 'Link'}</span>
                         </button>
                       </div>
                     </div>
                   )}
 
-                  {/* Nota de Protección */}
-                  <div className="flex items-center gap-2 text-[11px] text-slate-400 px-1">
-                    <ShieldCheck size={15} className="text-violet-400 shrink-0" />
-                    <span>
-                      Pagas $0 hoy. Solo pagas en {nombreTienda} cuando la sala llegue a {metaUnidades} unidades (respaldado por tu Reputación Aura).
-                    </span>
+                  <div className="aura-mmodal-note">
+                    <ShieldCheck size={14} className="aura-mmodal-icon--violet" />
+                    <span>Pagas $0 hoy · Liquidación en {nombreTienda} al completar {metaUnidades} uds.</span>
                   </div>
 
-                  {/* Botón Principal */}
                   <button
                     type="button"
                     disabled={enviando || cargandoAuth}
                     onClick={manejarUnirse}
-                    className={`w-full py-3.5 px-5 rounded-2xl font-black text-xs sm:text-sm shadow-lg flex items-center justify-center gap-2 transition active:scale-95 cursor-pointer disabled:opacity-50 ${
-                      completaLaMetaAhora
-                        ? 'bg-gradient-to-r from-emerald-500 via-[#00ffb2] to-teal-400 text-slate-950 shadow-emerald-500/25'
-                        : 'bg-gradient-to-r from-violet-600 via-indigo-500 to-cyan-500 text-white shadow-violet-600/25 hover:brightness-110'
+                    className={`aura-mmodal-btn ${
+                      completaLaMetaAhora ? 'aura-mmodal-btn--emerald' : 'aura-mmodal-btn--violet'
                     }`}
                   >
                     {enviando ? (
                       <>
-                        <Loader2 size={16} className="animate-spin" />
-                        <span>Procesando tu cupo...</span>
+                        <Loader2 size={15} className="aura-mmodal-spin" />
+                        <span>Procesando...</span>
                       </>
                     ) : completaLaMetaAhora ? (
                       <>
-                        <Zap size={16} />
+                        <Zap size={15} />
                         <span>
                           {unidadesDeOtros === 0
-                            ? `Desbloquear Lote Completo (${unidadesClamped} uds al mayor)`
-                            : `¡Completar Manada y Generar PIN Ahora!`}
+                            ? `Desbloquear lote (${unidadesClamped} uds)`
+                            : 'Completar Manada y generar PIN'}
                         </span>
                       </>
                     ) : (
                       <>
-                        <Users size={16} />
+                        <Users size={15} />
                         <span>
                           {yaParticipa
-                            ? `Actualizar mi cupo a ${unidadesClamped} ud(s)`
-                            : `Unirme con ${unidadesClamped} unidad(es) ($0 hoy)`}
+                            ? `Actualizar cupo (${unidadesClamped} ud)`
+                            : `Unirme con ${unidadesClamped} ud ($0 hoy)`}
                         </span>
                       </>
                     )}
                   </button>
 
-                  {/* Salida sin confirm() nativo del navegador */}
                   {yaParticipa && (
-                    <div className="pt-0.5">
-                      {!confirmandoSalida ? (
-                        <button
-                          type="button"
-                          disabled={enviando}
-                          onClick={() => {
-                            playTap();
-                            setConfirmandoSalida(true);
-                          }}
-                          className="w-full py-2 text-xs text-slate-400 hover:text-rose-400 flex items-center justify-center gap-1.5 transition cursor-pointer"
-                        >
-                          <LogOut size={13} />
-                          <span>Liberar mi cupo y salir de esta manada</span>
-                        </button>
-                      ) : (
-                        <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-rose-950/40 border border-rose-500/35 text-xs">
-                          <span className="text-rose-200 font-medium pl-1">¿Liberar tu cupo?</span>
-                          <div className="flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => setConfirmandoSalida(false)}
-                              className="px-3 py-1.5 rounded-lg bg-slate-900 text-slate-300 font-semibold cursor-pointer"
-                            >
-                              Cancelar
-                            </button>
-                            <button
-                              type="button"
-                              disabled={enviando}
-                              onClick={manejarSalir}
-                              className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold cursor-pointer"
-                            >
-                              Sí, salir
-                            </button>
-                          </div>
+                    !confirmandoSalida ? (
+                      <button
+                        type="button"
+                        disabled={enviando}
+                        onClick={() => {
+                          playTap();
+                          setConfirmandoSalida(true);
+                        }}
+                        className="aura-mmodal-btn aura-mmodal-btn--ghost"
+                      >
+                        <LogOut size={13} />
+                        <span>Liberar mi cupo</span>
+                      </button>
+                    ) : (
+                      <div className="aura-mmodal-leave-confirm">
+                        <span className="aura-mmodal-leave-confirm__text">¿Liberar tu cupo?</span>
+                        <div className="aura-mmodal-leave-confirm__btns">
+                          <button
+                            type="button"
+                            onClick={() => setConfirmandoSalida(false)}
+                            className="aura-mmodal-btn aura-mmodal-btn--secondary aura-mmodal-btn--sm aura-mmodal-btn--auto"
+                          >
+                            No
+                          </button>
+                          <button
+                            type="button"
+                            disabled={enviando}
+                            onClick={manejarSalir}
+                            className="aura-mmodal-btn aura-mmodal-btn--danger aura-mmodal-btn--sm aura-mmodal-btn--auto"
+                          >
+                            Sí, salir
+                          </button>
                         </div>
-                      )}
-                    </div>
+                      </div>
+                    )
                   )}
                 </>
               )}
