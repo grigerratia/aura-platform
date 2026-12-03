@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import QRCodeView from '@/components/QRCodeView';
 import { useFeedback } from '@/components/ui/FeedbackProvider';
+import './PasesMode.css';
 
 interface Props {
   onOpenWallet: () => void;
@@ -405,449 +406,374 @@ export default function PasesMode({ onOpenWallet, onExploreRadar, tasa = 0 }: Pr
   const rank = getRankInfo(trustScore);
   const scorePercent = Math.min(100, Math.round((trustScore / 200) * 100));
 
+  const repTone = trustScore >= 80 ? 'good' : trustScore >= 60 ? 'warn' : 'low';
+
+  const uniqueCompletedTickets = completedTickets.filter((t, idx, arr) => {
+    const pin = String(t.pin || t.pin_code || '').replace(/[^0-9]/g, '');
+    const cleanPin = pin.length >= 4 ? pin.slice(-4) : pin || String(t.id || '');
+    if (cleanPin) {
+      return (
+        idx ===
+        arr.findIndex((other) => {
+          const oPin = String(other.pin || other.pin_code || '').replace(/[^0-9]/g, '');
+          const otherClean = oPin.length >= 4 ? oPin.slice(-4) : oPin || String(other.id || '');
+          return otherClean === cleanPin;
+        })
+      );
+    }
+    return (
+      idx ===
+      arr.findIndex(
+        (other) => other.product_name === t.product_name && other.store_name === t.store_name
+      )
+    );
+  });
+
   return (
-    <div className="space-y-6 pb-24 px-4 max-w-xl mx-auto select-none">
-      {/* 1. SECCIÓN DE PASES ACTIVOS */}
+    <div className="aura-pases">
+      {/* 1. Encabezado */}
+      <header className="aura-pases__head">
+        <div className="aura-pases__heading">
+          <span className="aura-pases__icon-badge" aria-hidden="true">
+            <Ticket size={16} />
+          </span>
+          <h2 className="aura-pases__title">Mis Pases</h2>
+          {activeList.length > 0 && (
+            <span className="aura-pases__count">{activeList.length}</span>
+          )}
+        </div>
+
+        <button
+          type="button"
+          onClick={async () => {
+            playTap();
+            setIsRefreshing(true);
+            await loadUserData();
+            setIsRefreshing(false);
+          }}
+          disabled={isRefreshing}
+          className="aura-pases__sync"
+        >
+          <RefreshCw size={12} className={isRefreshing ? 'aura-pases__spin' : ''} />
+          <span>Actualizar</span>
+        </button>
+      </header>
+
+      {/* 2. Pases activos o estado vacío */}
       {activeList.length > 0 ? (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between px-1">
-            <div className="flex items-center gap-2 text-white">
-              <Ticket size={16} className="text-[#00ffb2]" />
-              <h2 className="text-sm font-bold text-white tracking-wide">
-                Pases de Retiro Activos ({activeList.length})
-              </h2>
-            </div>
-            <button
-              type="button"
-              onClick={async () => {
-                playTap();
-                setIsRefreshing(true);
-                await loadUserData();
-                setIsRefreshing(false);
-              }}
-              disabled={isRefreshing}
-              className="text-[11px] text-slate-400 hover:text-white flex items-center gap-1.5 transition cursor-pointer"
-            >
-              <RefreshCw size={12} className={isRefreshing ? 'animate-spin text-[#00ffb2]' : ''} />
-              <span>Sincronizar</span>
-            </button>
-          </div>
+        <div className="aura-pases-list">
+          {activeList.map((pass) => {
+            const targetPin = pass.pin_code || pass.pin || '0000';
+            const priceUsd = Number(pass.price_usd || pass.total_price || 0);
+            const tasaRef = Number(pass.bcv_rate || pass.tasa || tasa || 0);
+            const priceVes =
+              Number(pass.price_ves) > 0
+                ? Number(pass.price_ves)
+                : tasaRef > 0
+                ? Number((priceUsd * tasaRef).toFixed(2))
+                : 0;
 
-          <div className="space-y-4">
-            {activeList.map((pass) => {
-              const targetPin = pass.pin_code || pass.pin || '0000';
-              const priceUsd = Number(pass.price_usd || pass.total_price || 0);
-              const tasaRef = Number(pass.bcv_rate || pass.tasa || tasa || 0);
-              const priceVes =
-                Number(pass.price_ves) > 0
-                  ? Number(pass.price_ves)
-                  : tasaRef > 0
-                  ? Number((priceUsd * tasaRef).toFixed(2))
-                  : 0;
+            const isManada = pass.aura_fee_mode === 'manadas';
+            const isTrueReadyTicket =
+              pass.payment_type === 'reserva_3h' ||
+              pass.current_step === 'OPTION_A_TICKET' ||
+              ((pass.payment_type === 'apartado_7d' || pass.payment_type === 'apartado_15d') &&
+                (pass.payment_reference || pass.current_step === 'OPTION_B_CONFIRMED'));
 
-              const isTrueReadyTicket =
-                pass.payment_type === 'reserva_3h' ||
-                pass.current_step === 'OPTION_A_TICKET' ||
-                ((pass.payment_type === 'apartado_7d' || pass.payment_type === 'apartado_15d') &&
-                  (pass.payment_reference || pass.current_step === 'OPTION_B_CONFIRMED'));
+            const isApartadoPendingPayment =
+              (pass.payment_type === 'apartado_7d' ||
+                pass.payment_type === 'apartado_15d' ||
+                pass.current_step === 'OPTION_B_LAYAWAY') &&
+              !pass.payment_reference &&
+              pass.current_step !== 'OPTION_B_CONFIRMED';
 
-              const isApartadoPendingPayment =
-                (pass.payment_type === 'apartado_7d' ||
-                  pass.payment_type === 'apartado_15d' ||
-                  pass.current_step === 'OPTION_B_LAYAWAY') &&
-                !pass.payment_reference &&
-                pass.current_step !== 'OPTION_B_CONFIRMED';
+            const isStockConfirmedWaitingChoice =
+              !isTrueReadyTicket &&
+              !isApartadoPendingPayment &&
+              (pass.status === 'STOCK_VERIFIED' ||
+                pass.status === 'confirmed' ||
+                pass.status === 'confirmada' ||
+                pass.status === 'ultimo_par');
 
-              const isStockConfirmedWaitingChoice =
-                !isTrueReadyTicket &&
-                !isApartadoPendingPayment &&
-                (pass.status === 'STOCK_VERIFIED' ||
-                  pass.status === 'confirmed' ||
-                  pass.status === 'confirmada' ||
-                  pass.status === 'ultimo_par');
+            const isWaitingStock =
+              pass.status === 'pending' ||
+              pass.status === 'pendiente' ||
+              pass.status === 'PENDING_STOCK_CHECK';
 
-              const isWaitingStock =
-                pass.status === 'pending' ||
-                pass.status === 'pendiente' ||
-                pass.status === 'PENDING_STOCK_CHECK';
+            const statusBadge = isTrueReadyTicket
+              ? isManada
+                ? { cls: 'aura-pass__status--violet', label: 'Manada · 24h' }
+                : pass.payment_type === 'apartado_7d'
+                ? { cls: 'aura-pass__status--indigo', label: 'Apartado · 7 días' }
+                : { cls: 'aura-pass__status--emerald', label: 'Listo · 3h' }
+              : isApartadoPendingPayment
+              ? { cls: 'aura-pass__status--indigo', label: 'Pago pendiente' }
+              : isStockConfirmedWaitingChoice
+              ? { cls: 'aura-pass__status--emerald', label: 'Stock confirmado' }
+              : isWaitingStock
+              ? { cls: 'aura-pass__status--amber', label: 'Verificando stock' }
+              : { cls: 'aura-pass__status--neutral', label: 'Activa' };
 
-              const handleResume = () => {
-                playTap();
-                const productFromPass = {
-                  id: pass.product_id,
-                  name: pass.product_name,
-                  price: priceUsd,
-                  regular_price_usd: priceUsd,
-                  aura_price_usd: priceUsd,
-                  store_id: pass.store_id,
-                  imageUrl: pass.product_image || '',
-                  category: 'RETAIL_STANDARD' as const,
-                };
-                useReservations.getState().setActiveReservation(pass);
-                window.dispatchEvent(
-                  new CustomEvent('aura_open_product', { detail: { product: productFromPass } })
-                );
+            const handleResume = () => {
+              playTap();
+              const productFromPass = {
+                id: pass.product_id,
+                name: pass.product_name,
+                price: priceUsd,
+                regular_price_usd: priceUsd,
+                aura_price_usd: priceUsd,
+                store_id: pass.store_id,
+                imageUrl: pass.product_image || '',
+                category: 'RETAIL_STANDARD' as const,
               };
+              useReservations.getState().setActiveReservation(pass);
+              window.dispatchEvent(
+                new CustomEvent('aura_open_product', { detail: { product: productFromPass } })
+              );
+            };
 
-              return (
-                <div
-                  key={pass.id || targetPin}
-                  className="relative overflow-hidden bg-[#050b16]/85 backdrop-blur-xl border border-slate-800 rounded-3xl p-5 sm:p-6 shadow-[0_20px_50px_rgba(0,0,0,0.65)] space-y-4"
-                >
-                  <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-slate-600/30 to-transparent" />
+            return (
+              <article key={pass.id || targetPin} className="aura-pases-card">
+                <div className="aura-pass__top">
+                  <span className={`aura-pass__status ${statusBadge.cls}`}>
+                    <span className="aura-pass__dot" />
+                    {statusBadge.label}
+                  </span>
+                  <span className="aura-pass__pin-chip">#{targetPin}</span>
+                </div>
 
-                  <div className="flex items-center justify-between pb-3 border-b border-slate-800/60">
-                    <div className="flex items-center gap-2">
-                      {isTrueReadyTicket ? (
-                        pass.payment_type === 'apartado_7d' ? (
-                          <span className="px-2.5 py-1 rounded-full bg-slate-900 text-indigo-300 text-[11px] font-bold border border-slate-800 flex items-center gap-1.5">
-                            <span className="w-2 h-2 rounded-full bg-indigo-400 animate-pulse" />
-                            Apartado en Depósito (7 Días)
-                          </span>
-                        ) : (
-                          <span className="px-2.5 py-1 rounded-full bg-slate-900 text-emerald-400 text-[11px] font-bold border border-slate-800 flex items-center gap-1.5">
-                            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                            Listo para retirar en mostrador (3 Horas)
-                          </span>
-                        )
-                      ) : isApartadoPendingPayment ? (
-                        <span className="px-2.5 py-1 rounded-full bg-slate-900 text-indigo-300 text-[11px] font-bold border border-slate-800 flex items-center gap-1.5">
-                          <span className="w-2 h-2 rounded-full bg-indigo-400 animate-pulse" />
-                          Apartado en Progreso (Pago Pendiente)
-                        </span>
-                      ) : isStockConfirmedWaitingChoice ? (
-                        <span className="px-2.5 py-1 rounded-full bg-slate-900 text-emerald-400 text-[11px] font-bold border border-slate-800 flex items-center gap-1.5">
-                          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                          Stock Confirmado • Elige tu forma de retiro
-                        </span>
-                      ) : isWaitingStock ? (
-                        <span className="px-2.5 py-1 rounded-full bg-slate-900 text-amber-300 text-[11px] font-bold border border-slate-800 flex items-center gap-1.5">
-                          <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
-                          Esperando confirmación de mostrador
-                        </span>
-                      ) : (
-                        <span className="px-2.5 py-1 rounded-full bg-slate-900 text-slate-300 text-[11px] font-bold border border-slate-800">
-                          Solicitud Activa
-                        </span>
-                      )}
-                    </div>
-
-                    <span className="font-mono text-xs font-black text-white bg-slate-900 px-2.5 py-1 rounded-xl border border-slate-800">
-                      PIN #{targetPin}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-3.5">
-                    <div className="w-14 h-14 rounded-2xl bg-slate-950 overflow-hidden relative shrink-0 border border-slate-800">
-                      {pass.product_image ? (
-                        <img
-                          src={pass.product_image}
-                          alt={pass.product_name}
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center text-xs text-slate-600 font-bold">
-                          Aura
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="min-w-0 flex-1 space-y-0.5">
-                      <h3 className="font-bold text-slate-100 text-sm sm:text-base truncate">
-                        {pass.product_name}
-                      </h3>
-                      <div className="flex items-center gap-1.5 text-xs text-slate-300 font-medium">
-                        <Store size={12} className="text-emerald-400" />
-                        <span className="truncate">{pass.store_name}</span>
-                      </div>
-                      {pass.store_address && (
-                        <div className="flex items-center gap-1 text-[11px] text-slate-500 font-light truncate">
-                          <MapPin size={10} className="text-slate-500" />
-                          <span className="truncate">{pass.store_address}</span>
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="text-right shrink-0">
-                      <span className="text-sm font-black text-white block">
-                        ${priceUsd.toFixed(2)} USD
-                      </span>
-                      {priceVes > 0 && (
-                        <span className="text-[10px] text-slate-400 font-mono block">
-                          Bs. {priceVes.toLocaleString('es-VE')}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  {isTrueReadyTicket && (
-                    <div className="bg-[#030812] border border-slate-800 rounded-2xl p-4 text-center space-y-2.5 shadow-inner">
-                      <div className="flex justify-center">
-                        <QRCodeView value={targetPin} size={120} />
-                      </div>
-
-                      <div>
-                        <span className="text-[10px] font-medium uppercase tracking-wider text-slate-400 block">
-                          Muestra este PIN al encargado en mostrador:
-                        </span>
-                        <div className="font-mono text-3xl font-black text-[#00ffb2] tracking-widest drop-shadow-[0_0_12px_rgba(0,255,178,0.4)]">
-                          #{targetPin}
-                        </div>
-                      </div>
-
-                      <div className="flex items-center justify-center gap-1.5 text-xs text-slate-400 font-light pt-0.5">
-                        <Clock size={12} className="text-amber-400" />
-                        <span>
-                          {pass.payment_type === 'apartado_7d'
-                            ? 'Resguardado en depósito de la tienda (7 Días)'
-                            : 'Precio congelado por 3 horas en estante'}
-                        </span>
-                      </div>
-                    </div>
-                  )}
-
-                  {isStockConfirmedWaitingChoice && (
-                    <div className="bg-[#030812] border border-emerald-900/50 rounded-2xl p-4 space-y-3">
-                      <div className="space-y-1">
-                        <h4 className="text-xs font-bold text-emerald-300">
-                          ¡La tienda confirmó que tiene tu producto disponible!
-                        </h4>
-                        <p className="text-[11px] text-slate-300 font-light">
-                          Selecciona si deseas ir a retirarlo hoy mismo gratis (3 horas) o apartarlo por 7 días en depósito para generar tu boleto oficial.
-                        </p>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={handleResume}
-                        className="w-full py-2.5 bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-slate-950 font-black rounded-xl text-xs transition flex items-center justify-center gap-1.5 cursor-pointer shadow-md"
-                      >
-                        <span>Elegir Opción de Retiro</span>
-                        <ArrowRight size={13} />
-                      </button>
-                    </div>
-                  )}
-
-                  {isApartadoPendingPayment && (
-                    <div className="bg-[#030812] border border-indigo-900/50 rounded-2xl p-4 space-y-3">
-                      <div className="space-y-1">
-                        <h4 className="text-xs font-bold text-indigo-300">
-                          Apartado Digital en Progreso (7 Días)
-                        </h4>
-                        <div className="text-[11px] text-slate-400 flex items-center gap-2 pt-0.5">
-                          <span>
-                            Paso 1 (Tarifa Aura 5%):{' '}
-                            <strong
-                              className={
-                                pass.aura_fee_status === 'paid'
-                                  ? 'text-emerald-400'
-                                  : 'text-amber-400'
-                              }
-                            >
-                              {pass.aura_fee_status === 'paid' ? '✓ Pagado' : 'Pendiente'}
-                            </strong>
-                          </span>
-                          <span>•</span>
-                          <span>
-                            Paso 2 (Inicial 30%): <strong className="text-amber-400">Pendiente</strong>
-                          </span>
-                        </div>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={handleResume}
-                        className="w-full py-2.5 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-bold rounded-xl text-xs transition flex items-center justify-center gap-1.5 cursor-pointer shadow-md"
-                      >
-                        <span>Reanudar y Completar Pago</span>
-                        <ArrowRight size={13} />
-                      </button>
-                    </div>
-                  )}
-
-                  {isWaitingStock && (
-                    <div className="bg-[#030812] border border-slate-800 rounded-2xl p-4 text-center space-y-2">
-                      <div className="w-2 h-2 rounded-full bg-amber-400 animate-pulse mx-auto" />
-                      <p className="text-xs text-slate-300 font-light">
-                        El personal de <strong className="text-white">{pass.store_name}</strong> está verificando el estante físico en este momento. Te avisaremos apenas respondan.
-                      </p>
-                    </div>
-                  )}
-
-                  <div className="flex items-center justify-between pt-1 text-xs">
-                    {pass.store_whatsapp ? (
-                      <a
-                        href={`https://wa.me/${String(pass.store_whatsapp).replace(/[^0-9]/g, '')}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-emerald-400 hover:text-emerald-300 font-bold transition flex items-center gap-1"
-                      >
-                        <span>WhatsApp tienda</span>
-                        <ArrowRight size={12} />
-                      </a>
+                <div className="aura-pass__product">
+                  <div className="aura-pass__thumb">
+                    {pass.product_image ? (
+                      <img src={pass.product_image} alt={pass.product_name} />
                     ) : (
-                      <span />
+                      <span className="aura-pass__thumb-fallback">Aura</span>
                     )}
+                  </div>
 
-                    <button
-                      type="button"
-                      onClick={() => handleCancelPass(pass)}
-                      className="text-slate-500 hover:text-rose-400 text-xs transition cursor-pointer underline font-light"
-                    >
-                      {isApartadoPendingPayment && pass.aura_fee_status === 'paid'
-                        ? 'Cancelar apartado (Reembolsar a Billetera)'
-                        : 'Cancelar solicitud'}
-                    </button>
+                  <div className="aura-pass__meta">
+                    <h3 className="aura-pass__name">{pass.product_name}</h3>
+                    <div className="aura-pass__store">
+                      <Store size={12} className="aura-text-emerald" />
+                      <span>{pass.store_name}</span>
+                    </div>
+                    {pass.store_address && (
+                      <div className="aura-pass__addr">
+                        <MapPin size={10} />
+                        <span>{pass.store_address}</span>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="aura-pass__price">
+                    <span className="aura-pass__usd">${priceUsd.toFixed(2)}</span>
+                    {priceVes > 0 && (
+                      <span className="aura-pass__ves">Bs. {priceVes.toLocaleString('es-VE')}</span>
+                    )}
                   </div>
                 </div>
-              );
-            })}
-          </div>
+
+                {isTrueReadyTicket && (
+                  <div className="aura-pass__qr-box">
+                    <QRCodeView value={targetPin} size={124} />
+                    <div>
+                      <span className="aura-pass__pin-label">PIN en mostrador</span>
+                      <span className="aura-pass__pin-big">#{targetPin}</span>
+                    </div>
+                    <div className="aura-pass__expiry">
+                      <Clock size={12} className="aura-text-amber" />
+                      <span>
+                        {isManada
+                          ? 'Válido 24h en mostrador'
+                          : pass.payment_type === 'apartado_7d'
+                          ? 'Guardado 7 días en depósito'
+                          : 'Válido 3 horas en tienda'}
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                {isStockConfirmedWaitingChoice && (
+                  <div className="aura-pass__action-box aura-pass__action-box--emerald">
+                    <div>
+                      <h4 className="aura-pass__action-title">Stock confirmado en tienda</h4>
+                      <p className="aura-pass__action-desc">
+                        Elige retiro hoy gratis (3h) o apartado por 7 días.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleResume}
+                      className="aura-pases-btn aura-pases-btn--primary aura-pases-btn--full"
+                    >
+                      <span>Elegir retiro</span>
+                      <ArrowRight size={14} />
+                    </button>
+                  </div>
+                )}
+
+                {isApartadoPendingPayment && (
+                  <div className="aura-pass__action-box aura-pass__action-box--indigo">
+                    <div>
+                      <h4 className="aura-pass__action-title">Apartado en progreso</h4>
+                      <div className="aura-pass__steps-row">
+                        <span>
+                          Paso 1 (5%):{' '}
+                          <strong
+                            className={
+                              pass.aura_fee_status === 'paid'
+                                ? 'aura-text-emerald'
+                                : 'aura-text-amber'
+                            }
+                          >
+                            {pass.aura_fee_status === 'paid' ? 'Pagado' : 'Pendiente'}
+                          </strong>
+                        </span>
+                        <span>·</span>
+                        <span>
+                          Paso 2 (Tienda): <strong className="aura-text-amber">Pendiente</strong>
+                        </span>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleResume}
+                      className="aura-pases-btn aura-pases-btn--indigo aura-pases-btn--full"
+                    >
+                      <span>Completar pago</span>
+                      <ArrowRight size={14} />
+                    </button>
+                  </div>
+                )}
+
+                {isWaitingStock && (
+                  <div className="aura-pass__wait">
+                    <span className="aura-pass__dot aura-text-amber" />
+                    <span>{pass.store_name} está verificando el estante.</span>
+                  </div>
+                )}
+
+                <div className="aura-pass__footer">
+                  {pass.store_whatsapp ? (
+                    <a
+                      href={`https://wa.me/${String(pass.store_whatsapp).replace(/[^0-9]/g, '')}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="aura-pass__wa"
+                    >
+                      <span>WhatsApp tienda</span>
+                      <ArrowRight size={12} />
+                    </a>
+                  ) : (
+                    <span />
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => handleCancelPass(pass)}
+                    className="aura-pass__cancel"
+                  >
+                    {isApartadoPendingPayment && pass.aura_fee_status === 'paid'
+                      ? 'Cancelar y reembolsar'
+                      : 'Cancelar'}
+                  </button>
+                </div>
+              </article>
+            );
+          })}
         </div>
       ) : (
-        <div className="relative overflow-hidden bg-[#050b16]/85 backdrop-blur-xl border border-slate-800 rounded-3xl p-8 sm:p-10 text-center space-y-4 shadow-[0_20px_50px_rgba(0,0,0,0.65)]">
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-cyan-400/30 to-transparent" />
-
-          <div className="w-16 h-16 rounded-2xl bg-[#030812]/90 text-cyan-400 flex items-center justify-center mx-auto shadow-inner border border-slate-800">
-            <Ticket size={28} className="drop-shadow-[0_0_8px_rgba(6,182,212,0.5)]" />
+        <div className="aura-pases-card aura-pases-empty">
+          <div className="aura-pases-empty__icon">
+            <Ticket size={22} />
           </div>
-
-          <div className="space-y-1">
-            <h3 className="font-bold text-slate-100 text-lg sm:text-xl">
-              No tienes pases activos en este momento
-            </h3>
-            <p className="text-xs text-slate-400 max-w-xs mx-auto font-light leading-relaxed">
-              Explora el Radar o las vitrinas de los comercios y aparta cualquier producto sin pagar nada por adelantado.
-            </p>
-          </div>
-
+          <h3 className="aura-pases-empty__title">Sin pases activos</h3>
+          <p className="aura-pases-empty__desc">
+            Aparta cualquier producto en Radar o Manadas sin pagar por adelantado.
+          </p>
           <button
             type="button"
             onClick={() => {
               playTap();
               onExploreRadar();
             }}
-            className="game-sweep bg-gradient-to-r from-emerald-800 to-teal-700 hover:from-[#00ffb2] hover:to-emerald-400 text-slate-100 hover:text-black font-bold px-6 py-3 rounded-xl text-xs transition cursor-pointer active:scale-95 shadow-md"
+            className="aura-pases-btn aura-pases-btn--primary"
           >
-            Explorar Productos en Radar
+            Explorar Radar
           </button>
         </div>
       )}
 
-      {/* 2. NIVEL DE CONFIANZA Y REPUTACIÓN */}
-      <div className={`relative overflow-hidden ${rank.bg} border ${rank.border} backdrop-blur-xl rounded-3xl p-5 sm:p-6 space-y-3.5 shadow-xl`}>
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-[#030812]/90 flex items-center justify-center text-[#00ffb2] border border-slate-800 shadow-inner">
-              <Award size={22} className={rank.color} />
+      {/* 3. Reputación */}
+      <section className={`aura-pases-card aura-rep--${repTone}`}>
+        <div className="aura-rep__top">
+          <div className="aura-rep__left">
+            <div className="aura-rep__icon">
+              <Award size={20} />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <span className={`font-black text-sm sm:text-base ${rank.color}`}>
-                  {rank.name}
-                </span>
-                <span className={`w-2 h-2 rounded-full ${rank.dot}`} />
-              </div>
-              <p className="text-xs text-slate-400 font-light">Nivel de Reputación en Aura</p>
+              <h3 className="aura-rep__rank">{rank.name}</h3>
+              <span className="aura-rep__sub">Reputación Aura</span>
             </div>
           </div>
 
-          <div className="text-right">
-            <span className="font-mono text-2xl font-black text-white">{trustScore}</span>
-            <span className="text-[10px] text-slate-400 block font-bold">PUNTOS</span>
+          <div className="aura-rep__score">
+            <span className="aura-rep__num">{trustScore}</span>
+            <span className="aura-rep__pts">PTS</span>
           </div>
         </div>
 
-        <div className="space-y-1">
-          <div className="w-full h-2 bg-slate-950 rounded-full overflow-hidden border border-slate-800">
-            <div
-              className={`h-full ${rank.bar} transition-all duration-500`}
-              style={{ width: `${scorePercent}%` }}
-            />
-          </div>
-          <div className="flex justify-between items-center text-[10px] text-slate-400 font-medium">
-            <span>{trustScore} pts acumulados</span>
-            <span className="text-emerald-400 font-bold">+10 pts por cada compra en tienda</span>
-          </div>
+        <div className="aura-rep__bar">
+          <div className="aura-rep__fill" style={{ width: `${scorePercent}%` }} />
         </div>
 
-        <p className="text-[11px] text-slate-300 font-light leading-relaxed pt-1 border-t border-slate-800/60">
-          Cada vez que retiras un producto a tiempo en la caja de un comercio, subes <strong>+10 puntos</strong>. A mayor puntaje, desbloqueas apartados prioritarios y promociones exclusivas.
-        </p>
-      </div>
+        <div className="aura-rep__foot">
+          <span>Retiros a tiempo</span>
+          <span className="aura-rep__bonus">+10 pts por retiro</span>
+        </div>
+      </section>
 
-      {/* 3. HISTORIAL DE COMPRAS CONCRETADAS */}
-      {(() => {
-        const uniqueCompletedTickets = completedTickets.filter((t, idx, arr) => {
-          const pin = String(t.pin || t.pin_code || '').replace(/[^0-9]/g, '');
-          const cleanPin = pin.length >= 4 ? pin.slice(-4) : pin || String(t.id || '');
-          if (cleanPin) {
-            return (
-              idx ===
-              arr.findIndex((other) => {
-                const oPin = String(other.pin || other.pin_code || '').replace(/[^0-9]/g, '');
-                const otherClean = oPin.length >= 4 ? oPin.slice(-4) : oPin || String(other.id || '');
-                return otherClean === cleanPin;
-              })
-            );
-          }
-          return (
-            idx ===
-            arr.findIndex(
-              (other) => other.product_name === t.product_name && other.store_name === t.store_name
-            )
-          );
-        });
+      {/* 4. Historial */}
+      {uniqueCompletedTickets.length > 0 && (
+        <section className="aura-pases-card">
+          <div className="aura-history__head">
+            <span className="aura-history__title">
+              <CheckCircle2 size={14} className="aura-text-emerald" />
+              Historial ({uniqueCompletedTickets.length})
+            </span>
+          </div>
 
-        if (uniqueCompletedTickets.length === 0) return null;
-
-        return (
-          <div className="relative overflow-hidden bg-[#050b16]/85 backdrop-blur-xl border border-slate-800/80 rounded-3xl p-5 space-y-3 shadow-xl">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-slate-300">
-                <CheckCircle2 size={15} className="text-[#00ffb2]" />
-                <span>Historial de Compras Concretadas ({uniqueCompletedTickets.length})</span>
-              </div>
-              <span className="text-[10px] text-emerald-400 font-bold">✓ Verificados</span>
-            </div>
-
-            <div className="divide-y divide-slate-800/60">
-              {uniqueCompletedTickets.map((t, idx) => (
-                <div key={idx} className="py-3 flex items-center justify-between gap-3 text-xs">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-9 h-9 rounded-xl bg-slate-950 flex items-center justify-center font-mono font-bold text-emerald-400 border border-slate-800 shrink-0">
-                      #{t.pin}
-                    </div>
-                    <div className="min-w-0">
-                      <h5 className="font-bold text-white truncate text-xs">{t.product_name}</h5>
-                      <p className="text-[10px] text-slate-400 truncate">{t.store_name}</p>
-                    </div>
-                  </div>
-
-                  <div className="text-right shrink-0">
-                    <span className="font-bold text-[#00ffb2] block text-xs">+10 pts ganados</span>
-                    <span className="text-[10px] text-slate-400">
-                      ${(t.store_pay_balance_usd || t.price_usd || 0).toFixed(2)} USD
-                    </span>
+          <div className="aura-history__list">
+            {uniqueCompletedTickets.map((t, idx) => (
+              <div key={idx} className="aura-history__item">
+                <div className="aura-history__left">
+                  <span className="aura-history__pin">#{t.pin}</span>
+                  <div className="aura-history__info">
+                    <h4 className="aura-history__name">{t.product_name}</h4>
+                    <p className="aura-history__store">{t.store_name}</p>
                   </div>
                 </div>
-              ))}
-            </div>
+                <div className="aura-history__right">
+                  <span className="aura-history__pts">+10 pts</span>
+                  <span className="aura-history__amt">
+                    ${(t.store_pay_balance_usd || t.price_usd || 0).toFixed(2)} USD
+                  </span>
+                </div>
+              </div>
+            ))}
           </div>
-        );
-      })()}
+        </section>
+      )}
 
-      {/* 4. ACCESO DIRECTO A BILLETERA DE PROTECCIÓN */}
-      <div className="relative overflow-hidden bg-[#050b16]/85 backdrop-blur-xl rounded-3xl p-5 flex items-center justify-between gap-3 shadow-[0_15px_35px_rgba(0,0,0,0.5)] border border-slate-800/60">
-        <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-[#030812]/90 text-[#00ffb2] flex items-center justify-center font-bold shadow-inner border border-slate-800">
-            <Wallet size={20} />
+      {/* 5. Billetera */}
+      <section className="aura-pases-card aura-wallet-bar">
+        <div className="aura-wallet-bar__left">
+          <div className="aura-rep__icon">
+            <Wallet size={18} />
           </div>
           <div>
-            <div className="font-bold text-slate-100 text-sm">Billetera de Protección</div>
-            <div className="text-xs text-slate-400 font-light">
-              Candado de Confianza y Saldo a Favor
-            </div>
+            <div className="aura-wallet-bar__title">Billetera Aura</div>
+            <div className="aura-wallet-bar__sub">Saldo a favor y reembolsos</div>
           </div>
         </div>
 
@@ -857,11 +783,11 @@ export default function PasesMode({ onOpenWallet, onExploreRadar, tasa = 0 }: Pr
             playTap();
             onOpenWallet();
           }}
-          className="cursor-pointer bg-[#030812]/90 hover:bg-[#071322] text-slate-200 px-4 py-2 rounded-xl text-xs font-medium transition active:scale-95 shadow-sm border border-slate-800"
+          className="aura-pases-btn aura-pases-btn--secondary"
         >
-          Consultar
+          Ver saldo
         </button>
-      </div>
+      </section>
     </div>
   );
 }

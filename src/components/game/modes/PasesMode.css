@@ -1,0 +1,718 @@
+.aura-pases {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 0.25rem 0.9rem 6rem;
+  user-select: none;
+}
+
+/* ===== ENCABEZADO DE SECCIÓN ===== */
+.aura-pases__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.aura-pases__heading {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.aura-pases__icon-badge {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: rgba(16, 185, 129, 0.12);
+  color: #34d399;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.aura-pases__title {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #f8fafc;
+}
+
+.aura-pases__count {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.72rem;
+  padding: 0.12rem 0.48rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #94a3b8;
+}
+
+.aura-pases__sync {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.38rem 0.65rem;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #0c1220;
+  color: #94a3b8;
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.aura-pases__sync:hover:not(:disabled) {
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+.aura-pases__sync:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.aura-pases__spin {
+  animation: auraPasesSpin 1s linear infinite;
+  color: #34d399;
+}
+
+@keyframes auraPasesSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ===== TARJETA BASE ===== */
+.aura-pases-card {
+  background: #0b101c;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 18px;
+  padding: 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.aura-pases-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+/* ===== CABECERA DEL PASE ===== */
+.aura-pass__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-bottom: 0.7rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.aura-pass__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.24rem 0.62rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  border: 1px solid transparent;
+}
+
+.aura-pass__status--emerald {
+  background: rgba(16, 185, 129, 0.12);
+  border-color: rgba(16, 185, 129, 0.25);
+  color: #34d399;
+}
+
+.aura-pass__status--indigo {
+  background: rgba(99, 102, 241, 0.14);
+  border-color: rgba(99, 102, 241, 0.28);
+  color: #a5b4fc;
+}
+
+.aura-pass__status--violet {
+  background: rgba(139, 92, 246, 0.14);
+  border-color: rgba(139, 92, 246, 0.28);
+  color: #c4b5fd;
+}
+
+.aura-pass__status--amber {
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(245, 158, 11, 0.26);
+  color: #fcd34d;
+}
+
+.aura-pass__status--neutral {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.1);
+  color: #cbd5e1;
+}
+
+.aura-pass__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: currentColor;
+}
+
+.aura-pass__pin-chip {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: #f8fafc;
+  background: #121a2b;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 0.24rem 0.55rem;
+  border-radius: 8px;
+}
+
+/* ===== INFO DE PRODUCTO ===== */
+.aura-pass__product {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.aura-pass__thumb {
+  width: 54px;
+  height: 54px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #060a14;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.aura-pass__thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.aura-pass__thumb-fallback {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #475569;
+}
+
+.aura-pass__meta {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.18rem;
+}
+
+.aura-pass__name {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.aura-pass__store {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  font-size: 0.74rem;
+  color: #cbd5e1;
+}
+
+.aura-pass__store span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.aura-pass__addr {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.24rem;
+  font-size: 0.68rem;
+  color: #64748b;
+}
+
+.aura-pass__addr span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.aura-pass__price {
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.aura-pass__usd {
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: #ffffff;
+  display: block;
+}
+
+.aura-pass__ves {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.68rem;
+  color: #94a3b8;
+  display: block;
+}
+
+/* ===== PANELES DE ESTADO DEL PASE ===== */
+.aura-pass__qr-box {
+  background: #070b14;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 14px;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.55rem;
+  text-align: center;
+}
+
+.aura-pass__pin-label {
+  font-size: 0.66rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #94a3b8;
+  display: block;
+}
+
+.aura-pass__pin-big {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 1.85rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: #34d399;
+}
+
+.aura-pass__expiry {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.72rem;
+  color: #94a3b8;
+}
+
+.aura-pass__action-box {
+  background: #101726;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 14px;
+  padding: 0.85rem 0.95rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.aura-pass__action-box--emerald {
+  border-color: rgba(16, 185, 129, 0.25);
+}
+
+.aura-pass__action-box--indigo {
+  border-color: rgba(99, 102, 241, 0.28);
+}
+
+.aura-pass__action-title {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.aura-pass__action-desc {
+  margin: 0;
+  font-size: 0.74rem;
+  color: #94a3b8;
+  line-height: 1.4;
+}
+
+.aura-pass__steps-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  font-size: 0.72rem;
+  color: #94a3b8;
+}
+
+.aura-pass__steps-row strong {
+  font-weight: 700;
+}
+
+.aura-pass__wait {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.75rem 0.85rem;
+  border-radius: 12px;
+  background: #101726;
+  border: 1px solid rgba(245, 158, 11, 0.22);
+  font-size: 0.75rem;
+  color: #cbd5e1;
+}
+
+.aura-pass__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-top: 0.2rem;
+}
+
+.aura-pass__wa {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #34d399;
+  text-decoration: none;
+}
+
+.aura-pass__wa:hover {
+  text-decoration: underline;
+}
+
+.aura-pass__cancel {
+  background: transparent;
+  border: none;
+  padding: 0;
+  font-size: 0.73rem;
+  color: #64748b;
+  text-decoration: underline;
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+
+.aura-pass__cancel:hover {
+  color: #fb7185;
+}
+
+/* ===== BOTONES ===== */
+.aura-pases-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.68rem 1rem;
+  border-radius: 11px;
+  border: 1px solid transparent;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+}
+
+.aura-pases-btn:active {
+  transform: scale(0.98);
+}
+
+.aura-pases-btn--full {
+  width: 100%;
+}
+
+.aura-pases-btn--primary {
+  background: #10b981;
+  color: #04120e;
+}
+
+.aura-pases-btn--primary:hover {
+  background: #34d399;
+}
+
+.aura-pases-btn--indigo {
+  background: #6366f1;
+  color: #ffffff;
+}
+
+.aura-pases-btn--indigo:hover {
+  background: #4f46e5;
+}
+
+.aura-pases-btn--secondary {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.1);
+  color: #e2e8f0;
+}
+
+.aura-pases-btn--secondary:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+/* ===== ESTADO VACÍO ===== */
+.aura-pases-empty {
+  align-items: center;
+  text-align: center;
+  padding: 2rem 1.25rem;
+}
+
+.aura-pases-empty__icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: #101726;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #34d399;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.aura-pases-empty__title {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.aura-pases-empty__desc {
+  margin: 0;
+  font-size: 0.78rem;
+  color: #94a3b8;
+  max-width: 280px;
+  line-height: 1.45;
+}
+
+/* ===== REPUTACIÓN ===== */
+.aura-rep__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.aura-rep__left {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+
+.aura-rep__icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: #101726;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #34d399;
+}
+
+.aura-rep--warn .aura-rep__icon {
+  color: #fbbf24;
+}
+
+.aura-rep--low .aura-rep__icon {
+  color: #fb7185;
+}
+
+.aura-rep__rank {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.aura-rep__sub {
+  font-size: 0.72rem;
+  color: #94a3b8;
+}
+
+.aura-rep__score {
+  text-align: right;
+}
+
+.aura-rep__num {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: #ffffff;
+  line-height: 1;
+  display: block;
+}
+
+.aura-rep__pts {
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: #64748b;
+  letter-spacing: 0.06em;
+}
+
+.aura-rep__bar {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.aura-rep__fill {
+  height: 100%;
+  border-radius: 999px;
+  background: #10b981;
+  transition: width 0.35s ease;
+}
+
+.aura-rep--warn .aura-rep__fill {
+  background: #f59e0b;
+}
+
+.aura-rep--low .aura-rep__fill {
+  background: #f43f5e;
+}
+
+.aura-rep__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.7rem;
+  color: #94a3b8;
+}
+
+.aura-rep__bonus {
+  color: #34d399;
+  font-weight: 600;
+}
+
+/* ===== HISTORIAL ===== */
+.aura-history__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.aura-history__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #e2e8f0;
+}
+
+.aura-history__list {
+  display: flex;
+  flex-direction: column;
+}
+
+.aura-history__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding: 0.68rem 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.aura-history__item:first-child {
+  border-top: none;
+  padding-top: 0.1rem;
+}
+
+.aura-history__left {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.aura-history__pin {
+  padding: 0.35rem 0.48rem;
+  border-radius: 9px;
+  background: #101726;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #34d399;
+  flex-shrink: 0;
+}
+
+.aura-history__info {
+  min-width: 0;
+}
+
+.aura-history__name {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.aura-history__store {
+  margin: 0.1rem 0 0;
+  font-size: 0.7rem;
+  color: #94a3b8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.aura-history__right {
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.aura-history__pts {
+  display: block;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #34d399;
+}
+
+.aura-history__amt {
+  display: block;
+  font-size: 0.7rem;
+  color: #94a3b8;
+}
+
+/* ===== BILLETERA ===== */
+.aura-wallet-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.aura-wallet-bar__left {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-width: 0;
+}
+
+.aura-wallet-bar__title {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.aura-wallet-bar__sub {
+  font-size: 0.72rem;
+  color: #94a3b8;
+}
+
+.aura-text-emerald {
+  color: #34d399;
+}
+
+.aura-text-amber {
+  color: #fcd34d;
+}
