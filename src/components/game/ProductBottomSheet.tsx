@@ -17,6 +17,16 @@ import {
 import { motion, AnimatePresence } from 'framer-motion';
 import QRCodeView from '@/components/QRCodeView';
 import { useFeedback } from '@/components/ui/FeedbackProvider';
+import './sheet/ProductBottomSheet.css';
+import StepSelection from './sheet/StepSelection';
+import StepWaiting from './sheet/StepWaiting';
+import StepStockConfirmed from './sheet/StepStockConfirmed';
+import {
+  StepOptionATicket,
+  StepOptionBConfirmed,
+  StepPurchaseCompleted,
+  StepOutOfStock,
+} from './sheet/StepTickets';
 
 interface Props {
   product: Product | null;
@@ -1135,442 +1145,87 @@ export default function ProductBottomSheet({
   return (
     <AnimatePresence>
       {product && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 select-none overflow-y-auto">
-          
-          {/* BACKDROP BLURRED CINEMATOGRÁFICO */}
+        <div className="aura-sheet-wrap">
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={handleClose}
-            className="fixed inset-0 bg-black/85 backdrop-blur-md"
+            className="aura-sheet-backdrop"
           />
 
-          {/* CONTENEDOR PRINCIPAL MODAL CENTRADO */}
           <motion.div
-            initial={{ opacity: 0, scale: 0.95, y: 15 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 15 }}
-            transition={{ type: 'spring', damping: 28, stiffness: 300 }}
-            className="relative w-full max-w-lg bg-[#040913]/95 border border-slate-800/80 rounded-3xl shadow-[0_25px_60px_rgba(0,0,0,0.85)] p-5 sm:p-6 max-h-[90vh] overflow-y-auto z-10 my-auto"
+            initial={{ opacity: 0, y: 24 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 24 }}
+            transition={{ type: 'spring', damping: 28, stiffness: 320 }}
+            className="aura-sheet"
           >
-            {/* Reflejo especular superior fino */}
-            <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-slate-600/30 to-transparent" />
-
-            {/* Botón Cerrar */}
             <button
               type="button"
+              aria-label="Cerrar"
               onClick={handleClose}
-              className="absolute top-4 right-4 p-2 text-slate-400 hover:text-white bg-slate-900/80 rounded-full transition cursor-pointer"
+              className="aura-sheet__close"
             >
-              <X size={18} />
+              <X size={16} />
             </button>
 
-            {/* =====================================================================
-                1. PANTALLA: SELECCIÓN & CONTACTO INICIAL
-                ===================================================================== */}
             {step === 'SELECTION' && (
-              <div className="space-y-4">
-                
-                {/* Encabezado con imagen, tienda y título */}
-                <div className="flex gap-3.5 items-center">
-                  <div className="relative w-20 h-20 sm:w-24 sm:h-24 rounded-2xl overflow-hidden bg-slate-950 shrink-0 shadow-inner flex items-center justify-center">
-                    {product.imageUrl || product.image_url ? (
-                      <img
-                        src={product.imageUrl || product.image_url || ''}
-                        alt={product.name}
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center text-xs text-slate-600 font-bold">
-                        Aura
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex items-center gap-1.5 text-xs text-emerald-400 font-bold">
-                      <StoreIcon size={13} className="text-[#00ffb2]" />
-                      <span className="truncate">{storeName}</span>
-                    </div>
-                    <h2 className="text-base sm:text-lg font-black text-white leading-tight line-clamp-2">
-                      {product.name}
-                    </h2>
-                    <div className="flex items-center gap-1 text-[11px] text-slate-400 font-light">
-                      <MapPin size={11} className="text-emerald-400 shrink-0" />
-                      <span className="truncate">{storeZone}</span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Selector de Variante Universal (si el producto las tiene) */}
-                {variantOptions.length > 1 && (
-                  <div className="space-y-2 pt-1">
-                    <div className="flex justify-between items-center text-xs">
-                      <span className="font-bold text-slate-300">
-                        Elige {variantGroup?.label || 'Opción'}:
-                      </span>
-                      <span className="text-[11px] text-[#00ffb2] font-semibold">
-                        {selectedVariant}
-                      </span>
-                    </div>
-
-                    <div className="flex flex-wrap gap-2">
-                      {variantOptions.map((opt) => {
-                        const isSel = selectedVariant === opt;
-                        return (
-                          <button
-                            key={opt}
-                            type="button"
-                            onClick={() => {
-                              playTap();
-                              setSelectedVariant(opt);
-                            }}
-                            className={`cursor-pointer px-3.5 py-1.5 rounded-xl text-xs font-bold transition ${
-                              isSel
-                                ? 'bg-[#00ffb2] text-slate-950 font-black shadow-md'
-                                : 'bg-slate-900/90 text-slate-300 hover:bg-slate-800'
-                            }`}
-                          >
-                            {opt}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-
-                {/* Precios: Regular o Descuento si aplica */}
-                <div className="bg-[#050b16] rounded-2xl p-4 space-y-2.5">
-                  {regularPrice > auraPrice && (product.has_discount || (product.discount_percent && product.discount_percent > 0)) ? (
-                    <>
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="text-slate-400">Precio Regular en Tienda:</span>
-                        <span className="line-through text-slate-500 font-bold">${regularPrice.toFixed(2)} USD</span>
-                      </div>
-
-                      <div className="flex items-center justify-between pt-1">
-                        <div>
-                          <span className="text-xs font-bold text-slate-200 block">Precio Oferta Relámpago:</span>
-                          <span className="text-[10px] text-emerald-400">Descuento aplicado</span>
-                        </div>
-                        <div className="text-right">
-                          <span className="text-xl font-black text-[#00ffb2]">${auraPrice.toFixed(2)} USD</span>
-                          <span className="block text-[10px] text-slate-400 font-mono">≈ Bs. {totalVES.toLocaleString('es-VE')}</span>
-                        </div>
-                      </div>
-                    </>
-                  ) : (
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <span className="text-xs font-bold text-slate-200 block">Precio del Producto:</span>
-                        <span className="text-[10px] text-emerald-400">Precio de vitrina en tienda</span>
-                      </div>
-                      <div className="text-right">
-                        <span className="text-xl font-black text-[#00ffb2]">${auraPrice.toFixed(2)} USD</span>
-                        <span className="block text-[10px] text-slate-400 font-mono">≈ Bs. {totalVES.toLocaleString('es-VE')}</span>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* Alerta de Usuario Bloqueado por Impago */}
-                {isUserBlocked && (
-                  <div className="p-3.5 bg-red-950/70 rounded-2xl text-left space-y-1">
-                    <div className="flex items-center gap-2 text-red-400 font-bold text-xs">
-                      <AlertTriangle size={15} />
-                      <span>Cuenta Suspendida por Aura Central</span>
-                    </div>
-                    <p className="text-[11px] text-red-200/90 leading-relaxed">
-                      {userBlockReason || 'Tienes una sanción activa por impago o retraso en apartados anteriores. Contacta a soporte para regularizar tu estatus.'}
-                    </p>
-                  </div>
-                )}
-
-                {/* Control de Acceso: Requiere Registro Obligatorio */}
-                {!currentUserId && !authLoading ? (
-                  <div className="bg-[#050b16] rounded-2xl p-5 text-center space-y-3">
-                    <div className="w-10 h-10 rounded-full bg-amber-400/10 text-amber-400 flex items-center justify-center mx-auto">
-                      <User size={20} />
-                    </div>
-                    <div className="space-y-1">
-                      <h3 className="text-sm font-bold text-white">
-                        Debes registrarte para hacer un pedido
-                      </h3>
-                      <p className="text-xs text-slate-400 max-w-xs mx-auto leading-relaxed">
-                        Para apartar este producto y consultar disponibilidad al estante físico, necesitas tener una cuenta en Aura.
-                      </p>
-                    </div>
-                    <div className="flex items-center justify-center gap-2.5 pt-1">
-                      <Link
-                        href="/registro"
-                        onClick={handleClose}
-                        className="cursor-pointer bg-[#00ffb2] hover:bg-emerald-400 text-slate-950 font-black px-4 py-2.5 rounded-xl text-xs transition active:scale-95 shadow-md flex items-center gap-1.5"
-                      >
-                        <UserPlus size={14} />
-                        <span>Crear Cuenta</span>
-                      </Link>
-                      <Link
-                        href="/login"
-                        onClick={handleClose}
-                        className="cursor-pointer bg-slate-900 hover:bg-slate-800 text-slate-200 hover:text-white font-bold px-4 py-2.5 rounded-xl text-xs transition active:scale-95 flex items-center gap-1.5"
-                      >
-                        <LogIn size={14} />
-                        <span>Iniciar Sesión</span>
-                      </Link>
-                    </div>
-                  </div>
-                ) : (
-                  /* Botón Principal: Verificar disponibilidad en tienda */
-                  <button
-                    type="button"
-                    disabled={isSubmitting || isUserBlocked}
-                    onClick={handleRequestAvailability}
-                    className={`game-sweep w-full cursor-pointer bg-gradient-to-r ${
-                      isUserBlocked
-                        ? 'from-slate-700 to-slate-800 text-slate-400 opacity-60 cursor-not-allowed'
-                        : 'from-emerald-500 via-[#00ffb2] to-teal-400 hover:from-emerald-400 hover:to-teal-300 text-slate-950 shadow-lg shadow-emerald-500/25 active:scale-95'
-                    } font-black py-3.5 px-6 rounded-2xl text-sm transition flex items-center justify-center gap-2 mt-1`}
-                  >
-                    <Radar size={18} className="shrink-0" />
-                    <span>Verificar disponibilidad en tienda</span>
-                  </button>
-                )}
-              </div>
+              <StepSelection
+                product={product}
+                storeName={storeName}
+                storeZone={storeZone}
+                variantOptions={variantOptions}
+                variantLabel={variantGroup?.label}
+                selectedVariant={selectedVariant}
+                onSelectVariant={setSelectedVariant}
+                regularPrice={regularPrice}
+                auraPrice={auraPrice}
+                totalVES={totalVES}
+                isUserBlocked={isUserBlocked}
+                userBlockReason={userBlockReason}
+                currentUserId={currentUserId}
+                authLoading={authLoading}
+                isSubmitting={isSubmitting}
+                onClose={handleClose}
+                onRequestAvailability={handleRequestAvailability}
+                playTap={playTap}
+              />
             )}
 
-          {/* =====================================================================
-              2. PANTALLA: ESPERANDO VERIFICACIÓN EN ESTANTE (RADAR EN VIVO)
-              ===================================================================== */}
-          {step === 'WAITING_VERIFICATION' && (
-            <div className="py-8 text-center space-y-6">
-              {/* Animación de Ondas de Radar Concéntricas */}
-              <div className="relative w-28 h-28 mx-auto flex items-center justify-center">
-                <span className="absolute w-full h-full rounded-full border border-slate-700/30 animate-ping" />
-                <span className="absolute w-20 h-20 rounded-full border border-slate-700/50 animate-pulse" />
-                <div className="w-16 h-16 rounded-2xl bg-slate-900 border border-slate-800 text-white flex items-center justify-center shadow-lg">
-                  <Clock size={28} className="animate-spin text-slate-300" />
-                </div>
-              </div>
+            {step === 'WAITING_VERIFICATION' && (
+              <StepWaiting
+                storeName={storeName}
+                isSubmitting={isSubmitting}
+                onCancelOrder={handleCancelOrder}
+              />
+            )}
 
-              <div className="space-y-1.5 max-w-sm mx-auto">
-                <span className="text-[10px] uppercase font-black tracking-widest text-[#00ffb2]">
-                  Paso 2 • Verificación en Estante
-                </span>
-                <h3 className="text-xl font-black text-white">
-                  Consultando con {storeName}...
-                </h3>
-                <p className="text-xs text-slate-300 font-light leading-relaxed">
-                  Al teléfono del mostrador llegó tu alerta. El encargado está mirando el estante físico en este momento.
-                </p>
-              </div>
+            {step === 'STOCK_CONFIRMED' && (
+              <StepStockConfirmed
+                storeName={storeName}
+                stockConfirmationType={stockConfirmationType}
+                selectedModality={selectedModality}
+                auraPrice={auraPrice}
+                auraUnlockFeeUSD={auraUnlockFeeUSD}
+                deposit30USD={deposit30USD}
+                isSubmitting={isSubmitting}
+                onSelectOptionA={handleSelectOptionA}
+                onSelectOptionB={handleSelectOptionB}
+                onCancelOrder={handleCancelOrder}
+              />
+            )}
 
-              <div className="p-3 bg-[#030812] border border-slate-800 rounded-2xl text-xs text-slate-400 max-w-xs mx-auto flex items-center justify-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
-                <span>Esperando respuesta del comercio...</span>
-              </div>
-
-              <div className="flex flex-col items-center gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={handleCancelOrder}
-                  disabled={isSubmitting}
-                  className="w-full max-w-xs flex items-center justify-center gap-2 text-xs text-rose-300 hover:text-rose-200 font-semibold transition py-2.5 px-4 rounded-xl border border-rose-500/30 bg-rose-950/20 hover:bg-rose-950/40 cursor-pointer active:scale-98 disabled:opacity-50"
-                >
-                  <X size={14} className="text-rose-400 shrink-0" />
-                  <span>Cancelar solicitud</span>
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* =====================================================================
-              3. PANTALLA: STOCK CONFIRMADO (VERDE O AMARILLO) -> ELECCIÓN CLIENTE
-              ===================================================================== */}
-          {step === 'STOCK_CONFIRMED' && (
-            <div className="space-y-4 py-1">
-              
-              {/* Banner de confirmación de stock */}
-              {stockConfirmationType === 'yellow' ? (
-                <div className="p-4 bg-amber-950/30 border border-amber-500/50 rounded-2xl flex items-center gap-3 text-amber-200">
-                  <AlertTriangle size={24} className="text-amber-400 shrink-0 animate-bounce" />
-                  <div>
-                    <h4 className="text-xs font-black uppercase text-amber-300 tracking-wide">
-                      ¡Confirmado: Es la última unidad en estante!
-                    </h4>
-                    <p className="text-[11px] text-slate-300 font-light mt-0.5">
-                      El encargado la apartó para ti en el mostrador. Elige cómo deseas concretarla:
-                    </p>
-                  </div>
-                </div>
-              ) : (
-                <div className="p-4 bg-[#050c18] border border-slate-800 rounded-2xl flex items-center gap-3 text-slate-200">
-                  <Check size={24} className="text-[#00ffb2] shrink-0" />
-                  <div>
-                    <h4 className="text-xs font-black uppercase text-emerald-300 tracking-wide">
-                      ¡Confirmado: Hay disponibilidad en estante!
-                    </h4>
-                    <p className="text-[11px] text-slate-300 font-light mt-0.5">
-                      {storeName} te espera con el precio congelado. Elige tu modalidad:
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              <div className="space-y-3 pt-1">
-                
-                {/* OPCIÓN A: IR HOY MISMO (GRATIS) */}
-                <div
-                  onClick={handleSelectOptionA}
-                  className={`cursor-pointer group relative overflow-hidden bg-[#050c18] hover:bg-[#071326] border rounded-2xl p-4 transition active:scale-98 shadow-md ${
-                    selectedModality === 'option_a'
-                      ? 'border-slate-600 ring-1 ring-slate-600'
-                      : 'border-slate-800 hover:border-slate-700'
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-900 text-emerald-400 border border-slate-800">
-                          Opción A • Gratis
-                        </span>
-                        <span className="text-xs font-bold text-white">Ir hoy mismo a la tienda</span>
-                      </div>
-                      <p className="text-xs text-slate-300 font-light leading-relaxed">
-                        Recibe un <strong>Ticket QR válido por 3 horas</strong> para ir al local, revisar el producto con calma y pagarlo completo en caja.
-                      </p>
-                    </div>
-                    <div className="text-right shrink-0">
-                      <span className="text-sm font-black text-white block">$0.00 Ahora</span>
-                      <span className="text-[10px] text-slate-400 block">${auraPrice.toFixed(2)} en caja</span>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    className="mt-3 w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-2.5 rounded-xl text-xs transition flex items-center justify-center gap-1.5 border border-slate-800 cursor-pointer"
-                  >
-                    <span>Generar Ticket QR de 3 Horas (Gratis)</span>
-                    <ArrowRight size={13} />
-                  </button>
-                </div>
-
-                {/* OPCIÓN B: APARTADO DIGITAL (CASHEA INVERSO 7 DÍAS) */}
-                <div
-                  onClick={handleSelectOptionB}
-                  className={`cursor-pointer group relative overflow-hidden bg-[#070b18] hover:bg-[#0c1228] border rounded-2xl p-4 transition active:scale-98 shadow-md ${
-                    selectedModality === 'option_b'
-                      ? 'border-indigo-500/60 ring-1 ring-indigo-500/40'
-                      : 'border-slate-800 hover:border-slate-700'
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
-                          Opción B • 7 Días
-                        </span>
-                        <span className="text-xs font-bold text-white">Apartado Digital (Cashea Inverso)</span>
-                      </div>
-                      <p className="text-xs text-slate-300 font-light leading-relaxed">
-                        Asegúralo con el <strong>desbloqueo Aura (${auraUnlockFeeUSD})</strong> y un <strong>pago inicial (${deposit30USD})</strong> al comercio. La tienda lo resguarda en depósito por <strong>7 días</strong> hasta que retires y pagues el saldo.
-                      </p>
-                    </div>
-                    <div className="text-right shrink-0">
-                      <span className="text-sm font-black text-indigo-300 block">Pago Inicial</span>
-                      <span className="text-[10px] text-slate-400 block">${deposit30USD} USD</span>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    className="mt-3 w-full bg-indigo-500/20 group-hover:bg-indigo-600 text-indigo-200 group-hover:text-white font-bold py-2.5 rounded-xl text-xs transition flex items-center justify-center gap-1.5 border border-indigo-500/40 cursor-pointer"
-                  >
-                    <span>Iniciar Apartado Digital por 7 Días (Paso 1 de 2)</span>
-                    <ArrowRight size={13} />
-                  </button>
-                </div>
-
-                {/* BOTÓN CANCELAR SOLICITUD ANTES DE ELEGIR */}
-                <div className="pt-3 border-t border-slate-850">
-                  <button
-                    type="button"
-                    onClick={handleCancelOrder}
-                    disabled={isSubmitting}
-                    className="w-full py-2.5 px-4 rounded-xl border border-rose-500/30 bg-rose-950/20 hover:bg-rose-950/40 text-rose-300 hover:text-rose-200 text-xs font-semibold flex items-center justify-center gap-2 transition cursor-pointer active:scale-98 disabled:opacity-50"
-                  >
-                    <X size={14} className="text-rose-400 shrink-0" />
-                    <span>Cancelar solicitud y liberar este producto</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* =====================================================================
-              4A. PANTALLA: TICKET QR OFICIAL LISTO (OPCIÓN A)
-              ===================================================================== */}
-          {step === 'OPTION_A_TICKET' && (
-            <div className="space-y-4 py-2 text-center animate-in zoom-in-95 duration-200">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-900 text-emerald-400 text-xs font-bold uppercase tracking-wider border border-slate-800">
-                <Check size={14} className="text-[#00ffb2]" />
-                <span>Ticket de Retiro Activo</span>
-              </div>
-
-              <div className="space-y-1">
-                <h3 className="text-2xl font-black text-white">
-                  ¡Producto Apartado con Éxito!
-                </h3>
-                <p className="text-xs text-slate-400 max-w-xs mx-auto">
-                  Muestra este código PIN o código QR en el mostrador de {storeName}.
-                </p>
-              </div>
-
-              {/* CÓDIGO QR GENERADO & PIN */}
-              <div className="bg-[#030812] border border-slate-800 rounded-3xl p-5 max-w-xs mx-auto space-y-3 shadow-inner">
-                <QRCodeView value={generatedPin} size={150} />
-
-                <div>
-                  <span className="text-[10px] uppercase font-bold text-slate-400 tracking-widest block">
-                    PIN Oficial de Caja:
-                  </span>
-                  <span className="font-mono text-3xl font-black text-[#00ffb2] tracking-widest">
-                    #{generatedPin}
-                  </span>
-                </div>
-
-                {/* Temporizador Regresivo de 3 Horas */}
-                <div className="flex items-center justify-center gap-1.5 text-xs text-amber-300 font-bold bg-amber-950/40 border border-amber-800/40 py-1.5 px-3 rounded-xl">
-                  <Clock size={13} className="text-amber-400 animate-pulse" />
-                  <span>
-                    Vence en: {String(timeLeft.hours).padStart(2, '0')}:{String(timeLeft.minutes).padStart(2, '0')}:{String(timeLeft.seconds).padStart(2, '0')}
-                  </span>
-                </div>
-              </div>
-
-              {/* Desglose a pagar en caja física */}
-              <div className="p-3 bg-[#050b16] border border-slate-800 rounded-2xl flex items-center justify-around text-xs max-w-xs mx-auto">
-                <div>
-                  <span className="text-[10px] text-slate-400 block">TOTAL EN CAJA:</span>
-                  <span className="font-black text-white text-sm">${auraPrice.toFixed(2)} USD</span>
-                </div>
-                <div className="w-px h-6 bg-slate-800" />
-                <div>
-                  <span className="text-[10px] text-slate-400 block">TASA BCV:</span>
-                  <span className="font-bold text-[#00ffb2] text-sm">Bs. {totalVES.toLocaleString('es-VE')}</span>
-                </div>
-              </div>
-
-              {/* Botón de acción final: Ver en mis pases */}
-              <button
-                type="button"
-                onClick={handleClose}
-                className="w-full cursor-pointer bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 text-slate-950 font-black py-3.5 rounded-2xl text-xs transition shadow-lg active:scale-95"
-              >
-                Listo • Ver Mi Pase en el Dock
-              </button>
-            </div>
-          )}
+            {step === 'OPTION_A_TICKET' && (
+              <StepOptionATicket
+                storeName={storeName}
+                generatedPin={generatedPin}
+                timeLeft={timeLeft}
+                auraPrice={auraPrice}
+                totalVES={totalVES}
+                onClose={handleClose}
+              />
+            )}
 
           {/* =====================================================================
               4B. PANTALLA: APARTADO DIGITAL / PAGO MÓVIL DIRECTO (OPCIÓN B)
@@ -2183,203 +1838,54 @@ export default function ProductBottomSheet({
             </div>
           )}
 
-          {/* =====================================================================
-              4D. PANTALLA: COMPRA Y RETIRO COMPLETADO EN CAJA (CONGRATULACIONES)
-              ===================================================================== */}
-          {step === 'PURCHASE_COMPLETED' && (
-            <div className="space-y-4 py-4 text-center animate-in zoom-in-95 duration-200">
-              <div className="w-16 h-16 mx-auto rounded-3xl bg-gradient-to-tr from-emerald-400 via-[#00ffb2] to-teal-400 flex items-center justify-center text-slate-950 shadow-2xl shadow-emerald-500/40 animate-pulse">
-                <CheckCircle2 size={38} />
-              </div>
+            {step === 'PURCHASE_COMPLETED' && (
+              <StepPurchaseCompleted
+                product={product}
+                storeName={storeName}
+                generatedPin={generatedPin}
+                activeRes={activeRes}
+                onClose={handleClose}
+              />
+            )}
 
-              <div className="space-y-1">
-                <span className="text-[10px] font-black uppercase tracking-wider text-emerald-400 bg-slate-900 border border-slate-800 px-3 py-1 rounded-full inline-block">
-                  ✓ Transacción Finalizada en Caja
-                </span>
-                <h3 className="text-xl font-black text-white">
-                  ¡Producto Entregado con Éxito!
-                </h3>
-                <p className="text-xs text-slate-300 max-w-sm mx-auto font-light leading-relaxed">
-                  El encargado de <strong>{storeName}</strong> confirmó tu retiro en mostrador. ¡Se han sumado <strong>+10 puntos</strong> a tu Nivel de Confianza en Aura!
-                </p>
-              </div>
+            {step === 'OPTION_B_CONFIRMED' && (
+              <StepOptionBConfirmed
+                product={product}
+                storeName={storeName}
+                generatedPin={generatedPin}
+                auraUnlockFeeUSD={auraUnlockFeeUSD}
+                storeMode={storeMode}
+                storeAmountUSD={storeAmountUSD}
+                storeAmountVES={storeAmountVES}
+                pagoMovilRef={pagoMovilRef}
+                storeBalanceUSD={storeBalanceUSD}
+                storeBalanceVES={storeBalanceVES}
+                selectedVariant={selectedVariant}
+                storePhoneRaw={storePhoneRaw}
+                onSuccessUnlock={onSuccessUnlock}
+                onClose={handleClose}
+                playTap={playTap}
+              />
+            )}
 
-              <div className="p-3 bg-[#030812] border border-slate-800 rounded-2xl max-w-xs mx-auto text-xs text-slate-300 space-y-1">
-                <div className="flex justify-between">
-                  <span className="text-slate-400">Producto:</span>
-                  <span className="text-white font-bold truncate max-w-[150px]">{product.name}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-400">Boleto Canjeado:</span>
-                  <span className="text-[#00ffb2] font-mono font-bold">#{generatedPin || activeRes?.pin || 'OK'}</span>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleClose}
-                className="w-full cursor-pointer bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 text-slate-950 font-black py-3.5 rounded-2xl text-xs transition shadow-lg active:scale-95"
-              >
-                Cerrar y Continuar en Aura
-              </button>
-            </div>
-          )}
-
-          {/* =====================================================================
-              4C. PANTALLA: APARTADO CONFIRMADO CON ÉXITO (RECIBO Y QR ACTIVO)
-              ===================================================================== */}
-          {step === 'OPTION_B_CONFIRMED' && (
-            <div className="space-y-4 py-2 text-center animate-in zoom-in-95 duration-200">
-              <div className="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-tr from-emerald-500 to-indigo-600 flex items-center justify-center text-slate-950 shadow-lg shadow-emerald-500/30">
-                <CheckCircle2 size={32} />
-              </div>
-
-              <div>
-                <span className="text-[10px] font-black uppercase tracking-wider text-emerald-400 bg-slate-900 border border-slate-800 px-3 py-1 rounded-full inline-block mb-1.5">
-                  📦 Apartado en Depósito Activo (7 Días)
-                </span>
-                <h3 className="text-xl font-black text-white">
-                  ¡Apartado Guardado con Éxito!
-                </h3>
-                <p className="text-xs text-slate-400 max-w-sm mx-auto mt-1">
-                  Tu producto <strong className="text-white">{product?.name}</strong> está resguardado en el depósito de <strong className="text-emerald-400">{storeName}</strong>.
-                </p>
-              </div>
-
-              {/* CÓDIGO QR Y PIN */}
-              <div className="bg-[#030812] border border-indigo-500/30 rounded-2xl p-4 space-y-2">
-                <div className="flex justify-center">
-                  <QRCodeView value={generatedPin} size={130} />
-                </div>
-                <div className="font-mono text-3xl font-black text-[#00ffb2] tracking-widest">
-                  #{generatedPin}
-                </div>
-                <p className="text-[11px] text-slate-400">
-                  Muestra este PIN o QR en el mostrador para retirar tu producto.
-                </p>
-              </div>
-
-              {/* RESUMEN FINANCIERO */}
-              <div className="bg-[#020508] border border-slate-800 rounded-2xl p-3 text-xs space-y-1.5 text-left">
-                <div className="flex justify-between">
-                  <span className="text-slate-400">Desbloqueo Aura:</span>
-                  <span className="text-[#00ffb2] font-bold">${auraUnlockFeeUSD.toFixed(2)} USD</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-400">{storeMode === 'full_95' ? 'Pago a la Tienda:' : 'Inicial Tienda:'}</span>
-                  <span className="text-indigo-300 font-bold">${storeAmountUSD.toFixed(2)} USD (Ref: #{pagoMovilRef})</span>
-                </div>
-                <div className="flex justify-between pt-1 border-t border-slate-800">
-                  <span className="text-white font-bold">Saldo a Pagar al Retirar:</span>
-                  <span className="text-white font-black">${storeBalanceUSD.toFixed(2)} USD (Bs. {storeBalanceVES.toLocaleString('es-VE')})</span>
-                </div>
-              </div>
-
-              {/* BOTONES DE ACCIÓN */}
-              <div className="space-y-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    playTap();
-                    const waText = encodeURIComponent(
-                      `Hola ${storeName}, acabo de realizar el apartado digital en Aura para "${product?.name}" (${selectedVariant}).\n` +
-                      `Código de Boleto: #${generatedPin}\n` +
-                      `Referencia de pago: ${pagoMovilRef.trim()}\n` +
-                      `Monto pagado: Bs. ${storeAmountVES.toLocaleString('es-VE')} ($${storeAmountUSD} USD).\n` +
-                      `Saldo restante al retirar: $${storeBalanceUSD} USD (Válido por 7 días).`
-                    );
-                    window.open(`https://wa.me/${storePhoneRaw.startsWith('58') ? storePhoneRaw : `58${storePhoneRaw}`}?text=${waText}`, '_blank');
-                  }}
-                  className="w-full bg-[#25D366]/20 hover:bg-[#25D366]/30 text-[#25D366] border border-[#25D366]/40 font-bold py-3 rounded-xl text-xs flex items-center justify-center gap-2 cursor-pointer transition"
-                >
-                  <MessageCircle size={15} />
-                  <span>Reabrir WhatsApp del Comercio</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    playTap();
-                    onSuccessUnlock();
-                    handleClose();
-                  }}
-                  className="w-full bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 text-slate-950 font-black py-3.5 rounded-xl text-xs transition shadow-lg shadow-emerald-500/20 cursor-pointer"
-                >
-                  Listo • Ver Mi Boleto en Mis Pases
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* =====================================================================
-              5. PANTALLA: AGOTADO EN ESTANTE (ROJO EN MOSTRADOR)
-              ===================================================================== */}
-          {step === 'OUT_OF_STOCK' && (
-            <div className="py-6 text-center space-y-4 animate-in zoom-in-95 duration-200">
-              <div className="w-16 h-16 rounded-3xl bg-rose-950/60 border border-rose-500/50 text-rose-400 flex items-center justify-center mx-auto shadow-[0_0_25px_rgba(244,63,94,0.3)]">
-                <AlertCircle size={32} />
-              </div>
-
-              <div className="space-y-1.5 max-w-sm mx-auto">
-                <span className="text-[10px] font-black uppercase text-rose-400 tracking-wider">
-                  Reporte de Estante en Vivo
-                </span>
-                <h3 className="text-xl font-black text-white">
-                  Producto Agotado en Mostrador
-                </h3>
-                <p className="text-xs text-slate-300 font-light leading-relaxed">
-                  El encargado verificó el estante y lamentablemente esta unidad se acaba de agotar. La tienda ha guardado tu interés en su reporte de demanda para reponer mercancía pronto.
-                </p>
-              </div>
-
-              <div className="space-y-2 pt-2 max-w-sm mx-auto">
-                <button
-                  type="button"
-                  disabled={isSubmitting}
-                  onClick={async () => {
-                    if (!product) return;
-                    playTap();
-                    setIsSubmitting(true);
-                    try {
-                      const item = await joinProductWaitlist({
-                        productId: product.id,
-                        productName: product.name,
-                        storeId: store?.id || product.store_id || product.storeId || '',
-                        storeProductId: product.store_product_id || null,
-                        storeName,
-                        userId: currentUserId,
-                        customerName: customerName || 'Cliente Aura',
-                        customerPhone: customerPhone || 'Sin teléfono',
-                        selectedSize: selectedVariant || 'Estándar',
-                        frozenPriceUsd: auraPrice,
-                      });
-                      toast.success(`En lista de espera (#${item.position}). Te avisaremos cuando haya stock.`);
-                      handleClose();
-                    } catch {
-                      toast.error('No se pudo registrar en la lista de espera.');
-                    } finally {
-                      setIsSubmitting(false);
-                    }
-                  }}
-                  className="w-full bg-gradient-to-r from-amber-600 to-amber-500 text-slate-950 font-black py-3 rounded-xl text-xs transition flex items-center justify-center gap-1.5 shadow-md active:scale-95 cursor-pointer disabled:opacity-50"
-                >
-                  <Users size={14} />
-                  <span>Anotarme en la Fila de Espera (Mismo Precio)</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleClose}
-                  className="w-full bg-slate-900 hover:bg-slate-800 text-slate-300 font-bold py-3 rounded-xl text-xs transition cursor-pointer"
-                >
-                  Seguir Explorando en Radar
-                </button>
-              </div>
-            </div>
-          )}
-
-        </motion.div>
-      </div>
+            {step === 'OUT_OF_STOCK' && (
+              <StepOutOfStock
+                product={product}
+                store={store}
+                storeName={storeName}
+                currentUserId={currentUserId}
+                customerName={customerName}
+                customerPhone={customerPhone}
+                selectedVariant={selectedVariant}
+                auraPrice={auraPrice}
+                isSubmitting={isSubmitting}
+                setIsSubmitting={setIsSubmitting}
+                onClose={handleClose}
+                playTap={playTap}
+              />
+            )}
+          </motion.div>
+        </div>
       )}
     </AnimatePresence>
   );
