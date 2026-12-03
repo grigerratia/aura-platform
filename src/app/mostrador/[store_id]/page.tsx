@@ -9,12 +9,12 @@ import { logLostDemand, refundFeeToWallet } from '@/lib/monetization';
 import { getOrderTimeDisplay } from '@/lib/reservations';
 import { useGameSound } from '@/hooks/useGameSound';
 import {
-  Store as StoreIcon, Lock, CheckCircle2, AlertCircle,
-  Clock, Check, X, ShieldCheck, RefreshCw, LogOut,
-  Smartphone, Search, ChevronRight, Sparkles, QrCode, Radio, Megaphone
+  Lock, CheckCircle2, AlertCircle, Clock, Check, X,
+  RefreshCw, LogOut, Search, ChevronRight, QrCode, Megaphone, Camera,
 } from 'lucide-react';
-import Link from 'next/link';
 import MegaphoneMerchantWidget from '@/components/merchant/MegaphoneMerchantWidget';
+import QrScannerModal from '@/components/mostrador/QrScannerModal';
+import './mostrador.css';
 
 export default function MostradorPage() {
   const { toast, confirm } = useFeedback();
@@ -44,6 +44,8 @@ export default function MostradorPage() {
   const [foundReservation, setFoundReservation] = useState<Reservation | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
   const [validationSuccessMsg, setValidationSuccessMsg] = useState<string | null>(null);
+  const [showQrScanner, setShowQrScanner] = useState(false);
+  const searchTicketRef = useRef<(pin: string) => void>(() => {});
   const [dismissedCancelledIds, setDismissedCancelledIds] = useState<string[]>([]);
 
   // Cargar IDs de alertas canceladas descartadas previamente
@@ -390,11 +392,11 @@ export default function MostradorPage() {
   };
 
   // Buscar Ticket para Cobro en Caja (con fallback en vivo a Supabase)
-  const handleSearchTicket = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!ticketSearch.trim()) return;
+  const handleSearchTicket = async (e?: React.FormEvent, overridePin?: string) => {
+    e?.preventDefault();
+    if (!(overridePin ?? ticketSearch).trim()) return;
 
-    const clean = ticketSearch.trim().replace('#', '').toUpperCase();
+    const clean = (overridePin ?? ticketSearch).trim().replace('#', '').toUpperCase();
     let found = reservations.find(
       (r) => (r.pin && r.pin.toUpperCase() === clean) || (r.pin_code && r.pin_code.toUpperCase() === clean)
     );
@@ -406,7 +408,7 @@ export default function MostradorPage() {
           .from('reservations')
           .select('*, products(name, imageUrl, archetype)')
           .eq('store_id', storeId)
-          .or(`pin_code.eq.${clean},pin_code.eq.${ticketSearch.trim()}`)
+          .or(`pin_code.eq.${clean},pin_code.eq.${(overridePin ?? ticketSearch).trim()}`)
           .order('created_at', { ascending: false })
           .limit(1)
           .maybeSingle();
@@ -418,7 +420,7 @@ export default function MostradorPage() {
             .from('reservations')
             .select('*')
             .eq('store_id', storeId)
-            .or(`pin_code.eq.${clean},pin_code.eq.${ticketSearch.trim()}`)
+            .or(`pin_code.eq.${clean},pin_code.eq.${(overridePin ?? ticketSearch).trim()}`)
             .order('created_at', { ascending: false })
             .limit(1)
             .maybeSingle();
@@ -456,7 +458,20 @@ export default function MostradorPage() {
     }
   };
 
-  // Cobro y Entrega en Mostrador: Aumenta nivel de confianza (trust_score) en Aura
+  
+  searchTicketRef.current = (pin: string) => {
+    handleSearchTicket(undefined, pin);
+  };
+
+  const handleQrScanned = useCallback((pin: string) => {
+    setShowQrScanner(false);
+    setActiveTab('validate');
+    setTicketSearch(pin);
+    setValidationSuccessMsg(null);
+    searchTicketRef.current(pin);
+  }, []);
+
+// Cobro y Entrega en Mostrador: Aumenta nivel de confianza (trust_score) en Aura
   const handleCompleteSale = async (reservation: Reservation) => {
     const balanceToCharge = Number(reservation.store_pay_balance_usd ?? reservation.price_usd ?? 0);
     const confirmMsg =
@@ -569,112 +584,74 @@ export default function MostradorPage() {
 
   if (loadingStore) {
     return (
-      <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4 text-white">
-        <RefreshCw className="animate-spin text-teal-400" size={36} />
+      <div className="aura-pos-center">
+        <RefreshCw className="aura-pos-spin aura-pos-text-emerald" size={32} />
       </div>
     );
   }
 
   if (!store) {
     return (
-      <div className="min-h-screen bg-slate-950 flex items-center justify-center p-6 text-white text-center">
-        <div className="max-w-md bg-slate-900 border border-slate-800 p-8 rounded-3xl">
-          <AlertCircle size={40} className="text-red-400 mx-auto mb-3" />
-          <h2 className="text-xl font-bold">Tienda no encontrada</h2>
-          <p className="text-xs text-slate-400 mt-2">El enlace de mostrador no es válido o la tienda no existe.</p>
+      <div className="aura-pos-center">
+        <div className="aura-pos-lock">
+          <div className="aura-pos-lock__icon">
+            <AlertCircle size={26} className="aura-pos-text-rose" />
+          </div>
+          <div>
+            <h2 className="aura-pos-lock__title">Tienda no encontrada</h2>
+            <p className="aura-pos-lock__sub">El enlace de mostrador no es válido.</p>
+          </div>
         </div>
       </div>
     );
   }
 
-  // ==============================================================================
-  // PANTALLA 1: BLOQUEO POR PIN DE MOSTRADOR
-  // ==============================================================================
   if (!isAuthenticated) {
     return (
-      <div className="min-h-screen bg-slate-950 text-white font-sans flex flex-col justify-between p-4 sm:p-6">
-        <header className="flex justify-between items-center max-w-md mx-auto w-full pt-4">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-teal-500 to-indigo-600 flex items-center justify-center text-slate-950 font-black text-sm">
-              A
-            </div>
-            <span className="font-black text-sm tracking-tight text-white">AURA MOSTRADOR</span>
+      <div className="aura-pos-center">
+        <div className="aura-pos-lock">
+          <div className="aura-pos-lock__icon">
+            <Lock size={24} />
           </div>
-          <span className="text-[10px] font-bold text-teal-400 bg-teal-950 border border-teal-800 px-2 py-0.5 rounded-full">
-            Caja Rápida
-          </span>
-        </header>
-
-        <main className="max-w-sm w-full mx-auto my-auto bg-slate-900 border border-slate-800 rounded-3xl p-8 shadow-2xl text-center">
-          <div className="w-16 h-16 bg-slate-800 border border-slate-700 rounded-2xl flex items-center justify-center mx-auto mb-4 text-teal-400">
-            <Lock size={28} />
+          <div>
+            <h1 className="aura-pos-lock__title">{store.name}</h1>
+            <p className="aura-pos-lock__sub">Mostrador · Ingresa tu PIN</p>
           </div>
-
-          <h1 className="text-xl font-black text-white">{store.name}</h1>
-          <p className="text-xs text-slate-400 mt-1">Terminal de Mostrador para Empleados</p>
-
-          <form onSubmit={handlePinSubmit} className="mt-6 space-y-4">
-            <div className="space-y-1">
-              <label className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
-                Ingresa el PIN de Acceso Rápido
-              </label>
-              <input
-                type="password"
-                maxLength={6}
-                autoFocus
-                placeholder="••••"
-                value={pinAttempt}
-                onChange={(e) => setPinAttempt(e.target.value)}
-                className={`w-full p-4 bg-slate-950 border rounded-2xl text-center text-2xl font-mono tracking-widest text-teal-400 outline-none focus:ring-2 focus:ring-teal-500 ${
-                  pinError ? 'border-red-500 bg-red-950/20' : 'border-slate-800'
-                }`}
-              />
-            </div>
-
-            {pinError && (
-              <p className="text-xs text-red-400 font-bold animate-shake">
-                PIN incorrecto. Consulta al dueño del local.
-              </p>
-            )}
-
-            <button
-              type="submit"
-              className="cursor-pointer w-full bg-teal-500 hover:bg-teal-400 text-slate-950 font-black py-4 rounded-xl transition shadow-lg shadow-teal-500/20 active:scale-98"
-            >
-              Abrir Mostrador
+          <form onSubmit={handlePinSubmit} className="aura-pos-lock__form">
+            <input
+              type="password"
+              inputMode="numeric"
+              maxLength={6}
+              autoFocus
+              placeholder="••••"
+              value={pinAttempt}
+              onChange={(e) => setPinAttempt(e.target.value)}
+              className={`aura-pos-pin-input ${pinError ? 'aura-pos-pin-input--error' : ''}`}
+            />
+            {pinError && <p className="aura-pos-error-text">PIN incorrecto.</p>}
+            <button type="submit" className="aura-pos-btn aura-pos-btn--primary">
+              Abrir mostrador
             </button>
           </form>
-
-          <p className="text-[11px] text-slate-500 mt-6">
-            Este modo no tiene acceso a métricas financieras, configuración ni eliminación de catálogo.
-          </p>
-        </main>
-
-        <footer className="text-center text-xs text-slate-600 pb-2">
-          Aura Business • Cumaná, Sucre
-        </footer>
+        </div>
       </div>
     );
   }
 
-  // 1. Filtrar reservas pendientes que requieren semáforo del personal
   const pendingReservations = reservations.filter(
     (r) => r.status === 'pending' || r.status === 'pendiente' || r.status === 'PENDING_STOCK_CHECK'
   );
 
-  // 2. Stock verificado por tienda pero esperando que el cliente elija (3h o 7d)
   const waitingCustomerReservations = reservations.filter(
     (r) => r.status === 'STOCK_VERIFIED' || r.status === 'ultimo_par'
   );
 
-  // 3. Reservas activas listas para canje en caja (Ticket oficialmente generado por el cliente)
   const activeTickets = reservations.filter((r) => {
     if (['cancelled', 'cancelada', 'completed', 'completada', 'COMPLETED_IN_STORE', 'ATTENDED_NO_SALE', 'EXPIRED_NO_SHOW'].includes(r.status)) return false;
     if (['pending', 'pendiente', 'PENDING_STOCK_CHECK', 'STOCK_VERIFIED', 'ultimo_par'].includes(r.status)) return false;
     return r.status === 'confirmed' || r.status === 'confirmada' || r.status === 'QR_ACTIVE';
   });
 
-  // 4. Canceladas recientemente para alertar al comercio y liberar stock
   const cancelledAlerts = reservations.filter((r) => {
     if (r.status !== 'cancelled' && r.status !== 'cancelada') return false;
     const pin = r.pin || r.pin_code;
@@ -684,606 +661,470 @@ export default function MostradorPage() {
         (pin && String(d) === String(pin)) ||
         (r.pin_code && String(d) === String(r.pin_code))
     );
-    if (isDismissed) {
-      return false;
-    }
-    // Solo alertar de cancelaciones ocurridas en las últimas 2 horas
+    if (isDismissed) return false;
     const refDate = (r as any).updated_at || r.created_at;
     if (refDate) {
       const diffMs = Date.now() - new Date(refDate).getTime();
-      if (!isNaN(diffMs) && diffMs > 2 * 60 * 60 * 1000) {
-        return false;
-      }
+      if (!isNaN(diffMs) && diffMs > 2 * 60 * 60 * 1000) return false;
     }
     return true;
   });
 
-  // Historial de canjes completados en mostrador
   const completedToday = reservations.filter(
-    (r) =>
-      r.status === 'completed' ||
-      r.status === 'completada' ||
-      r.status === 'COMPLETED_IN_STORE'
+    (r) => r.status === 'completed' || r.status === 'completada' || r.status === 'COMPLETED_IN_STORE'
   );
 
-  // ==============================================================================
-  // PANTALLA 2: TERMINAL ACTIVA DE MOSTRADOR
-  // ==============================================================================
   return (
-    <div className="min-h-screen bg-slate-950 text-white font-sans flex flex-col">
-      
-      {/* HEADER SUPERIOR DE MOSTRADOR */}
-      <header className="border-b border-slate-800/80 bg-slate-900/90 backdrop-blur-md sticky top-0 z-30">
-        <div className="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-teal-500 to-indigo-600 flex items-center justify-center font-black text-slate-950 text-sm">
-              A
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="font-black text-white text-sm sm:text-base leading-none truncate max-w-[160px] sm:max-w-xs">
-                  {store.name}
-                </h1>
-                <span className="flex items-center gap-1 text-[10px] font-bold text-emerald-400 bg-emerald-950/80 border border-emerald-800 px-2 py-0.5 rounded-full">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                  Mostrador Activo
-                </span>
+    <div className="aura-pos">
+      <header className="aura-pos-header">
+        <div className="aura-pos-header__top">
+          <div className="aura-pos-brand">
+            <div className="aura-pos-brand__mark">A</div>
+            <div className="aura-pos-brand__info">
+              <div className="aura-pos-brand__row">
+                <h1 className="aura-pos-brand__name">{store.name}</h1>
+                <span className="aura-pos-live-dot" title="En línea" />
               </div>
-              <p className="text-[11px] text-slate-400 mt-0.5">{store.zone || 'Cumaná'}</p>
+              <p className="aura-pos-brand__zone">{store.zone || 'Cumaná'}</p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="aura-pos-header__actions">
             <button
-              onClick={fetchReservations}
-              className="cursor-pointer p-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl transition"
-              title="Refrescar"
+              type="button"
+              onClick={() => setShowQrScanner(true)}
+              className="aura-pos-btn aura-pos-btn--primary aura-pos-btn--sm"
+              title="Escanear QR del cliente"
             >
-              <RefreshCw size={16} className={loadingReservations ? 'animate-spin' : ''} />
+              <Camera size={15} />
+              <span className="aura-pos-label-desktop">Escanear QR</span>
             </button>
+
             <button
+              type="button"
+              onClick={fetchReservations}
+              className="aura-pos-btn aura-pos-btn--secondary aura-pos-btn--icon"
+              aria-label="Actualizar"
+              title="Actualizar"
+            >
+              <RefreshCw size={15} className={loadingReservations ? 'aura-pos-spin' : ''} />
+            </button>
+
+            <button
+              type="button"
               onClick={handleLock}
-              className="cursor-pointer flex items-center gap-1.5 text-xs font-bold bg-slate-800 hover:bg-red-950 hover:text-red-300 text-slate-400 px-3 py-2 rounded-xl transition border border-slate-700"
+              className="aura-pos-btn aura-pos-btn--secondary aura-pos-btn--sm"
+              title="Bloquear mostrador"
             >
               <LogOut size={14} />
-              <span className="hidden sm:inline">Bloquear</span>
+              <span className="aura-pos-label-desktop">Bloquear</span>
             </button>
           </div>
         </div>
 
-        {/* NAVEGACIÓN RÁPIDA DE PESTAÑAS */}
-        <div className="max-w-4xl mx-auto px-4 flex border-t border-slate-800">
+        <nav className="aura-pos-tabs">
           <button
+            type="button"
             onClick={() => { setActiveTab('semaphore'); setValidationSuccessMsg(null); }}
-            className={`cursor-pointer flex-1 py-3 text-xs font-bold flex items-center justify-center gap-2 border-b-2 transition ${
-              activeTab === 'semaphore'
-                ? 'border-teal-400 text-teal-400 bg-teal-950/20'
-                : 'border-transparent text-slate-400 hover:text-slate-200'
-            }`}
+            className={`aura-pos-tab ${activeTab === 'semaphore' ? 'aura-pos-tab--active' : ''}`}
           >
-            <Clock size={16} />
-            <span>Semáforo de Stock</span>
+            <Clock size={15} />
+            <span>Semáforo</span>
             {pendingReservations.length > 0 && (
-              <span className="bg-amber-500 text-slate-950 px-2 py-0.2 rounded-full text-[10px] font-black">
-                {pendingReservations.length}
-              </span>
+              <span className="aura-pos-tab__badge aura-pos-tab__badge--amber">{pendingReservations.length}</span>
             )}
           </button>
 
           <button
+            type="button"
             onClick={() => { setActiveTab('validate'); setValidationSuccessMsg(null); }}
-            className={`cursor-pointer flex-1 py-3 text-xs font-bold flex items-center justify-center gap-2 border-b-2 transition ${
-              activeTab === 'validate'
-                ? 'border-teal-400 text-teal-400 bg-teal-950/20'
-                : 'border-transparent text-slate-400 hover:text-slate-200'
-            }`}
+            className={`aura-pos-tab ${activeTab === 'validate' ? 'aura-pos-tab--active' : ''}`}
           >
-            <QrCode size={16} />
-            <span>Validar en Caja (Ticket / QR)</span>
+            <QrCode size={15} />
+            <span>Caja / QR</span>
             {activeTickets.length > 0 && (
-              <span className="bg-slate-800 text-slate-300 px-2 py-0.2 rounded-full text-[10px] font-bold">
-                {activeTickets.length}
-              </span>
+              <span className="aura-pos-tab__badge">{activeTickets.length}</span>
             )}
           </button>
 
           <button
+            type="button"
             onClick={() => { setActiveTab('history'); setValidationSuccessMsg(null); }}
-            className={`cursor-pointer flex-1 py-3 text-xs font-bold flex items-center justify-center gap-2 border-b-2 transition ${
-              activeTab === 'history'
-                ? 'border-teal-400 text-teal-400 bg-teal-950/20'
-                : 'border-transparent text-slate-400 hover:text-slate-200'
-            }`}
+            className={`aura-pos-tab ${activeTab === 'history' ? 'aura-pos-tab--active' : ''}`}
           >
-            <CheckCircle2 size={16} />
-            <span>Historial ({completedToday.length})</span>
+            <CheckCircle2 size={15} />
+            <span>Historial</span>
+            {completedToday.length > 0 && (
+              <span className="aura-pos-tab__badge">{completedToday.length}</span>
+            )}
           </button>
 
           <button
+            type="button"
             onClick={() => { setActiveTab('megaphone'); setValidationSuccessMsg(null); }}
-            className={`cursor-pointer flex-1 py-3 text-xs font-bold flex items-center justify-center gap-2 border-b-2 transition ${
-              activeTab === 'megaphone'
-                ? 'border-[#00ffb2] text-[#00ffb2] bg-emerald-950/20'
-                : 'border-transparent text-slate-400 hover:text-slate-200'
-            }`}
+            className={`aura-pos-tab ${activeTab === 'megaphone' ? 'aura-pos-tab--active' : ''}`}
           >
-            <Megaphone size={16} className={activeTab === 'megaphone' ? 'text-[#00ffb2]' : 'text-slate-400'} />
-            <span>El Megáfono</span>
+            <Megaphone size={15} />
+            <span>Megáfono</span>
             {openMegaphoneCount > 0 && (
-              <span className="bg-emerald-500 text-slate-950 px-2 py-0.2 rounded-full text-[10px] font-black">
-                {openMegaphoneCount}
-              </span>
+              <span className="aura-pos-tab__badge aura-pos-tab__badge--emerald">{openMegaphoneCount}</span>
             )}
           </button>
-        </div>
+        </nav>
       </header>
 
-      {/* CONTENIDO DE PESTAÑAS */}
-      <main className="max-w-4xl mx-auto w-full px-4 py-6 flex-1 space-y-6">
-
-        {/* ALERTA DE ÉXITO */}
+      <main className="aura-pos-main">
         {validationSuccessMsg && (
-          <div className="p-4 bg-emerald-950/80 border border-emerald-700 rounded-2xl flex items-center gap-3 text-emerald-200 text-xs shadow-lg animate-in fade-in">
-            <CheckCircle2 size={20} className="text-emerald-400 shrink-0" />
-            <span className="font-bold">{validationSuccessMsg}</span>
+          <div className="aura-pos-banner aura-pos-banner--success">
+            <div className="aura-pos-banner__left">
+              <CheckCircle2 size={18} className="aura-pos-text-emerald" />
+              <span>{validationSuccessMsg}</span>
+            </div>
+            <button
+              type="button"
+              aria-label="Cerrar aviso"
+              onClick={() => setValidationSuccessMsg(null)}
+              className="aura-pos-btn aura-pos-btn--secondary aura-pos-btn--icon"
+            >
+              <X size={14} />
+            </button>
           </div>
         )}
 
-        {/* AVISOS DE PEDIDOS CANCELADOS POR CLIENTES */}
         {cancelledAlerts.map((res) => (
-          <div key={res.id} className="p-4 bg-rose-950/60 border border-rose-800 rounded-2xl flex items-center justify-between gap-3 text-xs shadow-lg animate-in fade-in">
-            <div className="flex items-center gap-3 min-w-0">
-              <button
-                type="button"
-                onClick={() => handleDismissCancelled(res.id, res.pin, res.pin_code)}
-                className="w-8 h-8 rounded-xl bg-rose-900/80 hover:bg-rose-800 text-rose-300 hover:text-white flex items-center justify-center font-bold shrink-0 cursor-pointer transition"
-                title="Descartar aviso"
-              >
-                <X size={16} />
-              </button>
-              <div className="min-w-0">
-                <h4 className="font-bold text-rose-200 truncate">
-                  Aviso: El cliente {res.customer_name || 'Un cliente'} canceló el pedido
-                </h4>
-                <p className="text-[11px] text-slate-300 truncate">
-                  Producto: <strong className="text-white">{res.product_name}</strong> (Ticket #{res.pin}). La unidad queda disponible para la venta.
+          <div key={res.id} className="aura-pos-banner aura-pos-banner--danger">
+            <div className="aura-pos-banner__left">
+              <AlertCircle size={17} className="aura-pos-text-rose" />
+              <div className="aura-pos-banner__text">
+                <p className="aura-pos-banner__title">
+                  Cancelado por {res.customer_name || 'cliente'} · #{res.pin}
                 </p>
+                <p className="aura-pos-banner__sub">{res.product_name} vuelve a estar disponible.</p>
               </div>
             </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => handleDismissCancelled(res.id, res.pin, res.pin_code)}
-                className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white rounded-xl text-[11px] font-bold border border-slate-700 cursor-pointer shrink-0 transition"
-              >
-                Entendido
-              </button>
-              <button
-                type="button"
-                onClick={() => handleDismissCancelled(res.id, res.pin, res.pin_code)}
-                className="p-1.5 text-slate-400 hover:text-white hover:bg-slate-900 rounded-lg cursor-pointer transition"
-                title="Descartar"
-              >
-                <X size={14} />
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => handleDismissCancelled(res.id, res.pin, res.pin_code)}
+              className="aura-pos-btn aura-pos-btn--secondary aura-pos-btn--sm"
+            >
+              Ok
+            </button>
           </div>
         ))}
 
-        {/* ==============================================================================
-            PESTAÑA A: SEMÁFORO DE STOCK EN TIEMPO REAL
-            ============================================================================== */}
         {activeTab === 'semaphore' && (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-lg font-black text-white">Solicitudes de Reserva Entrantes</h2>
-                <p className="text-xs text-slate-400">Verifica en estante y presiona el botón correspondiente.</p>
-              </div>
-              <span className="text-xs font-bold text-slate-500 bg-slate-900 px-3 py-1 rounded-xl border border-slate-800">
-                {pendingReservations.length} pendientes
-              </span>
+          <section className="aura-pos-stack">
+            <div className="aura-pos-section-head">
+              <h2 className="aura-pos-section-title">Solicitudes entrantes</h2>
+              <span className="aura-pos-section-count">{pendingReservations.length} pend.</span>
             </div>
 
             {pendingReservations.length === 0 ? (
-              <div className="bg-slate-900 border border-slate-800 rounded-3xl p-10 text-center space-y-2">
-                <CheckCircle2 size={36} className="text-teal-400 mx-auto mb-2" />
-                <h3 className="font-bold text-white text-base">Al día en mostrador</h3>
-                <p className="text-xs text-slate-400 max-w-sm mx-auto">
-                  No hay reservas esperando confirmación de stock. Las nuevas solicitudes sonarán aquí en tiempo real.
-                </p>
+              <div className="aura-pos-card aura-pos-empty">
+                <CheckCircle2 size={30} className="aura-pos-empty__icon" />
+                <h3 className="aura-pos-empty__title">Al día en mostrador</h3>
+                <p className="aura-pos-empty__desc">Las nuevas consultas de stock aparecerán aquí en tiempo real.</p>
               </div>
             ) : (
-              <div className="space-y-3">
-                {pendingReservations.map((res) => (
-                  <div
-                    key={res.id}
-                    className="bg-slate-900 border-2 border-indigo-900/60 rounded-3xl p-5 shadow-xl space-y-4 hover:border-indigo-600 transition"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <span className="text-[10px] font-black uppercase tracking-wider text-amber-400 bg-amber-950 border border-amber-800 px-2.5 py-0.5 rounded-full inline-block mb-1.5">
-                          ⏳ Esperando Verificación en Estante
-                        </span>
-                        <h3 className="text-base font-black text-white leading-tight">
-                          {res.product_name}
-                        </h3>
-                        <p className="text-xs text-teal-300 font-bold mt-1">
-                          Cliente: {res.customer_name} • Tel: {res.customer_phone}
-                        </p>
-                        {(() => {
-                          const orderTime = getOrderTimeDisplay(res.created_at);
-                          return orderTime ? (
-                            <p className="text-[11px] text-slate-400 mt-1 flex items-center gap-1.5">
-                              <Clock size={12} className="text-teal-400 shrink-0" />
-                              <span>Hora del pedido: <strong className="text-slate-200">{orderTime.timeFormatted}</strong> <span className="text-teal-400 font-medium">({orderTime.relative})</span></span>
-                            </p>
-                          ) : null;
-                        })()}
-                        {res.selected_size && (
-                          <p className="text-xs text-slate-300 mt-0.5">
-                            Variante / Talla: <strong className="text-white underline">{res.selected_size}</strong>
+              <div className="aura-pos-stack">
+                {pendingReservations.map((res) => {
+                  const orderTime = getOrderTimeDisplay(res.created_at);
+                  return (
+                    <article key={res.id} className="aura-pos-card aura-pos-card--pending">
+                      <div className="aura-pos-row-top">
+                        <div className="aura-pos-info">
+                          <span className="aura-pos-pill aura-pos-pill--amber">Verificar en estante</span>
+                          <h3 className="aura-pos-item-title">{res.product_name}</h3>
+                          <p className="aura-pos-item-meta">
+                            {res.customer_name} {res.customer_phone ? `· ${res.customer_phone}` : ''}
                           </p>
-                        )}
+                          {res.selected_size && <p className="aura-pos-item-sub">Opción: {res.selected_size}</p>}
+                          {orderTime && (
+                            <p className="aura-pos-item-sub">
+                              <Clock size={12} className="aura-pos-text-emerald" />
+                              <span>{orderTime.timeFormatted} ({orderTime.relative})</span>
+                            </p>
+                          )}
+                        </div>
+                        <div className="aura-pos-price-box">
+                          <span className="aura-pos-price-box__val">${Number(res.price_usd ?? 0).toFixed(2)}</span>
+                          <span className="aura-pos-price-box__sub">#{res.pin}</span>
+                        </div>
                       </div>
 
-                      <div className="text-right shrink-0">
-                        <span className="text-lg font-black text-white">${res.price_usd?.toFixed(2)}</span>
-                        <span className="block text-[10px] text-slate-400">Ticket #{res.pin}</span>
+                      <div className="aura-pos-semaphore">
+                        <button
+                          type="button"
+                          onClick={() => handleUpdateStockStatus(res, 'confirmed')}
+                          disabled={actionLoading}
+                          className="aura-pos-btn aura-pos-btn--primary"
+                        >
+                          <Check size={15} />
+                          <span>Hay stock</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleUpdateStockStatus(res, 'ultimo_par')}
+                          disabled={actionLoading}
+                          className="aura-pos-btn aura-pos-btn--amber"
+                        >
+                          <AlertCircle size={15} />
+                          <span>Última ud.</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleUpdateStockStatus(res, 'cancelled')}
+                          disabled={actionLoading}
+                          className="aura-pos-btn aura-pos-btn--danger-solid"
+                        >
+                          <X size={15} />
+                          <span>Agotado</span>
+                        </button>
                       </div>
-                    </div>
-
-                    {/* LOS 3 BOTONES DE SEMÁFORO */}
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-slate-800">
-                      {/* BOTÓN VERDE */}
-                      <button
-                        onClick={() => handleUpdateStockStatus(res, 'confirmed')}
-                        disabled={actionLoading}
-                        className="cursor-pointer bg-emerald-600 hover:bg-emerald-500 text-white font-black py-3 px-3 rounded-2xl text-xs flex items-center justify-center gap-1.5 transition shadow-lg shadow-emerald-600/20 active:scale-95 disabled:opacity-50"
-                      >
-                        <Check size={16} />
-                        <span>Verde: Hay Stock</span>
-                      </button>
-
-                      {/* BOTÓN AMARILLO */}
-                      <button
-                        onClick={() => handleUpdateStockStatus(res, 'ultimo_par')}
-                        disabled={actionLoading}
-                        className="cursor-pointer bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-3 px-3 rounded-2xl text-xs flex items-center justify-center gap-1.5 transition shadow-lg shadow-amber-500/20 active:scale-95 disabled:opacity-50"
-                      >
-                        <AlertCircle size={16} />
-                        <span>Amarillo: Último Par</span>
-                      </button>
-
-                      {/* BOTÓN ROJO */}
-                      <button
-                        onClick={() => handleUpdateStockStatus(res, 'cancelled')}
-                        disabled={actionLoading}
-                        className="cursor-pointer bg-red-600 hover:bg-red-500 text-white font-black py-3 px-3 rounded-2xl text-xs flex items-center justify-center gap-1.5 transition shadow-lg shadow-red-600/20 active:scale-95 disabled:opacity-50"
-                      >
-                        <X size={16} />
-                        <span>Rojo: Agotado</span>
-                      </button>
-                    </div>
-                  </div>
-                ))}
+                    </article>
+                  );
+                })}
               </div>
             )}
 
-            {/* RESERVAS CON STOCK CONFIRMADO - ESPERANDO QUE EL CLIENTE SE DECIDA */}
             {waitingCustomerReservations.length > 0 && (
-              <div className="space-y-3 pt-4 border-t border-slate-800">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                    <h3 className="text-xs font-black uppercase tracking-wider text-slate-300">
-                      Esperando Elección del Cliente ({waitingCustomerReservations.length})
-                    </h3>
-                  </div>
-                  <span className="text-[11px] text-emerald-400 font-bold">Stock Verificado</span>
+              <div className="aura-pos-stack">
+                <div className="aura-pos-divider-head">
+                  <h3 className="aura-pos-section-title">Esperando cliente ({waitingCustomerReservations.length})</h3>
+                  <span className="aura-pos-pill aura-pos-pill--emerald">Stock listo</span>
                 </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="aura-pos-grid-2">
                   {waitingCustomerReservations.map((res) => {
                     const orderTime = getOrderTimeDisplay(res.created_at);
                     return (
-                      <div
-                        key={res.id}
-                        className="bg-slate-900/70 border border-slate-800 rounded-2xl p-3.5 space-y-2.5 text-xs"
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <h4 className="font-bold text-white truncate text-xs">{res.product_name}</h4>
-                            <p className="text-[11px] text-slate-400 mt-0.5 truncate">
-                              Cliente: <strong className="text-slate-200">{res.customer_name}</strong>
-                            </p>
+                      <article key={res.id} className="aura-pos-card">
+                        <div className="aura-pos-row-top">
+                          <div className="aura-pos-info">
+                            <h4 className="aura-pos-item-title">{res.product_name}</h4>
+                            <p className="aura-pos-item-meta">{res.customer_name}</p>
                             {orderTime && (
-                              <p className="text-[11px] text-slate-400 mt-1 flex items-center gap-1.5">
-                                <Clock size={11} className="text-teal-400 shrink-0" />
-                                <span>Hora del pedido: <strong className="text-slate-200">{orderTime.timeFormatted}</strong> <span className="text-teal-400 font-medium">({orderTime.relative})</span></span>
+                              <p className="aura-pos-item-sub">
+                                <Clock size={11} />
+                                <span>{orderTime.timeFormatted} ({orderTime.relative})</span>
                               </p>
                             )}
                           </div>
-                          <span className="text-[10px] bg-amber-950/60 text-amber-400 px-2 py-0.5 rounded border border-amber-900/40 shrink-0">
-                            {orderTime ? `Sin Boleto (${orderTime.relative})` : 'Sin Boleto Aún'}
-                          </span>
+                          <span className="aura-pos-pill aura-pos-pill--amber">Sin pase</span>
                         </div>
-
-                        <div className="p-2 bg-emerald-950/30 border border-emerald-900/40 rounded-xl text-[10px] text-emerald-300 flex items-center gap-1.5">
-                          <Check size={12} className="text-emerald-400 shrink-0" />
-                          <span>Confirmaste stock. Esperando elección de retiro (3h o 7d).</span>
-                        </div>
-
                         <button
                           type="button"
                           onClick={() => handleCancelWaitingReservation(res)}
-                          className="w-full text-rose-300 hover:text-white bg-rose-950/20 hover:bg-rose-950/50 border border-rose-900/50 rounded-xl py-1.5 px-3 text-[11px] font-semibold transition flex items-center justify-center gap-1.5 cursor-pointer active:scale-98"
+                          className="aura-pos-btn aura-pos-btn--danger aura-pos-btn--sm"
                         >
-                          <X size={12} className="text-rose-400" />
-                          <span>Cancelar pedido por inactividad / Liberar producto</span>
+                          <X size={13} />
+                          <span>Liberar por inactividad</span>
                         </button>
-                      </div>
+                      </article>
                     );
                   })}
                 </div>
               </div>
             )}
-          </div>
+          </section>
         )}
 
-        {/* ==============================================================================
-            PESTAÑA B: VALIDACIÓN Y COBRO EN CAJA FÍSICA
-            ============================================================================== */}
         {activeTab === 'validate' && (
-          <div className="space-y-6">
-            
-            {/* BUSCADOR DE TICKET */}
-            <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-4">
-              <div>
-                <h2 className="text-lg font-black text-white flex items-center gap-2">
-                  <ShieldCheck size={20} className="text-teal-400" />
-                  Validador de Ticket y Cobro en Caja
-                </h2>
-                <p className="text-xs text-slate-400 mt-1">
-                  Pídele al cliente su boleto con PIN de 4 dígitos o escanea su código QR.
-                </p>
+          <section className="aura-pos-stack">
+            <div className="aura-pos-card">
+              <div className="aura-pos-section-head">
+                <h2 className="aura-pos-section-title">Validar en caja</h2>
               </div>
-
-              <form onSubmit={handleSearchTicket} className="flex gap-2">
-                <div className="relative flex-1">
-                  <Search className="absolute left-3.5 top-3.5 text-slate-500" size={18} />
-                  <input
-                    type="text"
-                    required
-                    placeholder="Ingresa PIN del boleto (ej: 4819)"
-                    value={ticketSearch}
-                    onChange={(e) => setTicketSearch(e.target.value)}
-                    className="w-full pl-10 p-3.5 bg-slate-950 border border-slate-800 rounded-2xl text-white font-mono text-sm uppercase outline-none focus:ring-2 focus:ring-teal-500"
-                  />
-                </div>
+              <div className="aura-pos-search-bar">
                 <button
-                  type="submit"
-                  className="cursor-pointer bg-teal-500 hover:bg-teal-400 text-slate-950 font-black px-6 py-3.5 rounded-2xl text-xs transition"
+                  type="button"
+                  onClick={() => setShowQrScanner(true)}
+                  className="aura-pos-btn aura-pos-btn--primary"
                 >
-                  Buscar Ticket
+                  <Camera size={16} />
+                  <span>Escanear QR</span>
                 </button>
-              </form>
+                <form onSubmit={(e) => handleSearchTicket(e)} className="aura-pos-search-form">
+                  <div className="aura-pos-input-wrap">
+                    <Search size={16} className="aura-pos-input-icon" />
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      required
+                      placeholder="PIN de 4 dígitos (ej. 4819)"
+                      value={ticketSearch}
+                      onChange={(e) => setTicketSearch(e.target.value)}
+                      className="aura-pos-input"
+                    />
+                  </div>
+                  <button type="submit" className="aura-pos-btn aura-pos-btn--secondary">
+                    Buscar
+                  </button>
+                </form>
+              </div>
             </div>
 
-            {/* TARJETA DE RESERVA ENCONTRADA */}
             {foundReservation && (() => {
               const isTicketConfirmed =
                 foundReservation.status === 'confirmed' ||
                 foundReservation.status === 'confirmada' ||
                 foundReservation.status === 'QR_ACTIVE';
-
               const isWaitingClient =
                 foundReservation.status === 'STOCK_VERIFIED' ||
                 foundReservation.status === 'pending' ||
                 foundReservation.status === 'pendiente' ||
                 foundReservation.status === 'PENDING_STOCK_CHECK';
-
               const isCancelled =
                 foundReservation.status === 'cancelled' ||
                 foundReservation.status === 'cancelada';
+              const chargeUsd = Number(foundReservation.store_pay_balance_usd ?? foundReservation.price_usd ?? 0);
 
               return (
-                <div className="bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 border-2 border-teal-500/80 rounded-3xl p-6 shadow-2xl space-y-6 animate-in zoom-in-95">
-                  <div className="flex items-start justify-between gap-3 border-b border-indigo-900/60 pb-4">
-                    <div>
+                <article className="aura-pos-card aura-pos-card--highlight">
+                  <div className="aura-pos-row-top">
+                    <div className="aura-pos-info">
                       {isTicketConfirmed ? (
-                        <span className="text-[10px] font-black uppercase text-teal-400 bg-teal-950 border border-teal-800 px-2 py-0.5 rounded-full inline-block mb-1">
-                          Boleto #{foundReservation.pin} Verificado • Listo para Retiro
-                        </span>
+                        <span className="aura-pos-pill aura-pos-pill--emerald">#{foundReservation.pin} · Listo para entrega</span>
                       ) : isWaitingClient ? (
-                        <span className="text-[10px] font-black uppercase text-amber-400 bg-amber-950 border border-amber-800 px-2 py-0.5 rounded-full inline-block mb-1">
-                          Stock Confirmado • Esperando que el cliente elija (3h o 7d)
-                        </span>
+                        <span className="aura-pos-pill aura-pos-pill--amber">Pendiente de confirmación del cliente</span>
                       ) : isCancelled ? (
-                        <span className="text-[10px] font-black uppercase text-rose-400 bg-rose-950 border border-rose-800 px-2 py-0.5 rounded-full inline-block mb-1">
-                          Pedido Cancelado por el Cliente
-                        </span>
+                        <span className="aura-pos-pill aura-pos-pill--danger">Cancelado</span>
                       ) : (
-                        <span className="text-[10px] font-black uppercase text-slate-400 bg-slate-900 border border-slate-700 px-2 py-0.5 rounded-full inline-block mb-1">
-                          Estado: {foundReservation.status}
-                        </span>
+                        <span className="aura-pos-pill aura-pos-pill--neutral">{foundReservation.status}</span>
                       )}
-                      <h3 className="text-xl font-black text-white">{foundReservation.product_name}</h3>
-                      <p className="text-xs text-slate-300 mt-1">
-                        Cliente: <strong>{foundReservation.customer_name}</strong> • {foundReservation.customer_phone}
+                      <h3 className="aura-pos-item-title">{foundReservation.product_name}</h3>
+                      <p className="aura-pos-item-meta">
+                        {foundReservation.customer_name} {foundReservation.customer_phone ? `· ${foundReservation.customer_phone}` : ''}
                       </p>
                       {foundReservation.selected_size && (
-                        <p className="text-xs text-slate-400 mt-0.5">
-                          Talla / Opción: <strong className="text-white">{foundReservation.selected_size}</strong>
-                        </p>
+                        <p className="aura-pos-item-sub">Opción: {foundReservation.selected_size}</p>
                       )}
                     </div>
-
-                    {/* MONTO A COBRAR EN CAJA FÍSICA */}
-                    <div className="text-right bg-slate-950/80 p-3 rounded-2xl border border-slate-800">
-                      <span className="text-[10px] font-bold text-slate-400 uppercase block">
-                        {Number(foundReservation.store_pay_balance_usd ?? foundReservation.price_usd ?? 0) <= 0
-                          ? 'Estado de Pago'
-                          : 'Cobrar en Mostrador'}
-                      </span>
-                      <span className="text-2xl font-black text-teal-400">
-                        ${Number(foundReservation.store_pay_balance_usd ?? foundReservation.price_usd ?? 0).toFixed(2)}
-                      </span>
-                      <span className="text-[10px] text-slate-400 block">
-                        {Number(foundReservation.store_pay_balance_usd ?? foundReservation.price_usd ?? 0) <= 0
-                          ? 'PAGADO 100% ONLINE'
-                          : 'USD en caja física'}
-                      </span>
+                    <div className="aura-pos-price-box">
+                      <span className="aura-pos-price-box__label">{chargeUsd <= 0 ? 'Estado' : 'Cobrar en caja'}</span>
+                      <span className="aura-pos-price-box__val">${chargeUsd.toFixed(2)}</span>
+                      <span className="aura-pos-price-box__sub">{chargeUsd <= 0 ? 'Pagado online' : 'USD'}</span>
                     </div>
                   </div>
 
-                  {/* ACCIONES DE COBRO: SOLO SI EL BOLETO ESTÁ CONFIRMADO */}
                   {isTicketConfirmed ? (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                      {/* ACCIÓN 1: COBRO EXITOSO */}
+                    <div className="aura-pos-grid-2">
                       <button
-                        // eslint-disable-next-line react-hooks/refs
+                        type="button"
                         onClick={() => handleCompleteSale(foundReservation)}
                         disabled={actionLoading}
-                        className="cursor-pointer bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black p-4 rounded-2xl text-sm flex items-center justify-center gap-2 shadow-xl shadow-emerald-500/20 active:scale-98 disabled:opacity-50"
+                        className="aura-pos-btn aura-pos-btn--primary"
                       >
-
-                        <CheckCircle2 size={20} />
-                        <span>✓ Cobrar en Caja y Entregar</span>
+                        <CheckCircle2 size={16} />
+                        <span>{chargeUsd <= 0 ? 'Confirmar entrega' : 'Cobrar y entregar'}</span>
                       </button>
-
-                      {/* ACCIÓN 2: CLIENTE ASISTIÓ PERO NO LLEVÓ (CANDADO DE CONFIANZA) */}
                       <button
+                        type="button"
                         onClick={() => handleAttendedNoSale(foundReservation)}
                         disabled={actionLoading}
-                        className="cursor-pointer bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-600/40 font-bold p-4 rounded-2xl text-xs flex items-center justify-center gap-2 transition active:scale-98 disabled:opacity-50"
+                        className="aura-pos-btn aura-pos-btn--amber-outline"
                       >
-                        <X size={18} />
-                        <span>Cliente vino pero no llevó (Liberar a Billetera)</span>
+                        <X size={15} />
+                        <span>No llevó · liberar stock</span>
                       </button>
                     </div>
                   ) : (
-                    <div className="p-3 bg-amber-950/30 border border-amber-800/50 rounded-2xl text-xs text-amber-300 text-center">
+                    <div className="aura-pos-banner aura-pos-banner--danger">
                       {isWaitingClient
-                        ? 'El cliente aún no ha completado su opción de retiro ni el pago inicial. Debes esperar a que el cliente confirme su boleto en la app.'
+                        ? 'El cliente aún no confirma su modalidad de retiro en la app.'
                         : isCancelled
-                        ? 'Este pedido fue cancelado. La unidad queda disponible para la venta general.'
-                        : 'El boleto aún no está disponible para canje en caja física.'}
+                        ? 'Pedido cancelado. El producto queda disponible.'
+                        : 'Este ticket no está disponible para entrega.'}
                     </div>
                   )}
-                </div>
+                </article>
               );
             })()}
 
-            {/* LISTA RÁPIDA DE BOLETOS ACTIVOS HOY */}
-            <div className="bg-slate-900/60 border border-slate-800/80 rounded-3xl p-6 space-y-3">
-              <h3 className="text-xs font-black uppercase tracking-wider text-slate-400">
-                Boletos Activos para Retiro Hoy ({activeTickets.length})
-              </h3>
-
+            <div className="aura-pos-card">
+              <div className="aura-pos-section-head">
+                <h3 className="aura-pos-section-title">Boletos activos</h3>
+                <span className="aura-pos-section-count">{activeTickets.length}</span>
+              </div>
               {activeTickets.length === 0 ? (
-                <p className="text-xs text-slate-500 py-2">No hay boletos activos pendientes por retirar.</p>
+                <p className="aura-pos-item-sub">Sin boletos pendientes por retirar.</p>
               ) : (
-                <div className="divide-y divide-slate-800">
+                <div className="aura-pos-ticket-list">
                   {activeTickets.map((t) => (
-                    <div
-                      key={t.id}
-                      className="py-3 flex items-center justify-between gap-3 text-xs"
-                    >
-                      <div>
-                        <span className="font-mono font-bold text-teal-400 text-sm">#{t.pin}</span>
-                        <span className="text-white ml-2 font-bold">{t.product_name}</span>
-                        <span className="text-slate-400 ml-2">({t.customer_name})</span>
+                    <div key={t.id} className="aura-pos-ticket-row">
+                      <div className="aura-pos-ticket-row__left">
+                        <span className="aura-pos-pin-tag">#{t.pin}</span>
+                        <div className="aura-pos-ticket-row__text">
+                          <span className="aura-pos-ticket-row__prod">{t.product_name}</span>
+                          <span className="aura-pos-ticket-row__client">{t.customer_name}</span>
+                        </div>
                       </div>
                       <button
+                        type="button"
                         onClick={() => { setFoundReservation(t); setValidationSuccessMsg(null); }}
-                        className="cursor-pointer text-xs font-bold text-teal-400 hover:underline flex items-center gap-1"
+                        className="aura-pos-btn aura-pos-btn--secondary aura-pos-btn--sm"
                       >
-                        Cobrar <ChevronRight size={14} />
+                        <span>Cobrar</span>
+                        <ChevronRight size={14} />
                       </button>
                     </div>
                   ))}
                 </div>
               )}
             </div>
-
-          </div>
+          </section>
         )}
 
-        {/* ==============================================================================
-            PESTAÑA C: HISTORIAL DE CANJES DE HOY
-            ============================================================================== */}
         {activeTab === 'history' && (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-lg font-black text-white">Canjes Validados en Mostrador ({completedToday.length})</h2>
-                <p className="text-xs text-slate-400">Ventas cobradas y entregadas a clientes en este punto de venta.</p>
-              </div>
+          <section className="aura-pos-stack">
+            <div className="aura-pos-section-head">
+              <h2 className="aura-pos-section-title">Entregas de hoy</h2>
+              <span className="aura-pos-section-count">{completedToday.length}</span>
             </div>
-
             {completedToday.length === 0 ? (
-              <div className="bg-slate-900 border border-slate-800 rounded-3xl p-10 text-center space-y-2">
-                <CheckCircle2 size={36} className="text-slate-600 mx-auto mb-2" />
-                <h3 className="font-bold text-white text-base">Sin canjes registrados hoy</h3>
-                <p className="text-xs text-slate-400 max-w-sm mx-auto">
-                  Cuando valides el PIN o escanees el QR de un cliente en la caja, el registro aparecerá aquí.
-                </p>
+              <div className="aura-pos-card aura-pos-empty">
+                <CheckCircle2 size={30} className="aura-pos-empty__icon--muted" />
+                <h3 className="aura-pos-empty__title">Sin entregas hoy</h3>
+                <p className="aura-pos-empty__desc">Los boletos validados en caja aparecerán aquí.</p>
               </div>
             ) : (
-              <div className="space-y-3">
+              <div className="aura-pos-stack">
                 {completedToday.map((res) => (
-                  <div
-                    key={res.id}
-                    className="bg-slate-900 border border-slate-800 rounded-3xl p-5 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-                  >
-                    <div>
-                      <div className="flex items-center gap-2 mb-1">
-                        <span className="font-mono font-bold text-teal-400 text-xs bg-slate-950 px-2 py-0.5 rounded border border-slate-800">
-                          PIN #{res.pin}
-                        </span>
-                        <span className="text-[10px] text-emerald-400 font-bold bg-emerald-950 px-2 py-0.5 rounded border border-emerald-800">
-                          ✓ Cobrado y Entregado
-                        </span>
-                      </div>
-                      <h4 className="text-base font-black text-white">{res.product_name}</h4>
-                      <p className="text-xs text-slate-300 mt-0.5">
-                        Cliente: <strong>{res.customer_name}</strong> • {res.customer_phone}
-                      </p>
-                      {res.selected_size && (
-                        <p className="text-xs text-slate-400 mt-0.5">
-                          Variante: <span className="text-white">{res.selected_size}</span>
+                  <article key={res.id} className="aura-pos-card">
+                    <div className="aura-pos-row-top">
+                      <div className="aura-pos-info">
+                        <div className="aura-pos-brand__row">
+                          <span className="aura-pos-pin-tag">#{res.pin}</span>
+                          <span className="aura-pos-pill aura-pos-pill--emerald">Entregado</span>
+                        </div>
+                        <h4 className="aura-pos-item-title">{res.product_name}</h4>
+                        <p className="aura-pos-item-meta">
+                          {res.customer_name} {res.customer_phone ? `· ${res.customer_phone}` : ''}
                         </p>
-                      )}
+                        {res.selected_size && <p className="aura-pos-item-sub">Opción: {res.selected_size}</p>}
+                      </div>
+                      <div className="aura-pos-price-box">
+                        <span className="aura-pos-price-box__label">Cobrado</span>
+                        <span className="aura-pos-price-box__val">${Number(res.store_pay_balance_usd ?? res.price_usd ?? 0).toFixed(2)}</span>
+                        <span className="aura-pos-price-box__sub">USD</span>
+                      </div>
                     </div>
-
-                    <div className="sm:text-right shrink-0 bg-slate-950/80 p-3 rounded-2xl border border-slate-800">
-                      <span className="text-[10px] font-bold text-slate-400 uppercase block">Cobrado en Mostrador</span>
-                      <span className="text-xl font-black text-teal-400">
-                        ${(res.store_pay_balance_usd ?? res.price_usd).toFixed(2)} USD
-                      </span>
-                    </div>
-                  </div>
+                  </article>
                 ))}
               </div>
             )}
-          </div>
+          </section>
         )}
 
-        {/* PESTAÑA 4: EL MEGÁFONO EN CAJA */}
-        {activeTab === 'megaphone' && store && (
-          <div className="space-y-4">
-            <MegaphoneMerchantWidget store={store} />
-          </div>
-        )}
-
+        {activeTab === 'megaphone' && store && <MegaphoneMerchantWidget store={store} />}
       </main>
 
-      {/* FOOTER */}
-      <footer className="border-t border-slate-900 py-3 text-center text-[11px] text-slate-600">
-        Terminal Mostrador de {store.name} • Protegido por PIN
-      </footer>
+      <footer className="aura-pos-footer">Mostrador · {store.name}</footer>
 
+      <QrScannerModal
+        isOpen={showQrScanner}
+        onClose={() => setShowQrScanner(false)}
+        onScan={handleQrScanned}
+      />
     </div>
   );
 }
