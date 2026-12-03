@@ -717,3 +717,434 @@
   border-radius: 999px;
   background: #fbbf24;
 }
+
+/* ===== APARTADO DIGITAL (2 PASOS) ===== */
+.aura-layaway-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-right: 2.3rem;
+  padding-bottom: 0.7rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.aura-layaway-head__eyebrow {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #a5b4fc;
+  display: block;
+}
+
+.aura-layaway-head__title {
+  margin: 0.1rem 0 0;
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.aura-link-btn {
+  background: transparent;
+  border: none;
+  padding: 0.25rem 0.4rem;
+  color: #94a3b8;
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+
+.aura-link-btn:hover {
+  color: #ffffff;
+}
+
+.aura-stepper {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.aura-stepper__tab {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.12rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: #0d1320;
+  color: #94a3b8;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.aura-stepper__tab:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.aura-stepper__tab--active {
+  background: #141d31;
+  border-color: rgba(255, 255, 255, 0.22);
+  color: #f8fafc;
+}
+
+.aura-stepper__num {
+  font-size: 0.64rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.aura-stepper__num--emerald {
+  color: #34d399;
+}
+
+.aura-stepper__num--indigo {
+  color: #a5b4fc;
+}
+
+.aura-stepper__label {
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.aura-stepper__amount {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.7rem;
+  color: #cbd5e1;
+}
+
+/* ===== TARJETA DE PAGO ===== */
+.aura-pay-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  padding: 0.95rem 1rem;
+  border-radius: 14px;
+  background: #0e1524;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.aura-pay-card--indigo {
+  border-color: rgba(99, 102, 241, 0.28);
+}
+
+.aura-pay-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.aura-pay-card__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.aura-pay-card__amount {
+  text-align: right;
+}
+
+.aura-pay-card__usd {
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: #ffffff;
+  display: block;
+}
+
+.aura-pay-card__ves {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.7rem;
+  color: #94a3b8;
+  display: block;
+}
+
+.aura-pay-card__desc {
+  margin: 0;
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: #94a3b8;
+}
+
+/* ===== SELECTOR INICIAL 30% vs TOTAL 95% ===== */
+.aura-mode-switch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.aura-mode-switch__btn {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #090e19;
+  color: #94a3b8;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.aura-mode-switch__btn--active {
+  background: rgba(99, 102, 241, 0.14);
+  border-color: rgba(129, 140, 248, 0.55);
+  color: #ffffff;
+}
+
+.aura-mode-switch__title {
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.aura-mode-switch__sub {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.7rem;
+  color: #a5b4fc;
+}
+
+/* ===== SESIÓN SPIDI (QR + DATOS BANCARIOS) ===== */
+.aura-spidi-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.85rem;
+  border-radius: 12px;
+  background: #070b14;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.aura-spidi-qr-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.aura-spidi-qr-frame {
+  padding: 0.65rem;
+  border-radius: 14px;
+  background: #ffffff;
+}
+
+.aura-spidi-qr-img {
+  width: 148px;
+  height: 148px;
+  object-fit: contain;
+  display: block;
+}
+
+.aura-spidi-qr-hint {
+  font-size: 0.7rem;
+  color: #94a3b8;
+}
+
+.aura-bank-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 0.7rem 0.8rem;
+  border-radius: 10px;
+  background: #0d1320;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.aura-bank-grid__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-bottom: 0.4rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #cbd5e1;
+}
+
+.aura-copy-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: #34d399;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.aura-copy-btn--indigo {
+  color: #a5b4fc;
+}
+
+.aura-bank-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem 0.6rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.72rem;
+}
+
+.aura-bank-field__label {
+  font-family: inherit;
+  font-size: 0.6rem;
+  text-transform: uppercase;
+  color: #64748b;
+  display: block;
+}
+
+.aura-bank-field__val {
+  color: #f1f5f9;
+  font-weight: 700;
+}
+
+.aura-bank-field__val--accent {
+  color: #34d399;
+}
+
+.aura-bank-field__val--indigo {
+  color: #a5b4fc;
+}
+
+.aura-spidi-wait {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 10px;
+  background: rgba(16, 185, 129, 0.08);
+  border: 1px solid rgba(16, 185, 129, 0.2);
+  color: #a7f3d0;
+  font-size: 0.72rem;
+}
+
+.aura-spidi-wait--indigo {
+  background: rgba(99, 102, 241, 0.1);
+  border-color: rgba(99, 102, 241, 0.24);
+  color: #c7d2fe;
+}
+
+/* ===== BILLETERA, PAGO MANUAL E INPUTS ===== */
+.aura-wallet-check {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.65rem 0.8rem;
+  border-radius: 11px;
+  background: #0d1320;
+  border: 1px solid rgba(16, 185, 129, 0.25);
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #d1fae5;
+  cursor: pointer;
+}
+
+.aura-wallet-check input {
+  width: 16px;
+  height: 16px;
+  accent-color: #10b981;
+  cursor: pointer;
+}
+
+.aura-manual-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+.aura-manual-toggle {
+  background: transparent;
+  border: none;
+  padding: 0.15rem 0.25rem;
+  color: #94a3b8;
+  font-size: 0.73rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.aura-manual-toggle:hover {
+  color: #e2e8f0;
+}
+
+.aura-manual-panel {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.aura-input {
+  width: 100%;
+  padding: 0.68rem 0.85rem;
+  border-radius: 10px;
+  background: #070b14;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.78rem;
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+
+.aura-input::placeholder {
+  color: #64748b;
+  font-family: inherit;
+}
+
+.aura-input:focus {
+  border-color: #34d399;
+}
+
+.aura-input--indigo:focus {
+  border-color: #818cf8;
+}
+
+.aura-paid-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: 11px;
+  background: rgba(16, 185, 129, 0.1);
+  border: 1px solid rgba(16, 185, 129, 0.26);
+  font-size: 0.75rem;
+  color: #a7f3d0;
+}
+
+.aura-paid-chip__left {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 700;
+}
+
+.aura-paid-chip__ref {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.7rem;
+  color: #e2e8f0;
+}
+
+.aura-sheet-btn--indigo {
+  background: #6366f1;
+  color: #ffffff;
+}
+
+.aura-sheet-btn--indigo:hover:not(:disabled) {
+  background: #4f46e5;
+}
+
+.aura-layaway-footer {
+  padding-top: 0.75rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}

@@ -4,23 +4,15 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { Product, Store, Reservation, ReservationStatus } from '@/types';
 import { useGameSound } from '@/hooks/useGameSound';
 import { useReservations, recordCompletedPurchase } from '@/store/useReservations';
-import { joinProductWaitlist } from '@/lib/reservations';
 import { supabase } from '@/lib/supabase';
-import Link from 'next/link';
-import {
-  X, Clock, MapPin, Check, Sparkles, Store as StoreIcon,
-  AlertCircle, ArrowRight, ShieldCheck,
-  MessageCircle, Copy, AlertTriangle, Users, CheckCircle2, Zap,
-  Smartphone, Loader2, QrCode, RefreshCw, ExternalLink,
-  User, UserPlus, LogIn, Radar
-} from 'lucide-react';
+import { X } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import QRCodeView from '@/components/QRCodeView';
 import { useFeedback } from '@/components/ui/FeedbackProvider';
 import './sheet/ProductBottomSheet.css';
 import StepSelection from './sheet/StepSelection';
 import StepWaiting from './sheet/StepWaiting';
 import StepStockConfirmed from './sheet/StepStockConfirmed';
+import StepLayawayPayment from './sheet/StepLayawayPayment';
 import {
   StepOptionATicket,
   StepOptionBConfirmed,
@@ -1227,616 +1219,55 @@ export default function ProductBottomSheet({
               />
             )}
 
-          {/* =====================================================================
-              4B. PANTALLA: APARTADO DIGITAL / PAGO MÓVIL DIRECTO (OPCIÓN B)
-              ===================================================================== */}
-          {step === 'OPTION_B_LAYAWAY' && (
-            <div className="space-y-4 py-1">
-              <div className="flex items-center justify-between border-b border-slate-800 pb-2">
-                <div>
-                  <span className="text-[10px] font-black uppercase text-indigo-400">
-                    Apartado Digital • 7 Días
-                  </span>
-                  <h3 className="text-base font-black text-white">
-                    Asegura tu producto en depósito
-                  </h3>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (layawaySubStep === 2) {
-                      setLayawaySubStep(1);
-                    } else {
-                      setStep('STOCK_CONFIRMED');
-                    }
-                  }}
-                  className="text-xs text-slate-400 hover:text-white cursor-pointer"
-                >
-                  {layawaySubStep === 2 ? '← Volver al Paso 1' : 'Volver a opciones'}
-                </button>
-              </div>
-
-              {/* Indicador de progreso paso por paso */}
-              <div className="grid grid-cols-2 gap-2 text-center text-xs">
-                <button
-                  type="button"
-                  onClick={() => setLayawaySubStep(1)}
-                  className={`p-2 rounded-xl border transition cursor-pointer text-left ${
-                    layawaySubStep === 1
-                      ? 'bg-slate-800 border-slate-600 text-white shadow-sm'
-                      : 'bg-[#030812] border-slate-800 text-slate-400 hover:text-slate-200'
-                  }`}
-                >
-                  <span className="text-[9px] uppercase font-bold text-emerald-400 block">Paso 1</span>
-                  <span className="text-xs font-bold block truncate">1. Desbloqueo Aura</span>
-                  <span className="text-[10px] font-mono text-emerald-300">${auraUnlockFeeUSD.toFixed(2)} USD</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (payAuraWithWallet || pagoMovilAuraRef.trim()) {
-                      setLayawaySubStep(2);
-                    }
-                  }}
-                  className={`p-2 rounded-xl border transition cursor-pointer text-left ${
-                    layawaySubStep === 2
-                      ? 'bg-slate-800 border-slate-600 text-white shadow-sm'
-                      : 'bg-[#030812] border-slate-800 text-slate-400 hover:text-slate-200'
-                  }`}
-                >
-                  <span className="text-[9px] uppercase font-bold text-indigo-400 block">Paso 2</span>
-                  <span className="text-xs font-bold block truncate">2. Pago a la Tienda</span>
-                  <span className="text-[10px] font-mono text-indigo-300">${storeAmountUSD.toFixed(2)} USD</span>
-                </button>
-              </div>
-
-              {/* SUB-PASO 1: PAGO DEL 5% DESBLOQUEO AURA */}
-              {layawaySubStep === 1 && (
-                <div className="space-y-4 animate-in fade-in duration-150">
-                  <div className="bg-[#030812] border border-slate-800 rounded-2xl p-4 space-y-3 text-xs">
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-white flex items-center gap-1.5 text-xs sm:text-sm">
-                        <Sparkles size={15} className="text-emerald-400" />
-                        Paso 1: Desbloqueo y Custodia Aura
-                      </span>
-                      <span className="font-black text-white text-sm sm:text-base">${auraUnlockFeeUSD.toFixed(2)} USD</span>
-                    </div>
-
-                    <p className="text-[11px] text-slate-300 font-light leading-relaxed">
-                      Este pequeño arancel congela el precio en sistema y custodia tu turno durante los 7 días de apartado.
-                    </p>
-
-                    {/* ESTADO: YA PAGADO VIA SPIDI (COMPROBANTE OFICIAL) */}
-                    {spidiPaid ? (
-                      <div className="p-4 bg-[#020508] border border-emerald-500/40 rounded-2xl space-y-3 animate-in zoom-in-95">
-                        <div className="flex items-center justify-between pb-2 border-b border-slate-800">
-                          <div className="flex items-center gap-2">
-                            <div className="w-8 h-8 rounded-full bg-emerald-500/20 text-[#00ffb2] flex items-center justify-center">
-                              <CheckCircle2 size={18} />
-                            </div>
-                            <div>
-                              <span className="text-xs font-black text-white block">Comprobante de Pago Bancario</span>
-                              <span className="text-[10px] text-emerald-400 font-medium">Aprobado en Red Bancaria SPIDI</span>
-                            </div>
-                          </div>
-                          <span className="text-sm font-black text-[#00ffb2]">${auraUnlockFeeUSD.toFixed(2)} USD</span>
-                        </div>
-
-                        <div className="space-y-1.5 text-[11px] bg-slate-900/70 p-3 rounded-xl border border-slate-800 font-mono">
-                          <div className="flex justify-between">
-                            <span className="text-slate-400">Referencia Bancaria:</span>
-                            <span className="text-white font-bold">#{spidiBankRef}</span>
-                          </div>
-                          <div className="flex justify-between">
-                            <span className="text-slate-400">Concepto:</span>
-                            <span className="text-slate-200">Desbloqueo y Custodia Aura</span>
-                          </div>
-                          <div className="flex justify-between">
-                            <span className="text-slate-400">Monto en Bolívares:</span>
-                            <span className="text-emerald-400 font-bold">Bs. {auraUnlockFeeVES.toLocaleString('es-VE')}</span>
-                          </div>
-                          <div className="flex justify-between">
-                            <span className="text-slate-400">Estado:</span>
-                            <span className="text-[#00ffb2] font-bold">Liquidado • Turno Protegido</span>
-                          </div>
-                        </div>
-                      </div>
-                    ) : spidiSession ? (
-                      /* ESTADO: SESIÓN SPIDI ACTIVA (EXPERIENCIA 100% NATIVA AURA) */
-                      <div className="p-3.5 bg-[#020508] border border-emerald-500/30 rounded-2xl space-y-3 shadow-xl shadow-emerald-500/5">
-                        <div className="flex items-center justify-between pb-2 border-b border-slate-800">
-                          <span className="text-xs font-bold text-white flex items-center gap-1.5">
-                            <QrCode size={15} className="text-[#00ffb2]" />
-                            Billetera de Pago Móvil Integrada
-                          </span>
-                          <div className="text-right">
-                            <span className="text-xs font-black text-[#00ffb2] block">${auraUnlockFeeUSD.toFixed(2)} USD</span>
-                            <span className="text-[10px] font-mono text-emerald-400 font-bold">Bs. {auraUnlockFeeVES.toLocaleString('es-VE')}</span>
-                          </div>
-                        </div>
-
-                        {spidiSession.paymentQr && (
-                          <div className="flex flex-col items-center py-1">
-                            <div className="p-3 bg-white rounded-2xl border-2 border-emerald-500/30 shadow-md">
-                              <img
-                                src={spidiSession.paymentQr}
-                                alt="QR de Pago SPIDI"
-                                className="w-40 h-40 rounded-lg object-contain"
-                              />
-                            </div>
-                            <span className="text-[10px] text-slate-400 mt-2 font-medium flex items-center gap-1">
-                              <QrCode size={12} className="text-[#00ffb2]" />
-                              Escanea este código con la app de tu banco
-                            </span>
-                          </div>
-                        )}
-
-                        {/* Datos directos para pagar desde este teléfono */}
-                        <div className="p-2.5 bg-slate-950/80 border border-slate-850 rounded-xl space-y-1.5 text-xs">
-                          <div className="flex items-center justify-between pb-1 border-b border-slate-850">
-                            <span className="text-[10px] font-bold text-slate-300 uppercase tracking-wider">Pago Móvil Desbloqueo</span>
-                            <button
-                              type="button"
-                              onClick={handleCopyAuraBankData}
-                              className="text-[11px] text-[#00ffb2] hover:text-emerald-300 font-bold flex items-center gap-1 cursor-pointer transition active:scale-95"
-                            >
-                              <Copy size={12} />
-                              <span>{copiedAuraBankData ? '¡Copiado!' : 'Copiar datos'}</span>
-                            </button>
-                          </div>
-                          <div className="grid grid-cols-2 gap-1.5 text-[11px] font-mono">
-                            <div>
-                              <span className="text-slate-500 block text-[9px] uppercase">Banco</span>
-                              <span className="text-slate-200 font-bold">0102 BDV</span>
-                            </div>
-                            <div>
-                              <span className="text-slate-500 block text-[9px] uppercase">Teléfono</span>
-                              <span className="text-slate-200 font-bold">04140857379</span>
-                            </div>
-                            <div>
-                              <span className="text-slate-500 block text-[9px] uppercase">RIF</span>
-                              <span className="text-slate-200 font-bold">J-50348291-0</span>
-                            </div>
-                            <div>
-                              <span className="text-slate-500 block text-[9px] uppercase">Monto en Bs</span>
-                              <span className="text-emerald-400 font-bold">Bs. {auraUnlockFeeVES.toLocaleString('es-VE')}</span>
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center justify-center gap-2 text-[11px] text-emerald-300 bg-emerald-950/30 border border-emerald-500/20 rounded-xl p-2.5">
-                          <Loader2 size={13} className="animate-spin text-[#00ffb2]" />
-                          <span>Esperando confirmación bancaria en tiempo real...</span>
-                        </div>
-
-                        {/* Botón de Comprobación de Estado (100% Producción Real) */}
-                        <div className="pt-0.5">
-                          <button
-                            type="button"
-                            onClick={handleCheckSpidiStatusManual}
-                            disabled={spidiLoading}
-                            className="w-full py-2.5 px-3 bg-slate-900/80 hover:bg-slate-800 text-slate-200 text-xs font-bold rounded-xl border border-slate-700/60 transition flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
-                          >
-                            <RefreshCw size={13} className={spidiLoading ? 'animate-spin text-[#00ffb2]' : ''} />
-                            <span>Comprobar estado del pago bancario</span>
-                          </button>
-                        </div>
-
-                        {/* ⚠️ Nota para dev: Eliminar este bloque al desplegar a producción */}
-                        <div className="pt-1.5 border-t border-amber-500/20 text-center space-y-1">
-                          <span className="text-[9px] text-amber-400/90 font-mono block">
-                            ⚠️ Nota para dev: Eliminar este bloque al desplegar a producción
-                          </span>
-                          <a
-                            href={spidiSession.paymentUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center justify-center gap-1.5 py-1.5 px-3 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-300 rounded-lg text-[11px] font-medium transition cursor-pointer"
-                          >
-                            <ExternalLink size={12} />
-                            <span>Simular Pago en Sandbox SPIDI</span>
-                          </a>
-                        </div>
-
-                        <div className="text-center pt-0.5">
-                          <p className="text-[10px] text-slate-500 font-mono">
-                            Desarrollado por SPIDI • Pagos Inmediatos
-                          </p>
-                        </div>
-                      </div>
-                    ) : (
-                      /* ESTADO: BOTÓN PRINCIPAL SPIDI */
-                      <div className="space-y-3 pt-1">
-                        <button
-                          type="button"
-                          onClick={handleCreateSpidiPayment}
-                          disabled={spidiLoading}
-                          className="w-full bg-gradient-to-r from-emerald-500 via-[#00ffb2] to-teal-400 hover:brightness-110 text-slate-950 font-black py-3.5 px-4 rounded-2xl text-xs sm:text-sm transition shadow-lg shadow-emerald-500/25 flex flex-col items-center justify-center gap-0.5 active:scale-95 disabled:opacity-50 cursor-pointer"
-                        >
-                          <div className="flex items-center gap-2">
-                            {spidiLoading ? (
-                              <Loader2 size={16} className="animate-spin text-slate-950" />
-                            ) : (
-                              <Smartphone size={16} className="text-slate-950" />
-                            )}
-                            <span className="font-black text-sm">
-                              {spidiLoading ? 'Generando pago seguro...' : 'Pagar con Pago Móvil o Débito'}
-                            </span>
-                          </div>
-                          <span className="text-[10px] font-semibold text-slate-900/80">
-                            Desarrollado por SPIDI • Confirmación automática
-                          </span>
-                        </button>
-                      </div>
-                    )}
-
-                    {/* Billetera Aura si tiene saldo */}
-                    {!spidiPaid && userWalletCredit >= auraUnlockFeeUSD && (
-                      <label className="flex items-center gap-2 p-2.5 bg-slate-900 border border-slate-800 rounded-xl cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={payAuraWithWallet}
-                          onChange={(e) => setPayAuraWithWallet(e.target.checked)}
-                          className="accent-emerald-400 w-4 h-4 cursor-pointer"
-                        />
-                        <span className="text-xs text-emerald-200 font-bold">
-                          Usar saldo de mi Billetera Aura (${userWalletCredit.toFixed(2)} USD disponible)
-                        </span>
-                      </label>
-                    )}
-
-                    {/* Alternativa de pago manual desplegable */}
-                    {!spidiPaid && !payAuraWithWallet && (
-                      <div className="pt-2 text-center">
-                        <button
-                          type="button"
-                          onClick={() => setShowManualAuraPay(!showManualAuraPay)}
-                          className="text-[11px] text-slate-400 hover:text-slate-200 underline cursor-pointer"
-                        >
-                          {showManualAuraPay ? 'Ocultar pago manual' : '¿Prefieres transferir manualmente por Pago Móvil?'}
-                        </button>
-
-                        {showManualAuraPay && (
-                          <div className="space-y-3 pt-3 text-left animate-in fade-in">
-                            <div className="p-3 bg-[#020508] border border-slate-850 rounded-xl space-y-1.5 text-[11px]">
-                              <div className="flex justify-between items-center">
-                                <span className="text-slate-400">Banco / Teléfono Aura:</span>
-                                <span className="text-white font-mono font-bold">0102 BDV • 04140857379</span>
-                              </div>
-                              <div className="flex justify-between items-center">
-                                <span className="text-slate-400">RIF / Monto en Bs:</span>
-                                <span className="text-[#00ffb2] font-mono font-black text-xs">J-50348291-0 • Bs. {auraUnlockFeeVES.toLocaleString('es-VE')}</span>
-                              </div>
-                            </div>
-
-                            <div className="flex flex-col sm:flex-row gap-2">
-                              <button
-                                type="button"
-                                onClick={handleCopyAuraBankData}
-                                className="py-2.5 px-3 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5 shrink-0 cursor-pointer border border-slate-700"
-                              >
-                                <Copy size={13} />
-                                <span>{copiedAuraBankData ? '¡Datos Copiados!' : 'Copiar Pago Móvil Aura'}</span>
-                              </button>
-                              <input
-                                type="text"
-                                placeholder="Nº Referencia Aura (últimos 4-6 dígitos)"
-                                value={pagoMovilAuraRef}
-                                onChange={(e) => setPagoMovilAuraRef(e.target.value)}
-                                className="flex-1 p-2.5 bg-[#020508] border border-slate-800 rounded-xl text-xs text-white placeholder-slate-500 font-mono outline-none focus:border-slate-600"
-                              />
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Botón avanzar al paso 2 (solo visible cuando ya pagó o está ingresando datos manuales/billetera) */}
-                  {(spidiPaid || payAuraWithWallet || Boolean(pagoMovilAuraRef.trim()) || showManualAuraPay || !spidiSession) && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (!spidiPaid && !payAuraWithWallet && !pagoMovilAuraRef.trim()) {
-                          toast.info('Completa el arancel con SPIDI, tu Billetera o referencia.');
-                          return;
-                        }
-                        playTap();
-                        setLayawaySubStep(2);
-                      }}
-                      disabled={!spidiPaid && !payAuraWithWallet && !pagoMovilAuraRef.trim()}
-                      className="cursor-pointer w-full bg-gradient-to-r from-emerald-500 via-[#00ffb2] to-teal-400 hover:brightness-110 text-slate-950 font-black py-3.5 rounded-2xl text-xs transition shadow-lg shadow-emerald-500/25 flex items-center justify-center gap-1.5 active:scale-95 disabled:opacity-40"
-                    >
-                      <span>Continuar al Paso 2: Pago a la Tienda</span>
-                      <ArrowRight size={14} />
-                    </button>
-                  )}
-                </div>
-              )}
-
-              {/* SUB-PASO 2: ABONO 30% INICIAL AL COMERCIO */}
-              {layawaySubStep === 2 && (
-                <form onSubmit={handleConfirmApartadoPagoMovil} className="space-y-4 animate-in fade-in duration-150">
-                  {/* Comprobante de Respaldo Paso 1 */}
-                  {(spidiPaid || pagoMovilAuraRef.trim() || payAuraWithWallet) && (
-                    <div className="p-2.5 bg-emerald-950/40 border border-emerald-500/30 rounded-xl flex items-center justify-between text-xs text-emerald-300">
-                      <span className="flex items-center gap-1.5 font-bold">
-                        <CheckCircle2 size={14} className="text-[#00ffb2]" />
-                        Paso 1: Desbloqueo Aura Pagado
-                      </span>
-                      <span className="font-mono text-[11px] text-slate-300">
-                        {spidiBankRef ? `Ref #${spidiBankRef}` : payAuraWithWallet ? 'Billetera' : `Ref #${pagoMovilAuraRef}`}
-                      </span>
-                    </div>
-                  )}
-
-                  <div className="bg-[#030812] border border-indigo-500/40 rounded-2xl p-4 space-y-3 text-xs">
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-indigo-300 flex items-center gap-1.5 text-xs sm:text-sm">
-                        <StoreIcon size={15} />
-                        Paso 2: Pago para {storeName}
-                      </span>
-                      <span className="font-black text-white text-sm sm:text-base">${storeAmountUSD.toFixed(2)} USD</span>
-                    </div>
-
-                    {!spidiStorePaid && !spidiStoreSession && (
-                      <div className="grid grid-cols-2 gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setStoreMode('deposit_30')}
-                          className={`p-2.5 rounded-xl border text-left cursor-pointer transition ${storeMode === 'deposit_30' ? 'bg-indigo-950/60 border-indigo-400 text-white' : 'bg-[#020508] border-slate-800 text-slate-400'}`}
-                        >
-                          <span className="text-xs font-bold block">Apartar con inicial</span>
-                          <span className="text-[10px] font-mono text-indigo-300">${deposit30USD.toFixed(2)} USD</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setStoreMode('full_95')}
-                          className={`p-2.5 rounded-xl border text-left cursor-pointer transition ${storeMode === 'full_95' ? 'bg-indigo-950/60 border-indigo-400 text-white' : 'bg-[#020508] border-slate-800 text-slate-400'}`}
-                        >
-                          <span className="text-xs font-bold block">Pagar todo ahora</span>
-                          <span className="text-[10px] font-mono text-indigo-300">${storeFullUSD.toFixed(2)} USD</span>
-                        </button>
-                      </div>
-                    )}
-
-                    <p className="text-[11px] text-slate-300 font-light leading-relaxed">
-                      {storeMode === 'full_95'
-                        ? 'Pagas el saldo completo de tu producto y solo pasas a retirarlo dentro de los 7 días.'
-                        : `Pagas la inicial para apartar tu producto en el depósito. El saldo restante se liquida en caja al retirar dentro de los 7 días.`}
-                    </p>
-
-                    {/* ESTADO SPIDI TIENDA: YA PAGADO */}
-                    {spidiStorePaid ? (
-                      <div className="p-4 bg-indigo-950/40 border border-indigo-500/40 rounded-2xl space-y-2 text-center animate-in zoom-in-95">
-                        <div className="w-8 h-8 rounded-full bg-indigo-500/20 text-indigo-300 flex items-center justify-center mx-auto">
-                          <CheckCircle2 size={20} />
-                        </div>
-                        <p className="text-xs font-bold text-indigo-200">¡Abono a la Tienda Confirmado en Red Bancaria!</p>
-                        <p className="text-[11px] text-slate-300 font-mono">Ref. Bancaria: #{spidiStoreBankRef}</p>
-                      </div>
-                    ) : spidiStoreSession ? (
-                      /* ESTADO: SESIÓN SPIDI TIENDA ACTIVA (EXPERIENCIA 100% NATIVA AURA) */
-                      <div className="p-3.5 bg-[#020508] border border-indigo-500/30 rounded-2xl space-y-3 shadow-xl shadow-indigo-500/5">
-                        <div className="flex items-center justify-between pb-2 border-b border-slate-800">
-                          <span className="text-xs font-bold text-white flex items-center gap-1.5">
-                            <QrCode size={15} className="text-indigo-400" />
-                            Billetera de Pago Móvil Integrada
-                          </span>
-                          <div className="text-right">
-                            <span className="text-xs font-black text-indigo-300 block">${Number(spidiStoreSession?.amountUsd ?? storeAmountUSD).toFixed(2)} USD</span>
-                            <span className="text-[10px] font-mono text-indigo-400 font-bold">Bs. {storeAmountVES.toLocaleString('es-VE')}</span>
-                          </div>
-                        </div>
-
-                        {spidiStoreSession.paymentQr && (
-                          <div className="flex flex-col items-center py-1">
-                            <div className="p-3 bg-white rounded-2xl border-2 border-indigo-500/30 shadow-md">
-                              <img
-                                src={spidiStoreSession.paymentQr}
-                                alt="QR de Pago SPIDI Tienda"
-                                className="w-40 h-40 rounded-lg object-contain"
-                              />
-                            </div>
-                            <span className="text-[10px] text-slate-400 mt-2 font-medium flex items-center gap-1">
-                              <QrCode size={12} className="text-indigo-400" />
-                              Escanea este código con la app de tu banco
-                            </span>
-                          </div>
-                        )}
-
-                        {/* Datos directos para pagar a la tienda desde este teléfono */}
-                        <div className="p-2.5 bg-slate-950/80 border border-slate-850 rounded-xl space-y-1.5 text-xs">
-                          <div className="flex items-center justify-between pb-1 border-b border-slate-850">
-                            <span className="text-[10px] font-bold text-slate-300 uppercase tracking-wider">Pago Móvil a {storeName}</span>
-                            <button
-                              type="button"
-                              onClick={handleCopyBankData}
-                              className="text-[11px] text-indigo-400 hover:text-indigo-300 font-bold flex items-center gap-1 cursor-pointer transition active:scale-95"
-                            >
-                              <Copy size={12} />
-                              <span>{copiedBankData ? '¡Copiado!' : 'Copiar datos'}</span>
-                            </button>
-                          </div>
-                          <div className="grid grid-cols-2 gap-1.5 text-[11px] font-mono">
-                            <div>
-                              <span className="text-slate-500 block text-[9px] uppercase">Banco</span>
-                              <span className="text-slate-200 font-bold">0102 BDV</span>
-                            </div>
-                            <div>
-                              <span className="text-slate-500 block text-[9px] uppercase">Teléfono</span>
-                              <span className="text-slate-200 font-bold">{storePhoneClean}</span>
-                            </div>
-                            <div>
-                              <span className="text-slate-500 block text-[9px] uppercase">RIF</span>
-                              <span className="text-slate-200 font-bold">J-40812345-0</span>
-                            </div>
-                            <div>
-                              <span className="text-slate-500 block text-[9px] uppercase">Monto en Bs</span>
-                              <span className="text-indigo-400 font-bold">Bs. {storeAmountVES.toLocaleString('es-VE')}</span>
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center justify-center gap-2 text-[11px] text-indigo-300 bg-indigo-950/30 border border-indigo-500/20 rounded-xl p-2.5">
-                          <Loader2 size={13} className="animate-spin text-indigo-400" />
-                          <span>Esperando confirmación bancaria en tiempo real...</span>
-                        </div>
-
-                        {/* Botón de Comprobación de Abono (100% Producción Real) */}
-                        <div className="pt-0.5">
-                          <button
-                            type="button"
-                            onClick={handleCheckSpidiStoreStatusManual}
-                            disabled={spidiStoreLoading}
-                            className="w-full py-2.5 px-3 bg-slate-900/80 hover:bg-slate-800 text-slate-200 text-xs font-bold rounded-xl border border-slate-700/60 transition flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
-                          >
-                            <RefreshCw size={13} className={spidiStoreLoading ? 'animate-spin text-indigo-400' : ''} />
-                            <span>Comprobar abono a la tienda</span>
-                          </button>
-                        </div>
-
-                        {/* ⚠️ Nota para dev: Eliminar este bloque al desplegar a producción */}
-                        <div className="pt-1.5 border-t border-amber-500/20 text-center space-y-1">
-                          <span className="text-[9px] text-amber-400/90 font-mono block">
-                            ⚠️ Nota para dev: Eliminar este bloque al desplegar a producción
-                          </span>
-                          <a
-                            href={spidiStoreSession.paymentUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center justify-center gap-1.5 py-1.5 px-3 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-300 rounded-lg text-[11px] font-medium transition cursor-pointer"
-                          >
-                            <ExternalLink size={12} />
-                            <span>Simular Pago Tienda en Sandbox SPIDI</span>
-                          </a>
-                        </div>
-
-                        <div className="text-center pt-0.5">
-                          <p className="text-[10px] text-slate-500 font-mono">
-                            Desarrollado por SPIDI • Pagos Inmediatos
-                          </p>
-                        </div>
-                      </div>
-                    ) : (
-                      /* ESTADO: BOTÓN PRINCIPAL SPIDI TIENDA */
-                      <div className="space-y-3 pt-1">
-                        <button
-                          type="button"
-                          onClick={handleCreateSpidiStorePayment}
-                          disabled={spidiStoreLoading}
-                          className="w-full bg-gradient-to-r from-indigo-600 via-indigo-500 to-purple-600 hover:brightness-110 text-white font-black py-3.5 px-4 rounded-2xl text-xs sm:text-sm transition shadow-lg shadow-indigo-600/25 flex flex-col items-center justify-center gap-0.5 active:scale-95 disabled:opacity-50 cursor-pointer"
-                        >
-                          <div className="flex items-center gap-2">
-                            {spidiStoreLoading ? (
-                              <Loader2 size={16} className="animate-spin text-white" />
-                            ) : (
-                              <Smartphone size={16} className="text-white" />
-                            )}
-                            <span className="font-black text-sm">
-                              {spidiStoreLoading ? 'Generando pago seguro...' : 'Pagar con Pago Móvil o Débito'}
-                            </span>
-                          </div>
-                          <span className="text-[10px] font-semibold text-indigo-200">
-                            Desarrollado por SPIDI • Confirmación automática
-                          </span>
-                        </button>
-                      </div>
-                    )}
-
-                    {/* Alternativa de pago manual desplegable */}
-                    {!spidiStorePaid && (
-                      <div className="pt-2 text-center">
-                        <button
-                          type="button"
-                          onClick={() => setShowManualStorePay(!showManualStorePay)}
-                          className="text-[11px] text-slate-400 hover:text-slate-200 underline cursor-pointer"
-                        >
-                          {showManualStorePay ? 'Ocultar pago manual' : '¿Prefieres transferir manualmente por Pago Móvil a la tienda?'}
-                        </button>
-
-                        {showManualStorePay && (
-                          <div className="space-y-3 pt-3 text-left animate-in fade-in">
-                            <div className="p-3 bg-[#020508] border border-slate-850 rounded-xl space-y-1.5 text-[11px]">
-                              <div className="flex justify-between items-center">
-                                <span className="text-slate-400">Banco / Teléfono Comercio:</span>
-                                <span className="text-white font-mono font-bold">0102 BDV • {storePhoneClean}</span>
-                              </div>
-                              <div className="flex justify-between items-center">
-                                <span className="text-slate-400">RIF / Monto Inicial en Bs:</span>
-                                <span className="text-[#00ffb2] font-mono font-black text-xs">J-40812345-0 • Bs. {storeAmountVES.toLocaleString('es-VE')}</span>
-                              </div>
-                            </div>
-
-                            <div className="flex flex-col sm:flex-row gap-2">
-                              <button
-                                type="button"
-                                onClick={handleCopyBankData}
-                                className="py-2.5 px-3 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5 shrink-0 cursor-pointer border border-slate-700"
-                              >
-                                <Copy size={13} />
-                                <span>{copiedBankData ? '¡Datos Copiados!' : 'Copiar Pago Móvil Tienda'}</span>
-                              </button>
-                              <input
-                                type="text"
-                                placeholder="Nº Referencia Tienda (últimos 4-6 dígitos)"
-                                value={pagoMovilRef}
-                                onChange={(e) => setPagoMovilRef(e.target.value)}
-                                className="flex-1 p-2.5 bg-[#020508] border border-slate-800 rounded-xl text-xs text-white placeholder-slate-500 font-mono outline-none focus:border-indigo-400"
-                              />
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-
-                  <p className="text-[11px] text-slate-400 font-light leading-relaxed text-center">
-                    Al confirmar, tu boleto quedará guardado en tu teléfono y en el mostrador de {storeName}.
-                  </p>
-
-                  <div className="space-y-2">
-                    <button
-                      type="submit"
-                      disabled={(!pagoMovilRef.trim() && !spidiStorePaid) || isSubmitting}
-                      className="game-sweep w-full cursor-pointer bg-gradient-to-r from-indigo-600 via-indigo-500 to-purple-600 hover:brightness-110 text-white font-black py-3.5 rounded-2xl text-xs transition shadow-lg shadow-indigo-600/25 active:scale-95 disabled:opacity-40"
-                    >
-                      {isSubmitting ? 'Generando Boleto...' : 'Confirmar Apartado y Guardar Boleto ✓'}
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setLayawaySubStep(1)}
-                      className="w-full text-center text-xs text-slate-400 hover:text-white py-1 transition cursor-pointer"
-                    >
-                      ← Volver a revisar Paso 1 (Desbloqueo Aura)
-                    </button>
-                  </div>
-                </form>
-              )}
-
-              {/* BOTÓN DE CANCELACIÓN CON ALTA VISIBILIDAD */}
-              <div className="pt-3 border-t border-slate-850 space-y-1.5">
-                <button
-                  type="button"
-                  onClick={handleCancelOrder}
-                  disabled={isSubmitting}
-                  className="w-full py-3 px-4 rounded-xl border border-rose-500/30 bg-rose-950/20 hover:bg-rose-950/40 text-rose-300 hover:text-rose-200 text-xs font-semibold flex items-center justify-center gap-2 transition cursor-pointer shadow-sm active:scale-98 disabled:opacity-50"
-                >
-                  <X size={14} className="text-rose-400 shrink-0" />
-                  <span>
-                    {spidiPaid || activeRes?.aura_fee_status === 'paid'
-                      ? `Cancelar apartado (Reembolsar $${auraUnlockFeeUSD.toFixed(2)} USD a Billetera)`
-                      : 'Cancelar este apartado y liberar producto'}
-                  </span>
-                </button>
-                <p className="text-[10px] text-slate-500 text-center font-light">
-                  Puedes cancelar en cualquier momento si decides no completar el pago.
-                </p>
-              </div>
-            </div>
-          )}
+            {step === 'OPTION_B_LAYAWAY' && (
+              <StepLayawayPayment
+                storeName={storeName}
+                storePhoneClean={storePhoneClean}
+                layawaySubStep={layawaySubStep}
+                setLayawaySubStep={setLayawaySubStep}
+                onBackToOptions={() => setStep('STOCK_CONFIRMED')}
+                auraUnlockFeeUSD={auraUnlockFeeUSD}
+                auraUnlockFeeVES={auraUnlockFeeVES}
+                deposit30USD={deposit30USD}
+                storeFullUSD={storeFullUSD}
+                storeAmountUSD={storeAmountUSD}
+                storeAmountVES={storeAmountVES}
+                storeMode={storeMode}
+                setStoreMode={setStoreMode}
+                spidiLoading={spidiLoading}
+                spidiSession={spidiSession}
+                spidiPaid={spidiPaid}
+                spidiBankRef={spidiBankRef}
+                showManualAuraPay={showManualAuraPay}
+                setShowManualAuraPay={setShowManualAuraPay}
+                pagoMovilAuraRef={pagoMovilAuraRef}
+                setPagoMovilAuraRef={setPagoMovilAuraRef}
+                copiedAuraBankData={copiedAuraBankData}
+                onCopyAuraBankData={handleCopyAuraBankData}
+                payAuraWithWallet={payAuraWithWallet}
+                setPayAuraWithWallet={setPayAuraWithWallet}
+                userWalletCredit={userWalletCredit}
+                onCreateSpidiPayment={handleCreateSpidiPayment}
+                onCheckSpidiStatusManual={handleCheckSpidiStatusManual}
+                spidiStoreLoading={spidiStoreLoading}
+                spidiStoreSession={spidiStoreSession}
+                spidiStorePaid={spidiStorePaid}
+                spidiStoreBankRef={spidiStoreBankRef}
+                showManualStorePay={showManualStorePay}
+                setShowManualStorePay={setShowManualStorePay}
+                pagoMovilRef={pagoMovilRef}
+                setPagoMovilRef={setPagoMovilRef}
+                copiedBankData={copiedBankData}
+                onCopyBankData={handleCopyBankData}
+                onCreateSpidiStorePayment={handleCreateSpidiStorePayment}
+                onCheckSpidiStoreStatusManual={handleCheckSpidiStoreStatusManual}
+                onConfirmApartado={handleConfirmApartadoPagoMovil}
+                onCancelOrder={handleCancelOrder}
+                isSubmitting={isSubmitting}
+                isAuraFeePaidInRes={activeRes?.aura_fee_status === 'paid'}
+                playTap={playTap}
+              />
+            )}
 
             {step === 'PURCHASE_COMPLETED' && (
               <StepPurchaseCompleted
