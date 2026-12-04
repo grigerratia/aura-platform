@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -168,6 +168,16 @@ export default function ManadaJoinModal({
       activo = false;
     };
   }, [producto]);
+
+  const checkSpidiRef = useRef<() => void>(() => {});
+
+  useEffect(() => {
+    if (!producto || !spidiSession?.sessionId) return;
+    const interval = setInterval(() => {
+      checkSpidiRef.current();
+    }, 4000);
+    return () => clearInterval(interval);
+  }, [producto, spidiSession?.sessionId]);
 
   if (!producto) return null;
 
@@ -398,13 +408,9 @@ export default function ManadaJoinModal({
     }
   };
 
-  useEffect(() => {
-    if (!spidiSession?.sessionId || !requierePagoAura) return;
-    const interval = setInterval(() => {
-      verificarEstadoSpidiManada(true);
-    }, 4000);
-    return () => clearInterval(interval);
-  }, [spidiSession?.sessionId, requierePagoAura]);
+  checkSpidiRef.current = () => {
+    if (requierePagoAura) verificarEstadoSpidiManada(true);
+  };
 
   const confirmarPagoManualManada = async () => {
     if (!miembroLocal?.pin_code || manualSubmitting) return;
