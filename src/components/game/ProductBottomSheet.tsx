@@ -1,4 +1,5 @@
 'use client';
+import { createPortal } from 'react-dom';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { Product, Store, Reservation, ReservationStatus } from '@/types';
@@ -1134,7 +1135,7 @@ export default function ProductBottomSheet({
     setTimeout(() => setCopiedBankData(false), 2500);
   };
 
-  return (
+  return typeof document !== 'undefined' ? createPortal((
     <AnimatePresence>
       {product && (
         <div className="aura-sheet-wrap">
@@ -1319,5 +1320,5 @@ export default function ProductBottomSheet({
         </div>
       )}
     </AnimatePresence>
-  );
+  ), document.body) : null;
 }

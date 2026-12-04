@@ -1,4 +1,5 @@
 'use client';
+import { createPortal } from 'react-dom';
 
 import { useState, useEffect } from 'react';
 import { Product, Store } from '@/types';
@@ -92,8 +93,8 @@ export default function WaitlistModal({ product, store, isOpen, onClose }: Props
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-200">
+  return typeof document !== 'undefined' ? createPortal((
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-200">
       <div className="relative w-full max-w-md max-h-[calc(100dvh-2rem)] flex flex-col bg-[#040913] rounded-3xl shadow-2xl overflow-hidden border border-amber-500/35 text-white animate-in zoom-in-95 duration-200">
         <div className="shrink-0 bg-gradient-to-r from-amber-600/25 via-orange-600/20 to-[#040913] border-b border-amber-500/25 p-5 sm:p-6 flex justify-between items-start">
           <div>
@@ -243,5 +244,5 @@ export default function WaitlistModal({ product, store, isOpen, onClose }: Props
         </div>
       </div>
     </div>
-  );
+  ), document.body) : null;
 }

@@ -1,4 +1,5 @@
 'use client';
+import { createPortal } from 'react-dom';
 
 import { useState } from 'react';
 import { Reservation } from '@/types';
@@ -96,9 +97,9 @@ export default function PurchaseCelebrationModal({
   const rank = getRankName(trustScore);
   const paidBalance = reservation.store_pay_balance_usd || reservation.price_usd || 0;
 
-  return (
+  return typeof document !== 'undefined' ? createPortal((
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 select-none overflow-hidden">
+      <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-5 select-none overflow-hidden">
         
         {/* Backdrop Oscuro con Desenfoque */}
         <motion.div
@@ -314,6 +315,6 @@ export default function PurchaseCelebrationModal({
         </motion.div>
       </div>
     </AnimatePresence>
-  );
+  ), document.body) : null;
 }
 

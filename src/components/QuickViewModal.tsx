@@ -1,4 +1,5 @@
 "use client";
+import { createPortal } from 'react-dom';
 
 import { Star, X, Truck, ShieldCheck, ArrowRight, Store as StoreIcon } from "lucide-react";
 import Link from "next/link";
@@ -43,9 +44,9 @@ export function QuickViewModal({
 
   const ratingFormatted = (product.rating || store?.rating || 5.0).toFixed(1);
 
-  return (
+  return typeof document !== 'undefined' ? createPortal((
     <div
-      className="fixed inset-0 z-[120] flex items-center justify-center p-3 sm:p-5 bg-black/80 backdrop-blur-md animate-in fade-in duration-200"
+      className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-5 bg-black/80 backdrop-blur-md animate-in fade-in duration-200"
       onClick={(e) => {
         e.preventDefault();
         onClose();
@@ -265,5 +266,5 @@ export function QuickViewModal({
         </div>
       </div>
     </div>
-  );
+  ), document.body) : null;
 }

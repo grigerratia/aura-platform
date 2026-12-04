@@ -1,4 +1,5 @@
 'use client';
+import { createPortal } from 'react-dom';
 
 import { useState, useEffect, useMemo, useRef } from 'react';
 import Link from 'next/link';
@@ -472,7 +473,7 @@ export default function ManadaJoinModal({
     setTimeout(() => setCopiado(false), 2500);
   };
 
-  return (
+  return typeof document !== 'undefined' ? createPortal((
     <AnimatePresence>
       <div className="aura-mmodal-wrap">
         <motion.div
@@ -1018,5 +1019,5 @@ export default function ManadaJoinModal({
         </motion.div>
       </div>
     </AnimatePresence>
-  );
+  ), document.body) : null;
 }

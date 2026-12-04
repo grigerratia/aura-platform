@@ -1185,3 +1185,14 @@
 .aura-sheet__close {
   margin-left: auto !important;
 }
+
+/* ===== PORTAL SOBRE HEADER Y BOTTOM NAV ===== */
+.aura-sheet-wrap {
+  z-index: 9999 !important;
+  padding: 0.75rem 0 0 !important;
+}
+@media (min-width: 640px) {
+  .aura-sheet-wrap {
+    padding: 1.25rem !important;
+  }
+}
