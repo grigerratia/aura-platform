@@ -5,6 +5,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import {
   buildSpidiIdentifier,
+  computeManadaAuraFeeUsd,
   computePhaseAmountUsd,
   createSpidiButtonSession,
   getSpidiConfig,
@@ -46,9 +47,16 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'La reserva no tiene un precio válido.' }, { status: 400 });
     }
 
-    if (reservation.aura_fee_mode && reservation.aura_fee_mode !== 'radar') {
+    const isManada = reservation.aura_fee_mode === 'manadas';
+    if (reservation.aura_fee_mode && reservation.aura_fee_mode !== 'radar' && !isManada) {
       return NextResponse.json(
-        { error: 'El pago en dos fases solo aplica para reservas del Radar.' },
+        { error: 'Esta modalidad no requiere desbloqueo por SPIDI.' },
+        { status: 400 }
+      );
+    }
+    if (isManada && phase !== 'aura_fee') {
+      return NextResponse.json(
+        { error: 'En Manadas el pago mayorista se realiza directo en la tienda.' },
         { status: 400 }
       );
     }
@@ -97,11 +105,14 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'El desbloqueo de Aura ya fue pagado.' }, { status: 409 });
     }
 
-    const amountUsd = computePhaseAmountUsd(priceUsd, phase, storeMode);
+    const amountUsd =
+      isManada && phase === 'aura_fee'
+        ? (Number(reservation.unlock_fee_usd) > 0 ? Number(reservation.unlock_fee_usd) : computeManadaAuraFeeUsd(priceUsd))
+        : computePhaseAmountUsd(priceUsd, phase, storeMode);
     const identifier = buildSpidiIdentifier(cleanPin, phase);
     const description =
       phase === 'aura_fee'
-        ? `Desbloqueo Aura: ${productName || reservation.product_name || 'Reserva'}`.slice(0, 100)
+        ? `${isManada ? 'Desbloqueo Manada 3%' : 'Desbloqueo Aura'}: ${productName || reservation.product_name || 'Reserva'}`.slice(0, 100)
         : `Apartado en tienda: ${productName || reservation.product_name || 'Producto'}`.slice(0, 100);
 
     const config = getSpidiConfig();

@@ -43,6 +43,11 @@ export type StorePaymentMode = 'deposit_30' | 'full_95';
 export const AURA_FEE_RATE = 0.05;
 export const STORE_DEPOSIT_RATE = 0.3;
 export const STORE_FULL_RATE = 0.95;
+export const MANADA_AURA_FEE_RATE = 0.03;
+
+export function computeManadaAuraFeeUsd(subtotalUsd: number): number {
+  return Math.max(0.5, Number((subtotalUsd * MANADA_AURA_FEE_RATE).toFixed(2)));
+}
 
 export function isSpidiPhase(value: unknown): value is SpidiPhase {
   return value === 'aura_fee' || value === 'store_payment';

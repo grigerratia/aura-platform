@@ -48,19 +48,30 @@ export async function settleSession(
   if (txErr) throw new Error(`No se pudo actualizar spidi_transactions: ${txErr.message}`);
 
   if (tx.phase === 'aura_fee' && (tieneUuidReserva || tx.reservation_pin)) {
-    const consultaAura = supabaseAdmin
-      .from('reservations')
-      .update({
-        spidi_aura_session_id: tx.session_id,
-        aura_fee_status: 'paid',
-        aura_fee_verified_at: ahora,
-        aura_fee_reference: ref,
-        spidi_status: status,
-        spidi_bank_reference: ref,
-        updated_at: ahora,
-      });
+    const modeQuery = supabaseAdmin.from('reservations').select('id, aura_fee_mode');
+    const { data: resMeta } = tieneUuidReserva
+      ? await modeQuery.eq('id', tx.reservation_id!).maybeSingle()
+      : await modeQuery.eq('pin_code', tx.reservation_pin!).order('created_at', { ascending: false }).limit(1).maybeSingle();
 
-    const { error } = tieneUuidReserva
+    const updateAuraPayload: Record<string, unknown> = {
+      spidi_aura_session_id: tx.session_id,
+      aura_fee_status: 'paid',
+      aura_fee_verified_at: ahora,
+      aura_fee_reference: ref,
+      spidi_status: status,
+      spidi_bank_reference: ref,
+      updated_at: ahora,
+    };
+
+    if (resMeta?.aura_fee_mode === 'manadas') {
+      updateAuraPayload.status = 'confirmed';
+      updateAuraPayload.current_step = 'OPTION_A_TICKET';
+    }
+
+    const consultaAura = supabaseAdmin.from('reservations').update(updateAuraPayload);
+    const { error } = resMeta?.id
+      ? await consultaAura.eq('id', resMeta.id)
+      : tieneUuidReserva
       ? await consultaAura.eq('id', tx.reservation_id!)
       : await consultaAura.eq('pin_code', tx.reservation_pin!);
 

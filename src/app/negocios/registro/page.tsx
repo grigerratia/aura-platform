@@ -991,6 +991,27 @@ export default function BusinessRegisterPage() {
                     </button>
                   </div>
                 </div>
+
+                {/* TÉRMINOS DE OPERACIÓN Y COMISIONES */}
+                <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800 space-y-2 text-xs text-slate-300">
+                  <p className="font-bold text-white">Condiciones comerciales de Aura</p>
+                  <ul className="space-y-1 text-[11px] text-slate-400 list-disc pl-4">
+                    <li>
+                      <strong className="text-slate-200">Compras en Manada (Mayorista):</strong> tu tienda fija el precio al mayor y cobra el <strong className="text-emerald-400">100% directo en caja</strong>. Aura suma un <strong className="text-white">3% de tarifa de servicio</strong> (mín. $0.50 USD) asumido por cada comprador al desbloquear su PIN.
+                    </li>
+                    <li>
+                      <strong className="text-slate-200">Reservas y apartados en Radar:</strong> se rigen por el precio publicado y los comprobantes validados en Mostrador.
+                    </li>
+                  </ul>
+                  <label className="flex items-start gap-2.5 pt-2 cursor-pointer text-[11px] text-slate-200">
+                    <input
+                      type="checkbox"
+                      required
+                      className="mt-0.5 w-4 h-4 accent-emerald-500 cursor-pointer shrink-0"
+                    />
+                    <span>He leído y acepto las condiciones de operación y el esquema de tarifa al comprador en Manadas (+3%).</span>
+                  </label>
+                </div>
               </div>
             )}
 

@@ -731,3 +731,31 @@
     transform: rotate(360deg);
   }
 }
+
+/* ===== FIX SCROLL Y BOTÓN CERRAR SIEMPRE ACCESIBLE ===== */
+.aura-mmodal-wrap {
+  overflow: hidden !important;
+  height: 100dvh;
+}
+.aura-mmodal {
+  max-height: calc(100dvh - 1rem) !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: calc(1.75rem + env(safe-area-inset-bottom, 0px)) !important;
+}
+@media (min-width: 640px) {
+  .aura-mmodal {
+    max-height: calc(100dvh - 2.5rem) !important;
+  }
+}
+.aura-mmodal__close {
+  position: sticky !important;
+  top: 0 !important;
+  align-self: flex-end;
+  margin-bottom: -2.2rem;
+  z-index: 20 !important;
+  background: rgba(11, 16, 28, 0.92) !important;
+  backdrop-filter: blur(6px);
+  flex-shrink: 0;
+}

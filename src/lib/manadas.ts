@@ -43,12 +43,25 @@ export interface MiembroManada {
   status: 'JOINED' | 'CONFIRMED' | 'CANCELLED';
   pin_code?: string | null;
   reservation_id?: string | null;
+  reservation_status?: string | null;
+  aura_fee_status?: string | null;
+  unlock_fee_usd?: number | null;
   created_at: string;
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const MAX_MANADAS_ACTIVAS_POR_USUARIO = 3;
 export const REPUTACION_MINIMA_MANADAS = 80;
+export const MANADA_AURA_FEE_RATE = 0.03;
+
+export function calcularTarifaAuraManada(subtotalUsd: number): number {
+  return Math.max(0.5, Number((subtotalUsd * MANADA_AURA_FEE_RATE).toFixed(2)));
+}
+
+const CLOSED_RES_STATUSES = new Set([
+  'completed', 'completada', 'COMPLETED_IN_STORE',
+  'cancelled', 'cancelada', 'ATTENDED_NO_SALE', 'REJECTED_OUT_OF_STOCK',
+]);
 
 export function claveProductoManada(storeId?: string | null, productId?: string | null): string {
   return `${storeId || ''}::${productId || ''}`;
@@ -148,14 +161,45 @@ export async function obtenerEstadoManadas(usuarioId?: string | null): Promise<{
         .order('created_at', { ascending: false })
         .limit(30);
 
+      const resIds = (misParticipaciones || [])
+        .map((m: any) => m.reservation_id)
+        .filter((id: any) => typeof id === 'string' && UUID_RE.test(id));
+
+      const reservasById = new Map<string, any>();
+      if (resIds.length > 0) {
+        const { data: resRows } = await supabase
+          .from('reservations')
+          .select('id, status, aura_fee_status, unlock_fee_usd')
+          .in('id', resIds);
+        (resRows || []).forEach((r: any) => reservasById.set(r.id, r));
+      }
+
       (misParticipaciones || []).forEach((m: any) => {
         const gRaw = m.manada_groups;
         if (!gRaw) return;
+
+        const resInfo = m.reservation_id ? reservasById.get(m.reservation_id) : null;
+        const resStatus = resInfo?.status ? String(resInfo.status) : null;
+
+        // Si el retiro ya se completó o se canceló en tienda, liberar el producto para nuevas manadas
+        if (resStatus && CLOSED_RES_STATUSES.has(resStatus)) {
+          return;
+        }
 
         const grupoLimpio: GrupoManada = {
           ...gRaw,
           participantes: mapearParticipantes(gRaw.manada_members),
         };
+
+        const clave = claveProductoManada(grupoLimpio.store_id, grupoLimpio.product_id);
+        const desbloqueadoReciente =
+          grupoLimpio.status === 'UNLOCKED' &&
+          grupoLimpio.unlocked_at &&
+          Date.now() - new Date(grupoLimpio.unlocked_at).getTime() < 24 * 60 * 60 * 1000;
+        const abiertoVigente =
+          grupoLimpio.status === 'OPEN' && new Date(grupoLimpio.expires_at).getTime() > Date.now();
+
+        if (!desbloqueadoReciente && !abiertoVigente) return;
 
         miembrosPorGrupo[grupoLimpio.id] = {
           id: m.id,
@@ -168,20 +212,17 @@ export async function obtenerEstadoManadas(usuarioId?: string | null): Promise<{
           status: m.status,
           pin_code: m.pin_code,
           reservation_id: m.reservation_id,
+          reservation_status: resStatus,
+          aura_fee_status: resInfo?.aura_fee_status || null,
+          unlock_fee_usd: resInfo?.unlock_fee_usd !== undefined ? Number(resInfo.unlock_fee_usd) : null,
           created_at: m.created_at,
         };
 
         gruposPorId[grupoLimpio.id] = grupoLimpio;
 
-        const clave = claveProductoManada(grupoLimpio.store_id, grupoLimpio.product_id);
-        const desbloqueadoReciente =
-          grupoLimpio.status === 'UNLOCKED' &&
-          grupoLimpio.unlocked_at &&
-          Date.now() - new Date(grupoLimpio.unlocked_at).getTime() < 24 * 60 * 60 * 1000;
-
         if (desbloqueadoReciente && !gruposPorProducto[clave]) {
           gruposPorProducto[clave] = grupoLimpio;
-        } else if (grupoLimpio.status === 'OPEN' && new Date(grupoLimpio.expires_at).getTime() > Date.now()) {
+        } else if (abiertoVigente) {
           gruposPorProducto[clave] = grupoLimpio;
         }
       });
@@ -385,13 +426,29 @@ export async function unirseAManada(params: {
         .single(),
     ]);
 
+    let resExtra: any = {};
+    if (miembroActualizado?.reservation_id && UUID_RE.test(miembroActualizado.reservation_id)) {
+      const { data: resRow } = await supabase
+        .from('reservations')
+        .select('status, aura_fee_status, unlock_fee_usd')
+        .eq('id', miembroActualizado.reservation_id)
+        .maybeSingle();
+      if (resRow) {
+        resExtra = {
+          reservation_status: resRow.status || null,
+          aura_fee_status: resRow.aura_fee_status || null,
+          unlock_fee_usd: resRow.unlock_fee_usd !== undefined ? Number(resRow.unlock_fee_usd) : null,
+        };
+      }
+    }
+
     return {
       exito: true,
       grupo: {
         ...grupoActualizado,
         participantes: mapearParticipantes((grupoActualizado as any)?.manada_members),
       } as GrupoManada,
-      miembro: miembroActualizado as MiembroManada,
+      miembro: { ...(miembroActualizado as MiembroManada), ...resExtra },
     };
   } catch (err: any) {
     return { exito: false, error: err?.message || 'Error al conectar con la manada.' };

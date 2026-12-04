@@ -319,6 +319,7 @@ export default function ProductFormModal({
               </label>
 
               {formData.is_wholesale && (
+                <>
                 <div className="aura-pform__grid-2-fixed">
                   <div className="aura-pform__field">
                     <label className="aura-pform__label">Mínimo uds.</label>
@@ -350,6 +351,10 @@ export default function ProductFormModal({
                     />
                   </div>
                 </div>
+                <p className="aura-pform__note">
+                  Cobras el 100% de tu precio mayorista en caja. Aura sumará un 3% de servicio al comprador (mín. $0.50) al completar la manada para liberar su PIN.
+                </p>
+                </>
               )}
             </div>
 
