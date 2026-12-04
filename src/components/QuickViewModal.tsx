@@ -53,7 +53,7 @@ export function QuickViewModal({
     >
       {/* Contenedor del Modal con estética oscura Aura */}
       <div
-        className="relative bg-[#040914] border border-slate-800/80 w-full max-w-3xl max-h-[92vh] overflow-hidden rounded-3xl shadow-[0_25px_60px_rgba(0,0,0,0.85)] flex flex-col md:flex-row animate-in zoom-in-95 duration-200"
+        className="relative bg-[#040914] border border-slate-800/80 w-full max-w-3xl max-h-[calc(100dvh-2rem)] overflow-hidden rounded-3xl shadow-[0_25px_60px_rgba(0,0,0,0.85)] flex flex-col md:flex-row animate-in zoom-in-95 duration-200"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Línea de brillo specular superior */}

@@ -104,7 +104,10 @@ export default function ManadasMode({
       )
       .subscribe();
 
+    const onCompleted = () => recargarManadas();
+    window.addEventListener('aura_ticket_completed', onCompleted);
     return () => {
+      window.removeEventListener('aura_ticket_completed', onCompleted);
       supabase.removeChannel(canal);
     };
   }, [recargarManadas]);
@@ -354,11 +357,17 @@ export default function ManadasMode({
           const remaining = Math.max(0, targetCount - joinedCount);
           const progressPercent = Math.min(100, Math.round((joinedCount / targetCount) * 100));
           const desbloqueadaParaMi = grupo?.status === 'UNLOCKED' && Boolean(miParticipacion?.pin_code);
+          const pendientePagoAura =
+            desbloqueadaParaMi &&
+            Number(miParticipacion?.unlock_fee_usd ?? 0) > 0 &&
+            miParticipacion?.aura_fee_status !== 'paid';
 
           const regularPrice = product.regular_price_usd || product.price;
           const wholesalePrice = product.wholesale_price_usd || product.aura_price_usd || product.price;
 
-          const estadoTexto = desbloqueadaParaMi
+          const estadoTexto = pendientePagoAura
+            ? 'Meta lista'
+            : desbloqueadaParaMi
             ? 'Lista'
             : joinedCount === 0
             ? 'Nueva'
@@ -374,7 +383,9 @@ export default function ManadasMode({
             ? 'aura-card__cta aura-card__cta--joined'
             : 'aura-card__cta aura-card__cta--violet';
 
-          const ctaTexto = desbloqueadaParaMi
+          const ctaTexto = pendientePagoAura
+            ? 'Liberar PIN'
+            : desbloqueadaParaMi
             ? 'Ver PIN'
             : miParticipacion
             ? `Mi cupo (${miParticipacion.units_requested})`
@@ -400,7 +411,7 @@ export default function ManadasMode({
                   {desbloqueadaParaMi ? (
                     <>
                       <Sparkles size={10} />
-                      PIN #{miParticipacion?.pin_code}
+                      {pendientePagoAura ? 'Meta lista' : `PIN #${miParticipacion?.pin_code}`}
                     </>
                   ) : (
                     <>

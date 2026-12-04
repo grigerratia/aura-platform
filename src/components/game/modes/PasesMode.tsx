@@ -175,6 +175,7 @@ export default function PasesMode({ onOpenWallet, onExploreRadar, tasa = 0 }: Pr
 
         if (dbActive) {
           dbActive.forEach((r: any) => {
+            if (r.aura_fee_mode === 'manadas' && Number(r.unlock_fee_usd || 0) > 0 && r.aura_fee_status !== 'paid') return;
             const pinKey = String(r.pin_code || r.pin || r.id || '');
             if (!pinKey) return;
             const existing = mergedMap.get(pinKey);

@@ -15,6 +15,7 @@ interface AvisoManadaLista {
   storeName: string;
   units: number;
   totalUsd: number;
+  pendingAuraFee?: number;
 }
 
 interface Props {
@@ -72,6 +73,30 @@ export default function ManadaUnlockedListener({ stores, tasa, onGoToPases }: Pr
             const totalUsd = Number(
               (Number(grupo.wholesale_price_usd || 0) * Number(nuevo.units_requested || 1)).toFixed(2)
             );
+            let pendingFee = 0;
+            if (nuevo.reservation_id) {
+              const { data: resCheck } = await supabase
+                .from('reservations')
+                .select('unlock_fee_usd, aura_fee_status')
+                .eq('id', nuevo.reservation_id)
+                .maybeSingle();
+              if (resCheck && Number(resCheck.unlock_fee_usd || 0) > 0 && resCheck.aura_fee_status !== 'paid') {
+                pendingFee = Number(resCheck.unlock_fee_usd);
+              }
+            }
+            if (pendingFee > 0) {
+              playAlertChime();
+              setAviso({
+                id: nuevo.id,
+                pinCode: '',
+                productName: grupo.product_name,
+                storeName: nombreTienda,
+                units: Number(nuevo.units_requested || 1),
+                totalUsd,
+                pendingAuraFee: pendingFee,
+              });
+              return;
+            }
 
             const reserva: Reservation = {
               id: nuevo.reservation_id || `manada-${Date.now()}`,
@@ -144,7 +169,7 @@ export default function ManadaUnlockedListener({ stores, tasa, onGoToPases }: Pr
               </div>
               <div className="min-w-0">
                 <span className="text-[10px] font-black uppercase tracking-wider text-violet-300 block">
-                  ¡Tu Manada se completó! • PIN #{aviso.pinCode}
+                  {aviso.pendingAuraFee ? `¡Manada lista! Libera tu PIN (${aviso.pendingAuraFee.toFixed(2)} Aura)` : `¡Tu Manada se completó! • PIN #${aviso.pinCode}`}
                 </span>
                 <h4 className="text-xs sm:text-sm font-bold text-white truncate">
                   {aviso.productName}

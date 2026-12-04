@@ -23,6 +23,10 @@ import {
   ShieldCheck,
   MessageCircle,
   Zap,
+  Lock,
+  ExternalLink,
+  RefreshCw,
+  Smartphone,
 } from 'lucide-react';
 import { Product, Store, Reservation } from '@/types';
 import {
@@ -31,6 +35,7 @@ import {
   unirseAManada,
   salirDeManada,
   formatearTiempoRestanteManada,
+  calcularTarifaAuraManada,
 } from '@/lib/manadas';
 import { supabase } from '@/lib/supabase';
 import { useGameSound } from '@/hooks/useGameSound';
@@ -75,6 +80,19 @@ export default function ManadaJoinModal({
   const [grupoLocal, setGrupoLocal] = useState<GrupoManada | undefined>(grupo);
   const [miembroLocal, setMiembroLocal] = useState<MiembroManada | undefined>(miembro);
 
+  // Estado de desbloqueo de tarifa Aura (3%)
+  const [spidiLoading, setSpidiLoading] = useState(false);
+  const [spidiChecking, setSpidiChecking] = useState(false);
+  const [spidiSession, setSpidiSession] = useState<{
+    sessionId: string;
+    paymentUrl: string;
+    paymentQr?: string;
+    amountUsd: number;
+  } | null>(null);
+  const [showManualPay, setShowManualPay] = useState(false);
+  const [manualRef, setManualRef] = useState('');
+  const [manualSubmitting, setManualSubmitting] = useState(false);
+
   const opcionesVariante = useMemo(() => {
     if (!producto) return [];
     const primeraVariante = producto.variants?.[0]?.options || [];
@@ -90,6 +108,9 @@ export default function ManadaJoinModal({
     setMiembroLocal(miembro);
     setConfirmandoSalida(false);
     setErrorMsg(null);
+    setSpidiSession(null);
+    setShowManualPay(false);
+    setManualRef('');
     setUnidades(miembro?.units_requested || 1);
 
     if (miembro?.selected_variant) {
@@ -176,6 +197,17 @@ export default function ManadaJoinModal({
   const totalMiPedidoVes = Math.round(totalMiPedidoUsd * (tasa || 1));
 
   const estaDesbloqueada = grupoLocal?.status === 'UNLOCKED' && Boolean(miembroLocal?.pin_code);
+  const subtotalMayoristaConfirmado = Number(
+    (precioMayorista * (miembroLocal?.units_requested || unidadesClamped)).toFixed(2)
+  );
+  const tarifaAuraUsd =
+    miembroLocal?.unlock_fee_usd !== null && miembroLocal?.unlock_fee_usd !== undefined
+      ? Number(miembroLocal.unlock_fee_usd)
+      : calcularTarifaAuraManada(subtotalMayoristaConfirmado);
+  const tarifaAuraVes = Math.round(tarifaAuraUsd * (tasa || 1));
+  const requierePagoAura =
+    estaDesbloqueada && tarifaAuraUsd > 0 && miembroLocal?.aura_fee_status !== 'paid';
+  const pinLiberado = estaDesbloqueada && !requierePagoAura;
   const yaParticipa = Boolean(miembroLocal && miembroLocal.status === 'JOINED');
   const completaLaMetaAhora = unidadesDeOtros + unidadesClamped >= metaUnidades;
 
@@ -219,7 +251,13 @@ export default function ManadaJoinModal({
     setMiembroLocal(resultado.miembro);
     onActualizado();
 
-    if (resultado.grupo.status === 'UNLOCKED' && resultado.miembro.pin_code) {
+    const feeResultado =
+      resultado.miembro.unlock_fee_usd !== null && resultado.miembro.unlock_fee_usd !== undefined
+        ? Number(resultado.miembro.unlock_fee_usd)
+        : calcularTarifaAuraManada(Number((precioMayorista * resultado.miembro.units_requested).toFixed(2)));
+    const pinYaPagado = feeResultado <= 0 || resultado.miembro.aura_fee_status === 'paid';
+
+    if (resultado.grupo.status === 'UNLOCKED' && resultado.miembro.pin_code && pinYaPagado) {
       playUnlockSuccess();
       const totalFinal = Number((precioMayorista * resultado.miembro.units_requested).toFixed(2));
       const reservaNueva: Reservation = {
@@ -256,6 +294,149 @@ export default function ManadaJoinModal({
       setActiveReservation(reservaNueva);
     } else {
       playUnlockSuccess();
+    }
+  };
+
+  const marcarTarifaPagadaLocal = (feeUsd: number) => {
+    if (!grupoLocal || !miembroLocal || !usuarioId || !producto) return;
+    playUnlockSuccess();
+    const actualizado: MiembroManada = {
+      ...miembroLocal,
+      aura_fee_status: 'paid',
+      reservation_status: 'confirmed',
+      unlock_fee_usd: feeUsd,
+    };
+    setMiembroLocal(actualizado);
+    setSpidiSession(null);
+    setShowManualPay(false);
+
+    const totalFinal = Number((precioMayorista * miembroLocal.units_requested).toFixed(2));
+    const reservaConfirmada: Reservation = {
+      id: miembroLocal.reservation_id || `manada-${Date.now()}`,
+      user_id: usuarioId,
+      pin: miembroLocal.pin_code || '0000',
+      pin_code: miembroLocal.pin_code || '0000',
+      store_id: grupoLocal.store_id,
+      store_name: nombreTienda,
+      store_whatsapp: whatsappTienda,
+      store_address: zonaTienda,
+      product_id: producto.id,
+      product_name: producto.name,
+      product_image: producto.imageUrl || producto.image_url,
+      selected_size:
+        miembroLocal.selected_variant && miembroLocal.selected_variant !== 'Estándar'
+          ? `${miembroLocal.selected_variant} • ${miembroLocal.units_requested} uds al mayor`
+          : `${miembroLocal.units_requested} uds al mayor`,
+      price_usd: totalFinal,
+      total_price: totalFinal,
+      unlock_fee_usd: feeUsd,
+      store_pay_balance_usd: totalFinal,
+      price_ves: Math.round(totalFinal * (tasa || 1)),
+      tasa,
+      customer_name: nombreCliente,
+      customer_phone: telefonoCliente,
+      status: 'confirmed',
+      payment_type: 'reserva_3h',
+      aura_fee_mode: 'manadas',
+      aura_fee_status: 'paid',
+      current_step: 'OPTION_A_TICKET',
+      expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+      created_at: new Date().toISOString(),
+    };
+    setActiveReservation(reservaConfirmada);
+    onActualizado();
+  };
+
+  const iniciarPagoSpidiManada = async () => {
+    if (!miembroLocal?.pin_code || !producto || spidiLoading) return;
+    playTap();
+    setSpidiLoading(true);
+    setErrorMsg(null);
+    try {
+      const res = await fetch('/api/spidi/checkout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          reservationId: miembroLocal.reservation_id,
+          pin: miembroLocal.pin_code,
+          phase: 'aura_fee',
+          productName: producto.name,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'No se pudo abrir la pasarela de pago.');
+      }
+      setSpidiSession({
+        sessionId: data.sessionId,
+        paymentUrl: data.paymentUrl,
+        paymentQr: data.paymentQr,
+        amountUsd: Number(data.amountUsd || tarifaAuraUsd),
+      });
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Error al iniciar SPIDI.');
+    } finally {
+      setSpidiLoading(false);
+    }
+  };
+
+  const verificarEstadoSpidiManada = async (silent = false) => {
+    if (!spidiSession?.sessionId || spidiChecking) return;
+    if (!silent) setSpidiChecking(true);
+    try {
+      const res = await fetch(`/api/spidi/status?sessionId=${encodeURIComponent(spidiSession.sessionId)}`);
+      const data = await res.json();
+      if (data?.isPaid) {
+        marcarTarifaPagadaLocal(spidiSession.amountUsd || tarifaAuraUsd);
+      } else if (!silent) {
+        setErrorMsg('Aún no recibimos la confirmación del pago. Intenta de nuevo en unos segundos.');
+      }
+    } catch {
+      if (!silent) setErrorMsg('No se pudo verificar el estado del pago.');
+    } finally {
+      if (!silent) setSpidiChecking(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!spidiSession?.sessionId || !requierePagoAura) return;
+    const interval = setInterval(() => {
+      verificarEstadoSpidiManada(true);
+    }, 4000);
+    return () => clearInterval(interval);
+  }, [spidiSession?.sessionId, requierePagoAura]);
+
+  const confirmarPagoManualManada = async () => {
+    if (!miembroLocal?.pin_code || manualSubmitting) return;
+    const cleanRef = manualRef.trim();
+    if (cleanRef.length < 4) {
+      setErrorMsg('Ingresa los últimos 4 a 8 dígitos de la referencia.');
+      return;
+    }
+    playTap();
+    setManualSubmitting(true);
+    setErrorMsg(null);
+    try {
+      const ahora = new Date().toISOString();
+      const query = supabase
+        .from('reservations')
+        .update({
+          aura_fee_status: 'paid',
+          aura_fee_reference: cleanRef,
+          aura_fee_verified_at: ahora,
+          status: 'confirmed',
+          current_step: 'OPTION_A_TICKET',
+          updated_at: ahora,
+        });
+      const { error } = miembroLocal.reservation_id
+        ? await query.eq('id', miembroLocal.reservation_id)
+        : await query.eq('pin_code', miembroLocal.pin_code);
+      if (error) throw error;
+      marcarTarifaPagadaLocal(tarifaAuraUsd);
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'No se pudo registrar la referencia.');
+    } finally {
+      setManualSubmitting(false);
     }
   };
 
@@ -350,8 +531,134 @@ export default function ManadaJoinModal({
             </div>
           </div>
 
-          {/* ESTADO A: MANADA DESBLOQUEADA */}
-          {estaDesbloqueada && miembroLocal?.pin_code ? (
+          {/* ESTADO A1: MANADA COMPLETA — PENDIENTE TARIFA AURA 3% */}
+          {requierePagoAura && miembroLocal?.pin_code ? (
+            <div className="aura-mmodal-stack aura-mmodal-stack--center">
+              <span className="aura-mmodal-badge aura-mmodal-badge--amber">
+                <Lock size={12} />
+                Meta completada · Libera tu PIN
+              </span>
+
+              {errorMsg && <div className="aura-mmodal-error">{errorMsg}</div>}
+
+              <div className="aura-mmodal-pay">
+                <div className="aura-mmodal-pay__rows">
+                  <div className="aura-mmodal-pay__row">
+                    <span>Tu pedido ({miembroLocal.units_requested} uds en tienda)</span>
+                    <strong>${subtotalMayoristaConfirmado.toFixed(2)} USD</strong>
+                  </div>
+                  <div className="aura-mmodal-pay__row aura-mmodal-pay__row--fee">
+                    <span>Tarifa servicio Aura (3%)</span>
+                    <span className="aura-mmodal-pay__fee-val">
+                      ${tarifaAuraUsd.toFixed(2)} USD · Bs. {tarifaAuraVes.toLocaleString('es-VE')}
+                    </span>
+                  </div>
+                </div>
+                <p className="aura-mmodal-pay__note">
+                  La tienda recibe el 100% de su precio mayorista en caja. Paga el 3% de servicio a Aura para liberar tu QR y PIN de retiro.
+                </p>
+
+                {spidiSession ? (
+                  <div className="aura-mmodal-spidi-box">
+                    {spidiSession.paymentQr && (
+                      <img
+                        src={spidiSession.paymentQr}
+                        alt="QR Pago SPIDI"
+                        className="aura-mmodal-spidi-qr"
+                      />
+                    )}
+                    <a
+                      href={spidiSession.paymentUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="aura-mmodal-btn aura-mmodal-btn--whatsapp"
+                    >
+                      <ExternalLink size={15} />
+                      <span>Abrir pasarela SPIDI</span>
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => verificarEstadoSpidiManada(false)}
+                      disabled={spidiChecking}
+                      className="aura-mmodal-btn aura-mmodal-btn--secondary"
+                    >
+                      {spidiChecking ? (
+                        <Loader2 size={14} className="aura-mmodal-spin" />
+                      ) : (
+                        <RefreshCw size={14} />
+                      )}
+                      <span>Ya pagué · Verificar</span>
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={iniciarPagoSpidiManada}
+                    disabled={spidiLoading}
+                    className="aura-mmodal-btn aura-mmodal-btn--whatsapp"
+                  >
+                    {spidiLoading ? (
+                      <Loader2 size={15} className="aura-mmodal-spin" />
+                    ) : (
+                      <Zap size={15} />
+                    )}
+                    <span>
+                      {spidiLoading
+                        ? 'Abriendo pasarela...'
+                        : `Pagar ${tarifaAuraUsd.toFixed(2)} USD con SPIDI`}
+                    </span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setShowManualPay((v) => !v)}
+                  className="aura-mmodal-link-btn"
+                >
+                  {showManualPay ? 'Ocultar Pago Móvil manual' : 'Usar Pago Móvil manual'}
+                </button>
+
+                {showManualPay && (
+                  <div className="aura-mmodal-manual">
+                    <div className="aura-mmodal-pay__rows">
+                      <div className="aura-mmodal-pay__row">
+                        <span>Banco</span>
+                        <strong>0102 Banco de Venezuela</strong>
+                      </div>
+                      <div className="aura-mmodal-pay__row">
+                        <span>Teléfono Aura</span>
+                        <strong>{process.env.NEXT_PUBLIC_AURA_PAGOMOVIL_PHONE || '0414-0857379'}</strong>
+                      </div>
+                      <div className="aura-mmodal-pay__row">
+                        <span>Monto exacto</span>
+                        <strong>Bs. {tarifaAuraVes.toLocaleString('es-VE')}</strong>
+                      </div>
+                    </div>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={12}
+                      placeholder="Referencia bancaria (últimos 4-8 dígitos)"
+                      value={manualRef}
+                      onChange={(e) => setManualRef(e.target.value.replace(/[^0-9]/g, ''))}
+                      className="aura-mmodal-input"
+                    />
+                    <button
+                      type="button"
+                      onClick={confirmarPagoManualManada}
+                      disabled={manualSubmitting || manualRef.trim().length < 4}
+                      className="aura-mmodal-btn aura-mmodal-btn--secondary"
+                    >
+                      <Smartphone size={14} />
+                      <span>
+                        {manualSubmitting ? 'Confirmando...' : 'Confirmar referencia y liberar PIN'}
+                      </span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : pinLiberado && miembroLocal?.pin_code ? (
             <div className="aura-mmodal-stack aura-mmodal-stack--center">
               <span className="aura-mmodal-badge">
                 <Sparkles size={12} />

@@ -94,8 +94,8 @@ export default function WaitlistModal({ product, store, isOpen, onClose }: Props
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="relative w-full max-w-md bg-[#040913] rounded-3xl shadow-2xl overflow-hidden border border-amber-500/35 text-white animate-in zoom-in-95 duration-200">
-        <div className="bg-gradient-to-r from-amber-600/25 via-orange-600/20 to-[#040913] border-b border-amber-500/25 p-5 sm:p-6 flex justify-between items-start">
+      <div className="relative w-full max-w-md max-h-[calc(100dvh-2rem)] flex flex-col bg-[#040913] rounded-3xl shadow-2xl overflow-hidden border border-amber-500/35 text-white animate-in zoom-in-95 duration-200">
+        <div className="shrink-0 bg-gradient-to-r from-amber-600/25 via-orange-600/20 to-[#040913] border-b border-amber-500/25 p-5 sm:p-6 flex justify-between items-start">
           <div>
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 text-xs font-bold uppercase tracking-wider mb-2 border border-amber-500/30">
               <Users size={13} /> Fila de Espera en Vivo
@@ -116,6 +116,7 @@ export default function WaitlistModal({ product, store, isOpen, onClose }: Props
           </button>
         </div>
 
+        <div className="overflow-y-auto min-h-0 flex-1">
         {successPosition !== null ? (
           <div className="p-6 text-center space-y-4">
             <div className="w-16 h-16 bg-emerald-500/15 border border-emerald-500/35 text-[#00ffb2] rounded-full flex items-center justify-center mx-auto">
@@ -239,6 +240,7 @@ export default function WaitlistModal({ product, store, isOpen, onClose }: Props
             </button>
           </form>
         )}
+        </div>
       </div>
     </div>
   );

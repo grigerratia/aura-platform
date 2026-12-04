@@ -1176,3 +1176,12 @@
   backdrop-filter: blur(6px);
   flex-shrink: 0;
 }
+
+/* Asegurar que la X sticky quede alineada a la derecha en ProductBottomSheet */
+.aura-sheet {
+  display: flex !important;
+  flex-direction: column !important;
+}
+.aura-sheet__close {
+  margin-left: auto !important;
+}

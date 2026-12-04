@@ -37,10 +37,10 @@ export default function WalletModal({ isOpen, onClose }: Props) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="relative w-full max-w-lg bg-[#030910] rounded-3xl shadow-2xl overflow-hidden border border-emerald-950/80 animate-in zoom-in-95 duration-200 text-white">
+      <div className="relative w-full max-w-lg max-h-[calc(100dvh-2rem)] flex flex-col bg-[#030910] rounded-3xl shadow-2xl overflow-hidden border border-emerald-950/80 animate-in zoom-in-95 duration-200 text-white">
         
         {/* Cabecera del Modal */}
-        <div className="flex justify-between items-center p-6 border-b border-emerald-950/70">
+        <div className="shrink-0 flex justify-between items-center p-5 sm:p-6 border-b border-emerald-950/70">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-xl bg-emerald-950/60 border border-emerald-800/40 flex items-center justify-center text-[#00ffb2]">
               <Wallet size={16} />
@@ -58,7 +58,7 @@ export default function WalletModal({ isOpen, onClose }: Props) {
           </button>
         </div>
 
-        <div className="p-6 space-y-4">
+        <div className="p-5 sm:p-6 space-y-4 overflow-y-auto min-h-0 flex-1">
           <WalletWidget
             walletCreditUSD={credit}
             trustScore={trustScore}
