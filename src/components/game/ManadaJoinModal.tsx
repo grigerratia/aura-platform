@@ -130,7 +130,6 @@ export default function ManadaJoinModal({
           setTelefonoCliente(
             perfil?.phone ||
               user.user_metadata?.phone ||
-              localStorage.getItem('aura_customer_phone') ||
               ''
           );
         } else {

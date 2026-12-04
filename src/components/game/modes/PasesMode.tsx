@@ -47,98 +47,179 @@ export default function PasesMode({ onOpenWallet, onExploreRadar, tasa = 0 }: Pr
   }, [activeList]);
 
   const loadUserData = useCallback(async () => {
-    if (typeof window !== 'undefined') {
-      const localScore = localStorage.getItem('aura_trust_score');
-      if (localScore) setTrustScore(Number(localScore) || 100);
-
-      const cleanHistory = getCleanCompletedTickets();
-      setCompletedTickets(cleanHistory);
-    }
-
-    const localActive = useReservations.getState().activeReservations || [];
+    const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
     try {
       const { data: { user } } = await supabase.auth.getUser();
       setCurrentUserId(user?.id || null);
 
-      if (user) {
+      // Si cambió de cuenta en este navegador, purgar caché local del usuario anterior
+      if (typeof window !== 'undefined' && user?.id) {
+        const lastUserId = localStorage.getItem('aura_last_user_id');
+        if (lastUserId && lastUserId !== user.id) {
+          localStorage.removeItem('aura_active_reservation');
+          localStorage.removeItem('aura_active_reservations_list');
+          localStorage.removeItem('aura_completed_tickets');
+          localStorage.removeItem('aura_customer_phone');
+          localStorage.removeItem('aura_trust_score');
+          useReservations.getState().clearActiveReservation();
+        }
+        localStorage.setItem('aura_last_user_id', user.id);
+      }
+
+      const localActive = useReservations.getState().activeReservations || [];
+
+      if (user?.id) {
+        // Perfil propio
         const { data: profile } = await supabase
           .from('profiles')
           .select('trust_score')
           .eq('id', user.id)
           .maybeSingle();
+
         if (profile?.trust_score !== undefined && profile?.trust_score !== null) {
           setTrustScore(Number(profile.trust_score));
+        } else {
+          setTrustScore(100);
         }
+
+        // 1. Historial estrictamente por user_id (nunca por teléfono)
+        const { data: dbCompleted } = await supabase
+          .from('reservations')
+          .select('*')
+          .eq('user_id', user.id)
+          .in('status', ['completed', 'completada', 'COMPLETED_IN_STORE'])
+          .order('created_at', { ascending: false })
+          .limit(25);
+
+        const completedKeys = new Set<string>();
+        const cleanCompleted: any[] = [];
+        const seenCompleted = new Set<string>();
+
+        for (const item of dbCompleted || []) {
+          if (!item) continue;
+          const key = getCleanTicketKey(item);
+          if (!key || seenCompleted.has(key)) continue;
+          seenCompleted.add(key);
+          completedKeys.add(key);
+          if (item.id) completedKeys.add(String(item.id));
+          if (item.pin_code) completedKeys.add(String(item.pin_code));
+
+          const rawPin = String(item.pin_code || item.pin || '').replace(/[^0-9]/g, '');
+          const cleanPin =
+            rawPin.length >= 4 ? rawPin.slice(-4) : item.pin || item.pin_code || '0000';
+
+          cleanCompleted.push({
+            ...item,
+            pin: cleanPin,
+            pin_code: cleanPin,
+            product_name: item.product_name || 'Producto Retirado',
+          });
+        }
+
+        setCompletedTickets(cleanCompleted);
+        if (typeof window !== 'undefined') {
+          localStorage.setItem('aura_completed_tickets', JSON.stringify(cleanCompleted.slice(0, 25)));
+        }
+
+        // 2. Pases activos estrictamente por user_id (nunca por teléfono)
+        const { data: dbActive, error: actError } = await supabase
+          .from('reservations')
+          .select('*')
+          .eq('user_id', user.id)
+          .in('status', [
+            'pending',
+            'pendiente',
+            'confirmed',
+            'confirmada',
+            'ultimo_par',
+            'PENDING_STOCK_CHECK',
+            'STOCK_VERIFIED',
+            'QR_ACTIVE',
+          ])
+          .order('created_at', { ascending: false })
+          .limit(20);
+
+        const dbActiveIds = new Set((dbActive || []).map((r: any) => String(r.id)));
+        const dbActivePins = new Set(
+          (dbActive || []).map((r: any) => String(r.pin_code || r.pin || '')).filter(Boolean)
+        );
+
+        const mergedMap = new Map<string, any>();
+
+        // Solo conservar caché local que pertenezca explícitamente a este user_id y siga vigente
+        for (const r of localActive) {
+          const pinKey = String(r.pin_code || r.pin || r.id || '');
+          const ticketKey = getCleanTicketKey(r);
+
+          const isForeign = !r.user_id || r.user_id !== user.id;
+          const isAlreadyCompleted =
+            completedKeys.has(ticketKey) ||
+            (r.id && completedKeys.has(String(r.id))) ||
+            (pinKey && completedKeys.has(pinKey));
+          const isStaleDbRow =
+            !actError &&
+            Boolean(r.id && UUID_RE.test(String(r.id))) &&
+            !dbActiveIds.has(String(r.id)) &&
+            (!pinKey || !dbActivePins.has(pinKey));
+
+          if (isForeign || isAlreadyCompleted || isStaleDbRow) {
+            if (r.id || r.pin_code || r.pin) {
+              useReservations.getState().removeActiveReservation(String(r.id || r.pin_code || r.pin));
+            }
+            continue;
+          }
+
+          if (pinKey) mergedMap.set(pinKey, r);
+        }
+
+        if (dbActive) {
+          dbActive.forEach((r: any) => {
+            const pinKey = String(r.pin_code || r.pin || r.id || '');
+            if (!pinKey) return;
+            const existing = mergedMap.get(pinKey);
+            const precioUsd = Number(r.total_price || r.price_usd || existing?.price_usd || 0);
+            const tasaAplicada = Number(r.bcv_rate || existing?.tasa || tasa || 0);
+            mergedMap.set(pinKey, {
+              ...existing,
+              ...r,
+              id: r.id || existing?.id,
+              user_id: user.id,
+              pin: r.pin_code || r.pin || existing?.pin || '0000',
+              product_name: r.product_name || existing?.product_name || 'Producto Apartado',
+              price_usd: precioUsd,
+              price_ves: tasaAplicada > 0 ? Number((precioUsd * tasaAplicada).toFixed(2)) : 0,
+            });
+          });
+        }
+
+        setActiveList(Array.from(mergedMap.values()));
+        return;
       }
 
+      // Modo invitado (sin sesión): cargar solo reservas locales sin user_id ajeno
+      if (typeof window !== 'undefined') {
+        const localScore = localStorage.getItem('aura_trust_score');
+        if (localScore) setTrustScore(Number(localScore) || 100);
+        setCompletedTickets(getCleanCompletedTickets());
+      }
+
+      const guestLocal = localActive.filter((r) => !r.user_id);
       const phoneSaved =
         typeof window !== 'undefined'
           ? (localStorage.getItem('aura_customer_phone') || '').trim()
           : '';
 
-      // GUARDIA DE PRIVACIDAD: sin usuario autenticado ni teléfono propio, nunca consultar reservations
-      if (!user?.id && !phoneSaved) {
-        setActiveList(localActive);
+      if (!phoneSaved) {
+        setActiveList(guestLocal);
         return;
       }
 
-      // 1. Compras completadas propias
-      let compQuery = supabase
+      const { data: dbGuestActive } = await supabase
         .from('reservations')
         .select('*')
-        .in('status', ['completed', 'completada', 'COMPLETED_IN_STORE']);
-
-      if (user?.id && phoneSaved) {
-        compQuery = compQuery.or(`user_id.eq.${user.id},customer_phone.ilike.%${phoneSaved}%`);
-      } else if (user?.id) {
-        compQuery = compQuery.eq('user_id', user.id);
-      } else {
-        compQuery = compQuery.ilike('customer_phone', `%${phoneSaved}%`);
-      }
-
-      const { data: dbCompleted } = await compQuery
-        .order('created_at', { ascending: false })
-        .limit(25);
-
-      if (dbCompleted && dbCompleted.length > 0) {
-        setCompletedTickets((prev) => {
-          const seen = new Set<string>();
-          const clean: any[] = [];
-          const candidateList = [
-            ...(Array.isArray(prev) ? prev : []),
-            ...(Array.isArray(dbCompleted) ? dbCompleted : []),
-          ];
-
-          for (const item of candidateList) {
-            if (!item) continue;
-            const key = getCleanTicketKey(item);
-            if (!key || seen.has(key)) continue;
-            seen.add(key);
-
-            const rawPin = String(item.pin_code || item.pin || '').replace(/[^0-9]/g, '');
-            const cleanPin =
-              rawPin.length >= 4 ? rawPin.slice(-4) : item.pin || item.pin_code || '0000';
-
-            clean.push({
-              ...item,
-              pin: cleanPin,
-              pin_code: cleanPin,
-              product_name: item.product_name || 'Producto Retirado',
-            });
-          }
-
-          if (typeof window !== 'undefined') {
-            localStorage.setItem('aura_completed_tickets', JSON.stringify(clean.slice(0, 25)));
-          }
-          return clean;
-        });
-      }
-
-      // 2. Pases activos propios
-      let actQuery = supabase
-        .from('reservations')
-        .select('*')
+        .is('user_id', null)
+        .ilike('customer_phone', `%${phoneSaved}%`)
         .in('status', [
           'pending',
           'pendiente',
@@ -148,49 +229,31 @@ export default function PasesMode({ onOpenWallet, onExploreRadar, tasa = 0 }: Pr
           'PENDING_STOCK_CHECK',
           'STOCK_VERIFIED',
           'QR_ACTIVE',
-        ]);
-
-      if (user?.id && phoneSaved) {
-        actQuery = actQuery.or(`user_id.eq.${user.id},customer_phone.ilike.%${phoneSaved}%`);
-      } else if (user?.id) {
-        actQuery = actQuery.eq('user_id', user.id);
-      } else {
-        actQuery = actQuery.ilike('customer_phone', `%${phoneSaved}%`);
-      }
-
-      const { data: dbActive } = await actQuery
+        ])
         .order('created_at', { ascending: false })
         .limit(20);
 
-      const mergedMap = new Map<string, any>();
-      localActive.forEach((r) => {
-        const pinKey = r.pin_code || r.pin || r.id;
-        if (pinKey) mergedMap.set(pinKey, r);
+      const guestMap = new Map<string, any>();
+      guestLocal.forEach((r) => {
+        const pinKey = String(r.pin_code || r.pin || r.id || '');
+        if (pinKey) guestMap.set(pinKey, r);
       });
-
-      if (dbActive) {
-        dbActive.forEach((r: any) => {
-          const pinKey = r.pin_code || r.pin || r.id;
-          if (pinKey) {
-            const existing = mergedMap.get(pinKey);
-            const precioUsd = Number(r.total_price || r.price_usd || existing?.price_usd || 0);
-            const tasaAplicada = Number(r.bcv_rate || existing?.tasa || tasa || 0);
-            mergedMap.set(pinKey, {
-              ...existing,
-              ...r,
-              id: r.id || existing?.id,
-              pin: r.pin_code || r.pin || existing?.pin || '0000',
-              product_name: r.product_name || existing?.product_name || 'Producto Apartado',
-              price_usd: precioUsd,
-              price_ves: tasaAplicada > 0 ? Number((precioUsd * tasaAplicada).toFixed(2)) : 0,
-            });
-          }
+      (dbGuestActive || []).forEach((r: any) => {
+        const pinKey = String(r.pin_code || r.pin || r.id || '');
+        if (!pinKey) return;
+        const precioUsd = Number(r.total_price || r.price_usd || 0);
+        const tasaAplicada = Number(r.bcv_rate || tasa || 0);
+        guestMap.set(pinKey, {
+          ...r,
+          pin: r.pin_code || r.pin || '0000',
+          product_name: r.product_name || 'Producto Apartado',
+          price_usd: precioUsd,
+          price_ves: tasaAplicada > 0 ? Number((precioUsd * tasaAplicada).toFixed(2)) : 0,
         });
-      }
-
-      setActiveList(Array.from(mergedMap.values()));
+      });
+      setActiveList(Array.from(guestMap.values()));
     } catch {
-      setActiveList(localActive);
+      setActiveList([]);
     }
   }, [tasa]);
 
