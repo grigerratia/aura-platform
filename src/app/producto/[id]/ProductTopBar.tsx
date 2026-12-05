@@ -1,0 +1,37 @@
+'use client';
+
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { ArrowLeft } from 'lucide-react';
+
+interface Props {
+  tasa: number;
+}
+
+export default function ProductTopBar({ tasa }: Props) {
+  const router = useRouter();
+
+  return (
+    <header className="pdp-bar">
+      <div className="pdp-bar__inner">
+        <div className="pdp-bar__left">
+          <button
+            type="button"
+            onClick={() => router.back()}
+            aria-label="Volver"
+            className="ui-icon-btn"
+          >
+            <ArrowLeft size={17} />
+          </button>
+
+          <Link href="/" className="pdp-bar__brand">
+            <span className="pdp-bar__logo">A</span>
+            <span>AURA</span>
+          </Link>
+        </div>
+
+        <span className="pdp-bar__bcv">BCV Bs. {tasa.toFixed(2)}</span>
+      </div>
+    </header>
+  );
+}

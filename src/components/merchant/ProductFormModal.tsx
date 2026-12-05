@@ -22,6 +22,7 @@ export interface DashboardProductFormData {
   description: string;
   brand: string;
   imageUrl: string;
+  gallery?: string[];
   category: string;
   subcategory: string;
   category_archetype: CategoryArchetype;
@@ -72,7 +73,28 @@ export default function ProductFormModal({
   onSubmit,
   onClose,
 }: Props) {
+  const [urlExtra, setUrlExtra] = React.useState('');
   if (!isOpen) return null;
+
+  const fotosActuales = Array.from(
+    new Set([formData.imageUrl, ...(formData.gallery || [])].filter((u): u is string => Boolean(u && u.trim())))
+  ).slice(0, 5);
+
+  const aplicarFotos = (lista: string[]) => {
+    const limpia = lista.filter((u) => Boolean(u && u.trim())).slice(0, 5);
+    setFormData((prev) => ({
+      ...prev,
+      imageUrl: limpia[0] || '',
+      gallery: limpia,
+    }));
+  };
+
+  const agregarUrlManual = () => {
+    const u = urlExtra.trim();
+    if (!u || fotosActuales.length >= 5) return;
+    aplicarFotos([...fotosActuales, u]);
+    setUrlExtra('');
+  };
 
   const currentCatDef =
     AURA_OFFICIAL_CATEGORIES.find(
@@ -97,58 +119,107 @@ export default function ProductFormModal({
         </div>
 
         <form onSubmit={onSubmit} className="aura-pform__body">
-          {/* Foto */}
+          {/* Fotos (hasta 5) */}
           <div className="aura-pform__group">
             <div className="aura-pform__group-head">
               <span className="aura-pform__group-title">
                 <Camera size={13} className="aura-text-emerald" />
-                Foto
+                Fotos ({fotosActuales.length}/5)
               </span>
-              {formData.imageUrl && (
+              {fotosActuales.length > 0 && (
                 <button
                   type="button"
-                  onClick={() => setFormData({ ...formData, imageUrl: '' })}
+                  onClick={() => aplicarFotos([])}
                   className="aura-pform__link-danger"
                 >
-                  Quitar foto
+                  Quitar todas
                 </button>
               )}
             </div>
 
-            {formData.imageUrl ? (
-              <div className="aura-pform__preview">
-                <img src={formData.imageUrl} alt="Vista previa" />
+            {fotosActuales.length > 0 && (
+              <div className="aura-pform__gallery">
+                {fotosActuales.map((url, idx) => (
+                  <div
+                    key={`${url}-${idx}`}
+                    className={`aura-pform__thumb ${idx === 0 ? 'aura-pform__thumb--main' : ''}`}
+                  >
+                    <img
+                      src={url}
+                      alt={`Foto ${idx + 1}`}
+                      title={idx === 0 ? 'Portada principal' : 'Clic para usar como portada'}
+                      onClick={() => {
+                        if (idx === 0) return;
+                        const reordenada = [url, ...fotosActuales.filter((_, i) => i !== idx)];
+                        aplicarFotos(reordenada);
+                      }}
+                    />
+                    {idx === 0 && <span className="aura-pform__thumb-tag">Portada</span>}
+                    <button
+                      type="button"
+                      aria-label="Eliminar foto"
+                      onClick={() => aplicarFotos(fotosActuales.filter((_, i) => i !== idx))}
+                      className="aura-pform__thumb-del"
+                    >
+                      <X size={11} />
+                    </button>
+                  </div>
+                ))}
               </div>
-            ) : (
-              <label className="aura-pform__upload">
-                {uploadingImage ? (
-                  <>
-                    <Loader2 size={15} className="aura-pform__spin" />
-                    <span>Subiendo imagen...</span>
-                  </>
-                ) : (
-                  <>
-                    <Upload size={15} className="aura-text-emerald" />
-                    <span>Subir foto desde dispositivo</span>
-                  </>
-                )}
-                <input
-                  type="file"
-                  accept="image/*"
-                  disabled={uploadingImage}
-                  onChange={onImageUpload}
-                  className="aura-pform__file-hidden"
-                />
-              </label>
             )}
 
-            <input
-              type="url"
-              placeholder="O pega el enlace de imagen (https://...)"
-              value={formData.imageUrl}
-              onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value })}
-              className="aura-pform__input"
-            />
+            {fotosActuales.length < 5 && (
+              <>
+                <label className="aura-pform__upload">
+                  {uploadingImage ? (
+                    <>
+                      <Loader2 size={15} className="aura-pform__spin" />
+                      <span>Subiendo imágenes...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Upload size={15} className="aura-text-emerald" />
+                      <span>
+                        {fotosActuales.length === 0
+                          ? 'Subir fotos desde dispositivo (hasta 5)'
+                          : `Agregar más fotos (${5 - fotosActuales.length} disponibles)`}
+                      </span>
+                    </>
+                  )}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    disabled={uploadingImage}
+                    onChange={onImageUpload}
+                    className="aura-pform__file-hidden"
+                  />
+                </label>
+
+                <div className="aura-pform__url-row">
+                  <input
+                    type="url"
+                    placeholder="O pega enlace de imagen (https://...)"
+                    value={urlExtra}
+                    onChange={(e) => setUrlExtra(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        agregarUrlManual();
+                      }
+                    }}
+                    className="aura-pform__input"
+                  />
+                  <button
+                    type="button"
+                    onClick={agregarUrlManual}
+                    className="aura-pform__url-add"
+                  >
+                    Añadir
+                  </button>
+                </div>
+              </>
+            )}
           </div>
 
           {/* Categoría */}

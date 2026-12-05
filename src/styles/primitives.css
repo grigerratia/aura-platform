@@ -1,0 +1,211 @@
+/* ==========================================================================
+   AURA DESIGN SYSTEM — PRIMITIVAS REUTILIZABLES (CSS PURO)
+   ========================================================================== */
+
+.aura-light {
+  background: var(--aura-bg);
+  color: var(--aura-ink);
+  color-scheme: light;
+}
+
+/* Botones unificados */
+.ui-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 100%;
+  height: 48px;
+  padding: 0 1.25rem;
+  border-radius: var(--aura-radius-md);
+  border: 1px solid transparent;
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background 0.16s var(--aura-ease), transform 0.12s var(--aura-ease),
+    box-shadow 0.16s var(--aura-ease), border-color 0.16s var(--aura-ease);
+}
+
+.ui-btn:active {
+  transform: scale(0.99);
+}
+
+.ui-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.ui-btn--aurora {
+  background: var(--aura-primary);
+  color: #ffffff;
+  box-shadow: 0 6px 20px rgba(13, 148, 136, 0.22);
+}
+
+.ui-btn--aurora:hover:not(:disabled) {
+  background: var(--aura-primary-hover);
+}
+
+.ui-btn--manada {
+  background: var(--aura-manada);
+  color: #ffffff;
+  box-shadow: 0 6px 20px rgba(109, 40, 217, 0.24);
+}
+
+.ui-btn--manada:hover:not(:disabled) {
+  background: var(--aura-manada-hover);
+}
+
+.ui-btn--unlock {
+  background: var(--aura-gradient);
+  color: #ffffff;
+  box-shadow: 0 8px 24px rgba(13, 148, 136, 0.24);
+}
+
+.ui-btn--unlock:hover:not(:disabled) {
+  filter: brightness(1.05);
+}
+
+.ui-btn--amber {
+  background: var(--aura-amber);
+  color: #ffffff;
+}
+
+.ui-btn--ghost {
+  background: transparent;
+  color: var(--aura-ink-secondary);
+  border-color: var(--aura-line-strong);
+}
+
+.ui-btn--ghost:hover:not(:disabled) {
+  background: var(--aura-bg-soft);
+  color: var(--aura-ink);
+}
+
+/* Botón icono limpio */
+.ui-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: var(--aura-radius-pill);
+  border: 1px solid var(--aura-line);
+  background: var(--aura-surface);
+  color: var(--aura-ink);
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+}
+
+.ui-icon-btn:hover {
+  background: var(--aura-bg-soft);
+  border-color: var(--aura-line-strong);
+}
+
+/* Indicador de estado sin caja pesada */
+.ui-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--aura-ink-secondary);
+}
+
+.ui-status__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.ui-status--ok .ui-status__dot {
+  background: #10b981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18);
+}
+
+.ui-status--low .ui-status__dot {
+  background: #f59e0b;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.18);
+}
+
+.ui-status--out .ui-status__dot {
+  background: #f43f5e;
+  box-shadow: 0 0 0 3px rgba(244, 63, 94, 0.18);
+}
+
+/* Chips minimalistas */
+.ui-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.42rem 0.85rem;
+  border-radius: var(--aura-radius-pill);
+  background: var(--aura-bg-soft);
+  border: 1px solid transparent;
+  color: var(--aura-ink-secondary);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+/* Selector segmentado (Manada / Individual) */
+.ui-segment {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.35rem;
+  padding: 0.3rem;
+  border-radius: var(--aura-radius-md);
+  background: var(--aura-bg-soft);
+}
+
+.ui-segment__btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.12rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 11px;
+  border: none;
+  background: transparent;
+  color: var(--aura-ink-muted);
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.16s var(--aura-ease), color 0.16s var(--aura-ease),
+    box-shadow 0.16s var(--aura-ease);
+}
+
+.ui-segment__btn--active {
+  background: var(--aura-surface);
+  color: var(--aura-ink);
+  box-shadow: var(--aura-shadow-sm);
+}
+
+.ui-segment__btn--manada.ui-segment__btn--active {
+  color: var(--aura-manada);
+}
+
+.ui-segment__label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.ui-segment__price {
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: var(--aura-ink);
+}
+
+.ui-segment__btn--manada.ui-segment__btn--active .ui-segment__price {
+  color: var(--aura-manada);
+}
+
+/* Divisor hairline */
+.ui-divider {
+  height: 1px;
+  width: 100%;
+  background: var(--aura-line);
+  border: 0;
+  margin: 0;
+}

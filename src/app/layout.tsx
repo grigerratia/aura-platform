@@ -1,6 +1,8 @@
 import { FeedbackProvider } from '@/components/ui/FeedbackProvider';
 import type { Metadata } from "next";
 import "./globals.css";
+import "@/styles/tokens.css";
+import "@/styles/primitives.css";
 
 export const metadata: Metadata = {
   title: "Aura",

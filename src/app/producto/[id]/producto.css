@@ -1,0 +1,561 @@
+.pdp {
+  min-height: 100vh;
+  background: var(--aura-bg);
+  color: var(--aura-ink);
+}
+
+/* Barra superior limpia y translúcida */
+.pdp-bar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  height: 60px;
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--aura-line);
+}
+
+.pdp-bar__inner {
+  max-width: 1120px;
+  height: 100%;
+  margin: 0 auto;
+  padding: 0 1.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.pdp-bar__left {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.pdp-bar__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  text-decoration: none;
+  color: var(--aura-ink);
+  font-weight: 900;
+  font-size: 0.95rem;
+  letter-spacing: 0.06em;
+}
+
+.pdp-bar__logo {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  background: var(--aura-gradient);
+  color: #ffffff;
+  font-size: 0.8rem;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pdp-bar__bcv {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--aura-ink-muted);
+  white-space: nowrap;
+}
+
+/* Contenedor editorial */
+.pdp-main {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem 4.5rem;
+}
+
+.pdp-crumb {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  font-size: 0.76rem;
+  color: var(--aura-ink-faint);
+  margin-bottom: 1.5rem;
+}
+
+.pdp-crumb a {
+  color: var(--aura-ink-muted);
+  text-decoration: none;
+}
+
+.pdp-crumb a:hover {
+  color: var(--aura-primary);
+}
+
+.pdp-crumb__current {
+  color: var(--aura-ink-secondary);
+  font-weight: 600;
+}
+
+/* Layout de 2 columnas */
+.pdp-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 2rem;
+  align-items: start;
+}
+
+@media (min-width: 860px) {
+  .pdp-grid {
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+    gap: 3.5rem;
+  }
+
+  .pdp-gallery {
+    position: sticky;
+    top: 84px;
+  }
+}
+
+/* Galería minimalista sin bordes pesados */
+.pdp-gallery {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.pdp-gallery__stage {
+  position: relative;
+  aspect-ratio: 4 / 4;
+  max-height: 540px;
+  width: 100%;
+  border-radius: var(--aura-radius-lg);
+  background: var(--aura-bg-soft);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+}
+
+.pdp-gallery__img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.pdp-gallery__placeholder {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--aura-ink-faint);
+}
+
+.pdp-gallery__badge {
+  position: absolute;
+  top: 1rem;
+  left: 1rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.32rem 0.72rem;
+  border-radius: var(--aura-radius-pill);
+  background: var(--aura-flash);
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.pdp-gallery__count {
+  position: absolute;
+  bottom: 0.85rem;
+  right: 0.85rem;
+  padding: 0.25rem 0.6rem;
+  border-radius: var(--aura-radius-pill);
+  background: rgba(15, 23, 42, 0.65);
+  color: #ffffff;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.pdp-gallery__thumbs {
+  display: flex;
+  gap: 0.6rem;
+  overflow-x: auto;
+  padding-bottom: 0.2rem;
+}
+
+.pdp-gallery__thumb {
+  width: 68px;
+  height: 68px;
+  flex-shrink: 0;
+  padding: 0;
+  border-radius: var(--aura-radius-sm);
+  overflow: hidden;
+  background: var(--aura-bg-soft);
+  border: 2px solid transparent;
+  cursor: pointer;
+  opacity: 0.7;
+  transition: opacity 0.15s ease, border-color 0.15s ease;
+}
+
+.pdp-gallery__thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.pdp-gallery__thumb:hover {
+  opacity: 1;
+}
+
+.pdp-gallery__thumb--active {
+  opacity: 1;
+  border-color: var(--aura-primary);
+}
+
+/* Columna derecha: pura tipografía, aire y líneas finas */
+.pdp-info {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.pdp-head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.pdp-head__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.8rem;
+}
+
+.pdp-head__store {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--aura-primary);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.pdp-head__store:hover {
+  text-decoration: underline;
+}
+
+.pdp-head__loc {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--aura-ink-muted);
+  font-size: 0.76rem;
+}
+
+.pdp-title {
+  margin: 0;
+  font-size: 1.85rem;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+  color: var(--aura-ink);
+}
+
+@media (min-width: 640px) {
+  .pdp-title {
+    font-size: 2.2rem;
+  }
+}
+
+/* Panel de compra unificado (sin cajas anidadas) */
+.pdp-buy {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+}
+
+.pdp-price {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.pdp-price__row {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.pdp-price__main {
+  font-size: 2.35rem;
+  font-weight: 900;
+  letter-spacing: -0.035em;
+  line-height: 1;
+  color: var(--aura-ink);
+}
+
+.pdp-price__main--manada {
+  color: var(--aura-manada);
+}
+
+.pdp-price__unit {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--aura-ink-muted);
+}
+
+.pdp-price__old {
+  font-size: 1rem;
+  color: var(--aura-ink-faint);
+  text-decoration: line-through;
+}
+
+.pdp-price__pill {
+  padding: 0.2rem 0.55rem;
+  border-radius: var(--aura-radius-pill);
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.pdp-price__pill--manada {
+  background: var(--aura-manada-soft);
+  color: var(--aura-manada);
+}
+
+.pdp-price__pill--flash {
+  background: var(--aura-flash-soft);
+  color: var(--aura-flash);
+}
+
+.pdp-price__ves {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--aura-ink-muted);
+}
+
+/* Progreso de Manada limpio (sin borde duro) */
+.pdp-manada-live {
+  background: var(--aura-manada-soft);
+  border-radius: var(--aura-radius-md);
+  padding: 0.95rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.pdp-manada-live__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--aura-manada-ink);
+}
+
+.pdp-manada-live__state {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--aura-primary);
+}
+
+.pdp-manada-bar {
+  width: 100%;
+  height: 7px;
+  border-radius: var(--aura-radius-pill);
+  background: rgba(109, 40, 217, 0.14);
+  overflow: hidden;
+}
+
+.pdp-manada-bar__fill {
+  height: 100%;
+  border-radius: var(--aura-radius-pill);
+  background: var(--aura-gradient);
+  transition: width 0.3s var(--aura-ease);
+}
+
+.pdp-manada-live__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.74rem;
+  color: var(--aura-ink-secondary);
+}
+
+.pdp-avatars {
+  display: inline-flex;
+  align-items: center;
+}
+
+.pdp-avatar {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--aura-manada);
+  color: #ffffff;
+  font-size: 0.62rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--aura-manada-soft);
+  margin-left: -6px;
+}
+
+.pdp-avatar:first-child {
+  margin-left: 0;
+}
+
+.pdp-trust-note {
+  margin: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--aura-ink-muted);
+}
+
+.pdp-trust-note svg {
+  color: var(--aura-primary);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+/* Secciones editoriales */
+.pdp-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.pdp-section__title {
+  margin: 0;
+  font-size: 0.76rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--aura-ink-muted);
+}
+
+.pdp-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.pdp-desc {
+  margin: 0;
+  font-size: 0.94rem;
+  line-height: 1.68;
+  color: var(--aura-ink-secondary);
+  white-space: pre-wrap;
+}
+
+/* Ficha técnica minimalista (2 columnas sin bordes) */
+.pdp-specs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem 1.25rem;
+}
+
+.pdp-spec__k {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--aura-ink-muted);
+}
+
+.pdp-spec__v {
+  display: block;
+  margin-top: 0.12rem;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--aura-ink);
+}
+
+/* Tienda al pie (una fila limpia, no otra caja pesada) */
+.pdp-store {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.pdp-store__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+}
+
+.pdp-store__id {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.pdp-store__avatar {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: var(--aura-gradient-soft);
+  color: var(--aura-primary-ink);
+  font-weight: 800;
+  font-size: 0.95rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.pdp-store__name {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--aura-ink);
+}
+
+.pdp-store__loc {
+  margin: 0.1rem 0 0;
+  font-size: 0.78rem;
+  color: var(--aura-ink-muted);
+}
+
+.pdp-store__link {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--aura-primary);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.pdp-store__link:hover {
+  text-decoration: underline;
+}
+
+.pdp-store__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.pdp-store__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--aura-ink-secondary);
+  background: var(--aura-bg-soft);
+  padding: 0.28rem 0.65rem;
+  border-radius: var(--aura-radius-pill);
+}
+
+.pdp-store__badge svg {
+  color: var(--aura-primary);
+}

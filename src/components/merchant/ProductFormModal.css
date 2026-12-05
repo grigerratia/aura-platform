@@ -292,3 +292,87 @@
 
 .aura-pform__spin { animation: auraPFormSpin 1s linear infinite; color: #34d399; }
 @keyframes auraPFormSpin { to { transform: rotate(360deg); } }
+
+/* ===== GALERÍA MULTI-FOTO (HASTA 5 IMÁGENES) ===== */
+.aura-pform__gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(74px, 1fr));
+  gap: 0.5rem;
+}
+
+.aura-pform__thumb {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #060a14;
+  border: 1.5px solid rgba(255, 255, 255, 0.1);
+}
+
+.aura-pform__thumb--main {
+  border-color: #10b981;
+}
+
+.aura-pform__thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  cursor: pointer;
+}
+
+.aura-pform__thumb-tag {
+  position: absolute;
+  left: 4px;
+  bottom: 4px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgba(16, 185, 129, 0.92);
+  color: #04120e;
+  font-size: 0.58rem;
+  font-weight: 800;
+  pointer-events: none;
+}
+
+.aura-pform__thumb-del {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(15, 23, 42, 0.82);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.aura-pform__thumb-del:hover {
+  background: #e11d48;
+}
+
+.aura-pform__url-row {
+  display: flex;
+  gap: 0.45rem;
+}
+
+.aura-pform__url-add {
+  flex-shrink: 0;
+  padding: 0 0.85rem;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06);
+  color: #f8fafc;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.aura-pform__url-add:hover {
+  background: rgba(16, 185, 129, 0.2);
+  border-color: rgba(16, 185, 129, 0.4);
+}

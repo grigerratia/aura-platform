@@ -70,6 +70,7 @@ export default function OwnerDashboard() {
     description: string;
     brand: string;
     imageUrl: string;
+    gallery?: string[];
     category: string;
     subcategory: string;
     category_archetype: CategoryArchetype;
@@ -100,6 +101,7 @@ export default function OwnerDashboard() {
     description: '',
     brand: '',
     imageUrl: '',
+      gallery: [],
     category: 'Moda',
     subcategory: 'Calzado',
     category_archetype: 'RETAIL_STANDARD',
@@ -717,58 +719,80 @@ export default function OwnerDashboard() {
     }
   };
 
-  // Subir imagen a Supabase Storage
+  // Subir una o varias imágenes a Supabase Storage (máx. 5 por producto)
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
 
-    if (!file.type.startsWith('image/')) {
-      toast.error('Selecciona una imagen válida (JPG, PNG, WebP).');
+    const existentes = Array.from(
+      new Set([formData.imageUrl, ...(formData.gallery || [])].filter((u): u is string => Boolean(u && u.trim())))
+    );
+    const espacio = Math.max(0, 5 - existentes.length);
+    if (espacio === 0) {
+      toast.error('Máximo 5 fotos por producto.');
       return;
     }
 
-    if (file.size > 8 * 1024 * 1024) {
-      toast.error('La imagen no debe superar los 8MB.');
-      return;
-    }
-
-    // Vista previa inmediata para el usuario
-    const localPreviewUrl = URL.createObjectURL(file);
-    setFormData(prev => ({ ...prev, imageUrl: localPreviewUrl }));
-
+    const seleccionados = files.slice(0, espacio);
     setUploadingImage(true);
     try {
-      // Refrescar sesión para asegurar token activo
       await supabase.auth.getSession();
+      const nuevasUrls: string[] = [];
 
-      const fileExt = file.name.split('.').pop() || 'jpg';
-      const cleanFileName = `${storeId || 'tienda'}/${Date.now()}-${Math.random().toString(36).substring(2, 8)}.${fileExt}`;
+      for (const file of seleccionados) {
+        if (!file.type.startsWith('image/')) {
+          toast.error(`"${file.name}" no es una imagen válida.`);
+          continue;
+        }
+        if (file.size > 8 * 1024 * 1024) {
+          toast.error(`"${file.name}" supera los 8MB.`);
+          continue;
+        }
 
-      const { data, error } = await supabase.storage
-        .from('product-images')
-        .upload(cleanFileName, file, {
-          contentType: file.type || 'image/jpeg',
-          cacheControl: '3600',
-          upsert: false
-        });
+        const fileExt = file.name.split('.').pop() || 'jpg';
+        const cleanFileName = `${storeId || 'tienda'}/${Date.now()}-${Math.random().toString(36).substring(2, 8)}.${fileExt}`;
 
-      if (error) {
-        console.error('Error al subir imagen a Storage:', error);
-        toast.error(`No se pudo subir la imagen (${error.message || 'error de permisos'}). Puedes pegar el enlace directo.`);
-        return;
+        const { data, error } = await supabase.storage
+          .from('product-images')
+          .upload(cleanFileName, file, {
+            contentType: file.type || 'image/jpeg',
+            cacheControl: '3600',
+            upsert: false,
+          });
+
+        if (error) {
+          console.error('Error al subir imagen a Storage:', error);
+          toast.error(`No se pudo subir "${file.name}" (${error.message || 'permisos'}).`);
+          continue;
+        }
+
+        const { data: publicData } = supabase.storage
+          .from('product-images')
+          .getPublicUrl(data.path);
+
+        if (publicData?.publicUrl) {
+          nuevasUrls.push(publicData.publicUrl);
+        }
       }
 
-      const { data: publicData } = supabase.storage
-        .from('product-images')
-        .getPublicUrl(data.path);
-
-      if (publicData?.publicUrl) {
-        setFormData(prev => ({ ...prev, imageUrl: publicData.publicUrl }));
+      if (nuevasUrls.length > 0) {
+        setFormData((prev) => {
+          const prevFotos = Array.from(
+            new Set([prev.imageUrl, ...(prev.gallery || [])].filter((u): u is string => Boolean(u && u.trim())))
+          );
+          const combinadas = [...prevFotos, ...nuevasUrls].slice(0, 5);
+          return {
+            ...prev,
+            imageUrl: combinadas[0] || '',
+            gallery: combinadas,
+          };
+        });
       }
     } catch (err: any) {
-      toast.error('Error al procesar la imagen: ' + (err.message || 'desconocido'));
+      toast.error('Error al procesar las imágenes: ' + (err.message || 'desconocido'));
     } finally {
       setUploadingImage(false);
+      e.target.value = '';
     }
   };
 
@@ -830,6 +854,12 @@ export default function OwnerDashboard() {
       specsPayload.wholesale_min_units = wholesaleMinUnits;
       if (wholesalePriceNum) specsPayload.wholesale_price_usd = wholesalePriceNum;
       specsPayload.has_discount = hasDiscount;
+      const cleanGallery = Array.from(
+        new Set([formData.imageUrl, ...(formData.gallery || [])].filter((u): u is string => Boolean(u && u.trim())))
+      ).slice(0, 5);
+      if (cleanGallery.length > 0) {
+        specsPayload.gallery = cleanGallery;
+      }
 
       const finalStock = Number(formData.stock) > 0 
         ? Number(formData.stock) 
@@ -950,6 +980,7 @@ export default function OwnerDashboard() {
         description: '',
         brand: '',
         imageUrl: '',
+      gallery: [],
         category: 'Moda',
         subcategory: 'Calzado',
         category_archetype: 'RETAIL_STANDARD',
@@ -997,7 +1028,7 @@ export default function OwnerDashboard() {
     let spec1Val = '';
     let spec2Val = '';
     if (p.specs && typeof p.specs === 'object') {
-      const keys = Object.keys(p.specs).filter(k => !k.startsWith('is_') && !k.startsWith('has_') && !k.includes('wholesale'));
+      const keys = Object.keys(p.specs).filter(k => k !== 'gallery' && !k.startsWith('is_') && !k.startsWith('has_') && !k.includes('wholesale'));
       if (keys[0]) spec1Val = p.specs[keys[0]] || '';
       if (keys[1]) spec2Val = p.specs[keys[1]] || '';
     }
@@ -1014,7 +1045,10 @@ export default function OwnerDashboard() {
       name: p.name || '',
       description: p.description || '',
       brand: p.brand || '',
-      imageUrl: p.imageUrl || p.image_url || '',
+      imageUrl: p.imageUrl || p.image_url || (Array.isArray(p.specs?.gallery) ? p.specs.gallery[0] : '') || '',
+      gallery: Array.from(
+        new Set([p.imageUrl, p.image_url, ...(Array.isArray(p.specs?.gallery) ? p.specs.gallery : [])].filter((u): u is string => Boolean(u && u.trim())))
+      ).slice(0, 5),
       category: p.category || 'Moda',
       subcategory: p.subcategory || '',
       category_archetype: p.archetype || p.category_archetype || 'RETAIL_STANDARD',
