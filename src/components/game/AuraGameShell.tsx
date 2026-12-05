@@ -485,6 +485,10 @@ export default function AuraGameShell({
         stores={storesList}
         tasa={initialTasa}
         onGoToPases={() => setActiveMode('pases')}
+        onOpenManada={(groupId) => {
+          setManadaDeepLinkId(groupId);
+          setActiveMode('manadas');
+        }}
       />
       <WaitlistNotificationListener
         onOpenRestockedProduct={(productoRepuesto) => {

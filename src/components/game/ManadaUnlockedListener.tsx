@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Sparkles, Ticket, X, ArrowRight } from 'lucide-react';
+import { Sparkles, Ticket, Lock, X, ArrowRight } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { Store, Reservation } from '@/types';
 import { useGameSound } from '@/hooks/useGameSound';
@@ -10,6 +10,7 @@ import { useReservations } from '@/store/useReservations';
 
 interface AvisoManadaLista {
   id: string;
+  groupId: string;
   pinCode: string;
   productName: string;
   storeName: string;
@@ -22,9 +23,15 @@ interface Props {
   stores: Store[];
   tasa: number;
   onGoToPases: () => void;
+  onOpenManada?: (groupId: string) => void;
 }
 
-export default function ManadaUnlockedListener({ stores, tasa, onGoToPases }: Props) {
+export default function ManadaUnlockedListener({
+  stores,
+  tasa,
+  onGoToPases,
+  onOpenManada,
+}: Props) {
   const { playAlertChime, playTap } = useGameSound();
   const { setActiveReservation } = useReservations();
   const [aviso, setAviso] = useState<AvisoManadaLista | null>(null);
@@ -73,6 +80,7 @@ export default function ManadaUnlockedListener({ stores, tasa, onGoToPases }: Pr
             const totalUsd = Number(
               (Number(grupo.wholesale_price_usd || 0) * Number(nuevo.units_requested || 1)).toFixed(2)
             );
+
             let pendingFee = 0;
             if (nuevo.reservation_id) {
               const { data: resCheck } = await supabase
@@ -80,14 +88,20 @@ export default function ManadaUnlockedListener({ stores, tasa, onGoToPases }: Pr
                 .select('unlock_fee_usd, aura_fee_status')
                 .eq('id', nuevo.reservation_id)
                 .maybeSingle();
-              if (resCheck && Number(resCheck.unlock_fee_usd || 0) > 0 && resCheck.aura_fee_status !== 'paid') {
+              if (
+                resCheck &&
+                Number(resCheck.unlock_fee_usd || 0) > 0 &&
+                resCheck.aura_fee_status !== 'paid'
+              ) {
                 pendingFee = Number(resCheck.unlock_fee_usd);
               }
             }
+
             if (pendingFee > 0) {
               playAlertChime();
               setAviso({
                 id: nuevo.id,
+                groupId: grupo.id,
                 pinCode: '',
                 productName: grupo.product_name,
                 storeName: nombreTienda,
@@ -132,6 +146,7 @@ export default function ManadaUnlockedListener({ stores, tasa, onGoToPases }: Pr
 
             setAviso({
               id: nuevo.id,
+              groupId: grupo.id,
               pinCode: nuevo.pin_code,
               productName: grupo.product_name,
               storeName: nombreTienda,
@@ -150,6 +165,8 @@ export default function ManadaUnlockedListener({ stores, tasa, onGoToPases }: Pr
 
   if (!aviso) return null;
 
+  const requierePago = Boolean(aviso.pendingAuraFee && aviso.pendingAuraFee > 0);
+
   return (
     <AnimatePresence>
       <motion.div
@@ -157,7 +174,7 @@ export default function ManadaUnlockedListener({ stores, tasa, onGoToPases }: Pr
         initial={{ opacity: 0, y: -24, scale: 0.96 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: -20, scale: 0.96 }}
-        className="fixed top-20 left-1/2 -translate-x-1/2 z-50 w-[94%] max-w-md select-none"
+        className="fixed top-20 left-1/2 -translate-x-1/2 z-[9990] w-[94%] max-w-md select-none"
       >
         <div className="relative overflow-hidden rounded-2xl bg-[#050b16]/95 border border-violet-400/60 p-4 shadow-[0_16px_50px_rgba(0,0,0,0.85)] backdrop-blur-xl space-y-3">
           <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-violet-400 to-[#00ffb2]" />
@@ -169,7 +186,9 @@ export default function ManadaUnlockedListener({ stores, tasa, onGoToPases }: Pr
               </div>
               <div className="min-w-0">
                 <span className="text-[10px] font-black uppercase tracking-wider text-violet-300 block">
-                  {aviso.pendingAuraFee ? `¡Manada lista! Libera tu PIN (${aviso.pendingAuraFee.toFixed(2)} Aura)` : `¡Tu Manada se completó! • PIN #${aviso.pinCode}`}
+                  {requierePago
+                    ? `¡Manada lista! Libera tu PIN ($${aviso.pendingAuraFee!.toFixed(2)} USD)`
+                    : `¡Tu Manada se completó! • PIN #${aviso.pinCode}`}
                 </span>
                 <h4 className="text-xs sm:text-sm font-bold text-white truncate">
                   {aviso.productName}
@@ -193,14 +212,29 @@ export default function ManadaUnlockedListener({ stores, tasa, onGoToPases }: Pr
             type="button"
             onClick={() => {
               playTap();
+              const targetGroupId = aviso.groupId;
               setAviso(null);
-              onGoToPases();
+              if (requierePago && onOpenManada && targetGroupId) {
+                onOpenManada(targetGroupId);
+              } else {
+                onGoToPases();
+              }
             }}
             className="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-violet-500 via-indigo-500 to-emerald-400 text-slate-950 font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer"
           >
-            <Ticket size={14} />
-            <span>Ver mi PIN y QR en Mis Pases</span>
-            <ArrowRight size={14} />
+            {requierePago ? (
+              <>
+                <Lock size={14} />
+                <span>Liberar mi PIN (${aviso.pendingAuraFee!.toFixed(2)} USD)</span>
+                <ArrowRight size={14} />
+              </>
+            ) : (
+              <>
+                <Ticket size={14} />
+                <span>Ver mi PIN y QR en Mis Pases</span>
+                <ArrowRight size={14} />
+              </>
+            )}
           </button>
         </div>
       </motion.div>

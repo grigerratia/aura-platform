@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
 import { Product, Store } from '@/types';
 import GameControlBar from '../GameControlBar';
 import './ManadasMode.css';
@@ -62,6 +63,7 @@ export default function ManadasMode({
   initialManadaGroupId = null,
   onInitialManadaHandled,
 }: Props) {
+  const router = useRouter();
   const { playTap } = useGameSound();
   const {
     favorites: favoriteStoreIds,
@@ -126,6 +128,7 @@ export default function ManadasMode({
       ) || products.find((p) => p.id === grupo.product_id);
 
       if (prod) {
+        await recargarManadas();
         setGruposPorProducto((prev) => ({
           ...prev,
           [claveProductoManada(grupo.store_id, grupo.product_id)]: grupo,
@@ -398,7 +401,7 @@ export default function ManadasMode({
               key={product.store_product_id || `${product.id}-${product.store_id || ''}`}
               onClick={() => {
                 playTap();
-                setProductoEnModal(product);
+                router.push(`/producto/${product.id}${product.store_id ? `?store=${product.store_id}&modo=manada` : '?modo=manada'}`);
               }}
               className="aura-card"
             >

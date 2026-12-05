@@ -1,5 +1,6 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import { Product } from '@/types';
 import { useGameSound } from '@/hooks/useGameSound';
 import { Zap, Flame, Users, Sparkles, MapPin, Star, Heart, ArrowRight } from 'lucide-react';
@@ -43,7 +44,9 @@ export default function GameProductCard({
   isFavoriteStore,
   onToggleFavoriteStore,
   hideDiscounts = false,
+  onViewDetails,
 }: Props) {
+  const router = useRouter();
   const { playTap } = useGameSound();
 
   const regularPrice = product.regular_price_usd || product.price;
@@ -98,7 +101,7 @@ export default function GameProductCard({
   };
 
   const ctaLabel = hideDiscounts
-    ? 'Ver producto'
+    ? 'Apartar'
     : product.discount_percent && product.discount_percent > 0
     ? `Apartar (-${product.discount_percent}%)`
     : unlockFee > 0
@@ -109,7 +112,12 @@ export default function GameProductCard({
     <article
       onClick={() => {
         playTap();
-        onSelect(product);
+        if (onViewDetails) {
+          onViewDetails(product);
+        } else {
+          const detailUrl = `/producto/${product.id}${product.store_id ? `?store=${product.store_id}` : ''}`;
+          router.push(detailUrl);
+        }
       }}
       className="aura-card"
     >
