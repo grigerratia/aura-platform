@@ -33,16 +33,19 @@ export function getSpidiConfig(): SpidiConfig {
 }
 
 /**
- * Fases de pago independientes de una reserva:
- * - aura_fee: Pago 1, comisión de Aura (5%)
- * - store_payment: Pago 2, inicial (30%) o total (95%) para la tienda
+ * Fases de pago soportadas:
+ * - split_payment: Pago único con Split nativo (tienda + comisión Aura en 1 transacción)
+ * - aura_fee: Pago de tarifa Aura (Manadas 3% o flujo legado)
+ * - store_payment: Pago a tienda en flujo legado de 2 pasos
  */
-export type SpidiPhase = 'aura_fee' | 'store_payment';
+export type SpidiPhase = 'split_payment' | 'aura_fee' | 'store_payment';
 export type StorePaymentMode = 'deposit_30' | 'full_95';
+export type SplitPaymentMode = 'deposit_35' | 'full_100';
 
 export const AURA_FEE_RATE = 0.05;
 export const STORE_DEPOSIT_RATE = 0.3;
 export const STORE_FULL_RATE = 0.95;
+export const SPLIT_DEPOSIT_TOTAL_RATE = 0.35;
 export const MANADA_AURA_FEE_RATE = 0.03;
 
 export function computeManadaAuraFeeUsd(subtotalUsd: number): number {
@@ -50,15 +53,18 @@ export function computeManadaAuraFeeUsd(subtotalUsd: number): number {
 }
 
 export function isSpidiPhase(value: unknown): value is SpidiPhase {
-  return value === 'aura_fee' || value === 'store_payment';
+  return value === 'split_payment' || value === 'aura_fee' || value === 'store_payment';
 }
 
-/** Monto en USD que corresponde a cada fase, calculado siempre en servidor. */
 export function computePhaseAmountUsd(
   priceUsd: number,
   phase: SpidiPhase,
   storeMode: StorePaymentMode = 'deposit_30'
 ): number {
+  if (phase === 'split_payment') {
+    const mode: SplitPaymentMode = storeMode === 'full_95' ? 'full_100' : 'deposit_35';
+    return computeSplitBreakdownUsd(priceUsd, mode).totalUsd;
+  }
   const rate =
     phase === 'aura_fee'
       ? AURA_FEE_RATE
@@ -68,23 +74,86 @@ export function computePhaseAmountUsd(
   return Number((priceUsd * rate).toFixed(2));
 }
 
-/** Identificador único por sesión: PIN-1234-AURA-x1y2 / PIN-1234-TIENDA-x1y2 */
+export interface SplitBreakdownUsd {
+  mode: SplitPaymentMode;
+  totalUsd: number;
+  storeAmountUsd: number;
+  auraFeeUsd: number;
+  remainingBalanceUsd: number;
+}
+
+/**
+ * Calcula en centavos el reparto exacto para 1 solo pago con Split:
+ * - deposit_35: comprador paga 35% (30% tienda + 5% Aura), queda 65% al retirar
+ * - full_100:   comprador paga 100% (95% tienda + 5% Aura), queda $0 al retirar
+ * Garantiza siempre storeAmountUsd > 0 y storeAmountUsd < totalUsd (regla SPIDI).
+ */
+export function computeSplitBreakdownUsd(
+  priceUsd: number,
+  mode: SplitPaymentMode | StorePaymentMode = 'deposit_35'
+): SplitBreakdownUsd {
+  const normalizedMode: SplitPaymentMode =
+    mode === 'full_100' || mode === 'full_95' ? 'full_100' : 'deposit_35';
+
+  const priceCents = Math.max(100, Math.round(priceUsd * 100));
+  const rawTotalCents =
+    normalizedMode === 'full_100'
+      ? priceCents
+      : Math.round(priceCents * SPLIT_DEPOSIT_TOTAL_RATE);
+
+  // Mínimo $1.00 para permitir split válido (>= $0.50 tienda y >= $0.50 Aura)
+  const totalCents = Math.max(100, Math.min(priceCents, rawTotalCents));
+  const rawAuraCents = Math.max(50, Math.round(priceCents * AURA_FEE_RATE));
+  const auraCents = Math.max(1, Math.min(rawAuraCents, totalCents - 50));
+  const storeCents = totalCents - auraCents;
+  const remainingCents =
+    normalizedMode === 'full_100' ? 0 : Math.max(0, priceCents - totalCents);
+
+  return {
+    mode: normalizedMode,
+    totalUsd: Number((totalCents / 100).toFixed(2)),
+    storeAmountUsd: Number((storeCents / 100).toFixed(2)),
+    auraFeeUsd: Number((auraCents / 100).toFixed(2)),
+    remainingBalanceUsd: Number((remainingCents / 100).toFixed(2)),
+  };
+}
+
 export function buildSpidiIdentifier(pin: string, phase: SpidiPhase): string {
   const nonce = crypto.randomBytes(2).toString('hex');
-  const tag = phase === 'aura_fee' ? 'AURA' : 'TIENDA';
+  const tag =
+    phase === 'split_payment' ? 'SPLIT' : phase === 'aura_fee' ? 'AURA' : 'TIENDA';
   return `PIN-${pin}-${tag}-${nonce}`;
+}
+
+export interface SpidiSplitDistributionItem {
+  split_recipient_agreement_id: string;
+  label?: string;
+  amount_reference: number;
+  observations: string;
+}
+
+export interface SpidiSplitConfig {
+  document?: {
+    name?: string;
+    type?: string;
+    date?: string;
+    url?: string;
+    observations?: string;
+  };
+  distribution: SpidiSplitDistributionItem[];
 }
 
 export interface CreateButtonSessionParams {
   amountUsd: number;
-  identifier: string; // e.g., "PIN-1234-AURA-ab12"
+  identifier: string;
   description: string;
   phase: SpidiPhase;
-  durationMinutes?: number; // 5 a 20 minutos según especificación SPIDI
+  durationMinutes?: number;
   successUrl?: string;
   failureUrl?: string;
   webhookUrl?: string;
   agreementId?: string;
+  split?: SpidiSplitConfig;
 }
 
 export interface SpidiButtonSessionResponse {
@@ -103,40 +172,56 @@ export interface SpidiButtonSessionResponse {
     failure_url?: string;
     webhook_url?: string;
     created_at: string;
-    payment_qr?: string; // Base64 data:image/png
+    payment_qr?: string;
     agreement_id?: string;
+    split?: SpidiSplitConfig | null;
   };
 }
 
-/**
- * Crea una sesión de pago tipo Botón Web en SPIDI
- * Cumple con el contrato oficial: POST /api/v1/ext/payment-sessions/buttons
- */
 export async function createSpidiButtonSession(
   params: CreateButtonSessionParams
 ): Promise<SpidiButtonSessionResponse> {
   const config = getSpidiConfig();
   const endpoint = `${config.apiUrl}/v1/ext/payment-sessions/buttons`;
 
-  // Asegurar monto mínimo operativo en USD (evitar caer por debajo del mínimo de 14 VES)
   const safeAmountUsd = Math.max(0.5, Number(params.amountUsd.toFixed(2)));
   const duration = Math.min(20, Math.max(5, params.durationMinutes || 20));
+  const baseUrl = (
+    process.env.NEXT_PUBLIC_APP_URL || 'https://aura-platform.vercel.app'
+  ).replace(/\/+$/, '');
 
-  const baseUrl = (process.env.NEXT_PUBLIC_APP_URL || 'https://aura-platform.vercel.app').replace(/\/+$/, '');
-  const isAuraFee = params.phase === 'aura_fee';
-  const payload = {
+  const identifierLabel =
+    params.phase === 'split_payment'
+      ? 'Compra Aura'
+      : params.phase === 'aura_fee'
+      ? 'Desbloqueo Aura'
+      : 'Apartado Tienda';
+
+  const payload: Record<string, unknown> = {
     amount_reference: safeAmountUsd,
     currency_reference: 'USD',
-    identifier_label: isAuraFee ? 'Desbloqueo Aura' : 'Apartado Tienda',
+    identifier_label: identifierLabel,
     identifier: params.identifier,
-    description:
-      params.description || (isAuraFee ? 'Desbloqueo y custodia Aura' : 'Pago de apartado en tienda'),
+    description: params.description.slice(0, 500),
     duration_minutes: duration,
     success_url: params.successUrl || `${baseUrl}/pago-exitoso`,
     failure_url: params.failureUrl || `${baseUrl}/pago-fallido`,
     webhook_url: params.webhookUrl || `${baseUrl}/api/spidi/webhook`,
     agreement_id: params.agreementId || config.agreementId,
   };
+
+  if (params.split && params.split.distribution.length > 0) {
+    const sumDist = params.split.distribution.reduce(
+      (acc, item) => acc + Number(item.amount_reference),
+      0
+    );
+    if (sumDist <= 0 || sumDist >= safeAmountUsd) {
+      throw new Error(
+        `[SPIDI Split] Distribución inválida (${sumDist}) para monto total (${safeAmountUsd}).`
+      );
+    }
+    payload.split = params.split;
+  }
 
   const res = await fetch(endpoint, {
     method: 'POST',
@@ -157,10 +242,61 @@ export async function createSpidiButtonSession(
   return data as SpidiButtonSessionResponse;
 }
 
+export interface CreateSpidiPartnerParams {
+  name: string;
+  identification: string;
+  contact_email: string;
+  contact_phone: string;
+  bank_code: string;
+  payment_phone_or_cnta: string;
+  user_type: 'personal' | 'comercial';
+}
+
+export interface SpidiPartnerResponse {
+  success: boolean;
+  message?: string;
+  data: {
+    partner_id: string;
+    short_name: string;
+    name: string;
+    identification: string;
+    email: string;
+    phone: string;
+    user_type: 'personal' | 'comercial';
+    bank_account_id: string;
+    split_recipient_agreement_id: string;
+  };
+}
+
 /**
- * Consulta el estado oficial de una sesión en SPIDI
- * Cumple con: GET /api/v1/ext/payment-sessions/status/:session_id
+ * Registra un comercio aliado en SPIDI como receptor de Split (POST /api/v1/ext/partner).
+ * Devuelve split_recipient_agreement_id (prefijo rcv_...).
  */
+export async function createSpidiPartner(
+  params: CreateSpidiPartnerParams
+): Promise<SpidiPartnerResponse> {
+  const config = getSpidiConfig();
+  const endpoint = `${config.apiUrl}/v1/ext/partner`;
+
+  const res = await fetch(endpoint, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${config.apiToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(params),
+  });
+
+  const data = await res.json();
+
+  if (!res.ok || !data.success) {
+    const errorMsg = data?.message || data?.error || res.statusText;
+    throw new Error(`[SPIDI Partner Error ${res.status}] ${errorMsg}`);
+  }
+
+  return data as SpidiPartnerResponse;
+}
+
 export async function getSpidiSessionStatus(sessionId: string) {
   const config = getSpidiConfig();
   const endpoint = `${config.apiUrl}/v1/ext/payment-sessions/status/${encodeURIComponent(sessionId)}`;
@@ -182,13 +318,6 @@ export async function getSpidiSessionStatus(sessionId: string) {
   return data.data;
 }
 
-/**
- * Verifica la firma HMAC-SHA256 del webhook de SPIDI
- * REGLA CRÍTICA DE CERTIFICACIÓN SPIDI:
- * 1. Lo que se firma es spidi-timestamp + "." + rawBody
- * 2. Si falta el header spidi-timestamp o spidi-signature, DEBE devolver false y rechazarse con 401.
- * 3. Comparación estrictamente timing-safe (crypto.timingSafeEqual) en hexadecimal.
- */
 export function verifySpidiWebhookSignature(
   rawBody: string,
   timestamp: string | null | undefined,
@@ -218,8 +347,7 @@ export function verifySpidiWebhookSignature(
 
     return crypto.timingSafeEqual(expectedBuffer, headerBuffer);
   } catch (err) {
-    console.error('[SPIDI] Error al verificar firma HMAC:', err);
+    console.error('[SPIDI] Error verificando firma:', err);
     return false;
   }
 }
-

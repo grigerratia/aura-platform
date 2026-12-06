@@ -1,7 +1,3 @@
-// src/lib/spidiSettlement.ts
-// Liquidación por fase: cada sesión SPIDI solo afecta a SU fase (aura_fee o store_payment).
-// Prioriza reservation_id (UUID) para evitar colisiones de PIN de 4 dígitos.
-
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import type { SpidiPhase } from '@/lib/spidi';
 
@@ -18,21 +14,66 @@ export interface SpidiTxRow {
   bank_reference_id: string | null;
   amount_usd: number | null;
   expected_amount_usd?: number | null;
+  store_amount_usd?: number | null;
+  aura_fee_usd?: number | null;
+  spidi_transaction_url?: string | null;
+  receiver_credits?: Record<string, unknown> | null;
+  receiver_credits_summary?: Record<string, unknown> | null;
   payment_url?: string | null;
   payment_qr?: string | null;
 }
 
-export const isPaidStatus = (status?: string | null) => status === 'paid' || status === 'accredited';
+export interface SpidiSettlementExtra {
+  transactionUrl?: string | null;
+  receiverCredits?: Record<string, unknown> | null;
+  receiverCreditsSummary?: Record<string, unknown> | null;
+}
+
+export const isPaidStatus = (status?: string | null) =>
+  status === 'paid' || status === 'accredited';
+
+export function extractSpidiPaymentMeta(remote: any): {
+  bankRef: string | null;
+  transactionUrl: string | null;
+  receiverCredits: Record<string, unknown> | null;
+  receiverCreditsSummary: Record<string, unknown> | null;
+} {
+  const sp = remote?.session_payment || remote || {};
+  const bankRef: string | null =
+    sp?.payment_details?.bank_reference_id ||
+    sp?.bank_reference_id ||
+    sp?.receiver_credits?.owner?.bank_reference_id ||
+    sp?.payment_details?.bank_reference ||
+    remote?.bank_reference_id ||
+    null;
+
+  const transactionUrl: string | null =
+    sp?.spidi_transaction_url || remote?.spidi_transaction_url || null;
+
+  const receiverCredits: Record<string, unknown> | null =
+    sp?.receiver_credits || remote?.receiver_credits || null;
+
+  const receiverCreditsSummary: Record<string, unknown> | null =
+    sp?.receiver_credits_summary || remote?.receiver_credits_summary || null;
+
+  return { bankRef, transactionUrl, receiverCredits, receiverCreditsSummary };
+}
 
 export async function settleSession(
   tx: SpidiTxRow,
   status: 'paid' | 'accredited',
   bankRef: string | null,
-  idempotencyKey?: string | null
+  idempotencyKey?: string | null,
+  extra?: SpidiSettlementExtra
 ): Promise<SpidiTxRow> {
   const ahora = new Date().toISOString();
-  const ref = bankRef || `SPIDI-${tx.session_id.slice(-6).toUpperCase()}`;
+  const ref = bankRef || tx.bank_reference_id || `SPIDI-${tx.session_id.slice(-6).toUpperCase()}`;
   const tieneUuidReserva = Boolean(tx.reservation_id && UUID_RE.test(tx.reservation_id));
+
+  const transactionUrl = extra?.transactionUrl || tx.spidi_transaction_url || null;
+  const receiverCredits = extra?.receiverCredits || tx.receiver_credits || null;
+  const receiverCreditsSummary =
+    extra?.receiverCreditsSummary || tx.receiver_credits_summary || null;
 
   const txUpdate: Record<string, unknown> = {
     status,
@@ -40,18 +81,126 @@ export async function settleSession(
     updated_at: ahora,
   };
   if (idempotencyKey) txUpdate.idempotency_key = idempotencyKey;
+  if (transactionUrl) txUpdate.spidi_transaction_url = transactionUrl;
+  if (receiverCredits) txUpdate.receiver_credits = receiverCredits;
+  if (receiverCreditsSummary) txUpdate.receiver_credits_summary = receiverCreditsSummary;
 
   const { error: txErr } = await supabaseAdmin
     .from('spidi_transactions')
     .update(txUpdate)
     .eq('session_id', tx.session_id);
-  if (txErr) throw new Error(`No se pudo actualizar spidi_transactions: ${txErr.message}`);
 
-  if (tx.phase === 'aura_fee' && (tieneUuidReserva || tx.reservation_pin)) {
+  if (txErr) {
+    // Fallback si aún no se aplicaron las columnas nuevas de comprobante/liquidación
+    const minimalUpdate: Record<string, unknown> = {
+      status,
+      bank_reference_id: ref,
+      updated_at: ahora,
+    };
+    if (idempotencyKey) minimalUpdate.idempotency_key = idempotencyKey;
+    const { error: fallbackErr } = await supabaseAdmin
+      .from('spidi_transactions')
+      .update(minimalUpdate)
+      .eq('session_id', tx.session_id);
+    if (fallbackErr) {
+      throw new Error(`No se pudo actualizar spidi_transactions: ${fallbackErr.message}`);
+    }
+  }
+
+  // 1. PAGO ÚNICO CON SPLIT (tienda + Aura en una sola sesión)
+  if (tx.phase === 'split_payment') {
+    const resQuery = supabaseAdmin
+      .from('reservations')
+      .select('id, total_price, unlock_fee_usd, store_payment_mode');
+
+    const { data: resRow } = tieneUuidReserva
+      ? await resQuery.eq('id', tx.reservation_id!).maybeSingle()
+      : tx.reservation_pin
+      ? await resQuery
+          .eq('pin_code', tx.reservation_pin)
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .maybeSingle()
+      : await resQuery.eq('spidi_split_session_id', tx.session_id).maybeSingle();
+
+    const { data: fullTx } = await supabaseAdmin
+      .from('spidi_transactions')
+      .select('amount_usd, expected_amount_usd, store_amount_usd, aura_fee_usd, metadata')
+      .eq('session_id', tx.session_id)
+      .maybeSingle();
+
+    const meta = (fullTx?.metadata as Record<string, unknown> | null) || {};
+    const totalPriceUsd = Number(resRow?.total_price || 0);
+    const paidTotalUsd = Number(
+      fullTx?.expected_amount_usd || fullTx?.amount_usd || tx.amount_usd || 0
+    );
+    const auraFeeUsd = Number(
+      fullTx?.aura_fee_usd || tx.aura_fee_usd || meta.auraFeeUsd || resRow?.unlock_fee_usd || 0
+    );
+    const mode = String(resRow?.store_payment_mode || meta.storeMode || 'deposit_35');
+    const isFull =
+      mode === 'full_100' ||
+      mode === 'full_95' ||
+      (totalPriceUsd > 0 && paidTotalUsd >= totalPriceUsd - 0.05);
+
+    const remainingBalanceUsd = isFull
+      ? 0
+      : Math.max(0, Number((totalPriceUsd - paidTotalUsd).toFixed(2)));
+
+    const expiresAt7d = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+
+    const updatePayload: Record<string, unknown> = {
+      status: 'confirmed',
+      payment_method: 'pago_movil',
+      payment_type: 'apartado_7d',
+      current_step: 'OPTION_B_CONFIRMED',
+      payment_reference: ref,
+      aura_fee_status: 'paid',
+      aura_fee_verified_at: ahora,
+      aura_fee_reference: ref,
+      unlock_fee_usd: auraFeeUsd,
+      initial_deposit: paidTotalUsd,
+      store_pay_balance_usd: remainingBalanceUsd,
+      spidi_status: status,
+      spidi_bank_reference: ref,
+      spidi_store_status: status,
+      spidi_store_bank_reference: ref,
+      spidi_split_session_id: tx.session_id,
+      spidi_split_status: status,
+      expires_at: expiresAt7d,
+      updated_at: ahora,
+    };
+    if (transactionUrl) updatePayload.spidi_transaction_url = transactionUrl;
+
+    const targetId = resRow?.id || (tieneUuidReserva ? tx.reservation_id : null);
+    const applyUpdate = async (payload: Record<string, unknown>) => {
+      const q = supabaseAdmin.from('reservations').update(payload);
+      return targetId
+        ? q.eq('id', targetId)
+        : tx.reservation_pin
+        ? q.eq('pin_code', tx.reservation_pin)
+        : q.eq('spidi_split_session_id', tx.session_id);
+    };
+
+    const { error } = await applyUpdate(updatePayload);
+    if (error) {
+      console.warn('[SPIDI Settlement] Fallback split_payment:', error.message);
+      const { spidi_split_session_id, spidi_split_status, spidi_transaction_url, ...safePayload } =
+        updatePayload;
+      void spidi_split_session_id;
+      void spidi_split_status;
+      void spidi_transaction_url;
+      await applyUpdate(safePayload);
+    }
+  } else if (tx.phase === 'aura_fee' && (tieneUuidReserva || tx.reservation_pin)) {
     const modeQuery = supabaseAdmin.from('reservations').select('id, aura_fee_mode');
     const { data: resMeta } = tieneUuidReserva
       ? await modeQuery.eq('id', tx.reservation_id!).maybeSingle()
-      : await modeQuery.eq('pin_code', tx.reservation_pin!).order('created_at', { ascending: false }).limit(1).maybeSingle();
+      : await modeQuery
+          .eq('pin_code', tx.reservation_pin!)
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .maybeSingle();
 
     const updateAuraPayload: Record<string, unknown> = {
       spidi_aura_session_id: tx.session_id,
@@ -62,6 +211,7 @@ export async function settleSession(
       spidi_bank_reference: ref,
       updated_at: ahora,
     };
+    if (transactionUrl) updateAuraPayload.spidi_transaction_url = transactionUrl;
 
     if (resMeta?.aura_fee_mode === 'manadas') {
       updateAuraPayload.status = 'confirmed';
@@ -84,7 +234,11 @@ export async function settleSession(
     const { data: resRow } = tieneUuidReserva
       ? await resQuery.eq('id', tx.reservation_id!).maybeSingle()
       : tx.reservation_pin
-      ? await resQuery.eq('pin_code', tx.reservation_pin).order('created_at', { ascending: false }).limit(1).maybeSingle()
+      ? await resQuery
+          .eq('pin_code', tx.reservation_pin)
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .maybeSingle()
       : await resQuery.eq('spidi_store_session_id', tx.session_id).maybeSingle();
 
     const { data: fullTx } = await supabaseAdmin
@@ -98,7 +252,8 @@ export async function settleSession(
     const paidInPhase2 = Number(
       fullTx?.expected_amount_usd || fullTx?.amount_usd || tx.amount_usd || 0
     );
-    const mode = resRow?.store_payment_mode || (fullTx?.metadata as Record<string, unknown> | null)?.storeMode;
+    const mode =
+      resRow?.store_payment_mode || (fullTx?.metadata as Record<string, unknown> | null)?.storeMode;
 
     const remainingStoreBalance =
       mode === 'full_95' || (totalUsd > 0 && paidInPhase2 >= totalUsd - auraFeeUsd - 0.05)
@@ -119,10 +274,8 @@ export async function settleSession(
       expires_at: expiresAt7d,
       updated_at: ahora,
     };
-
-    if (paidInPhase2 > 0) {
-      updatePayload.initial_deposit = paidInPhase2;
-    }
+    if (transactionUrl) updatePayload.spidi_transaction_url = transactionUrl;
+    if (paidInPhase2 > 0) updatePayload.initial_deposit = paidInPhase2;
 
     const updateQuery = supabaseAdmin.from('reservations').update(updatePayload);
     const { error } = resRow?.id
@@ -134,10 +287,20 @@ export async function settleSession(
     if (error) console.warn('[SPIDI Settlement] reservations (store_payment):', error.message);
   }
 
-  return { ...tx, status, bank_reference_id: ref };
+  return {
+    ...tx,
+    status,
+    bank_reference_id: ref,
+    spidi_transaction_url: transactionUrl,
+    receiver_credits: receiverCredits,
+    receiver_credits_summary: receiverCreditsSummary,
+  };
 }
 
-export async function failSession(tx: SpidiTxRow, status: 'failed' | 'expired'): Promise<SpidiTxRow> {
+export async function failSession(
+  tx: SpidiTxRow,
+  status: 'failed' | 'expired'
+): Promise<SpidiTxRow> {
   if (isPaidStatus(tx.status)) return tx;
   const ahora = new Date().toISOString();
 
@@ -146,7 +309,12 @@ export async function failSession(tx: SpidiTxRow, status: 'failed' | 'expired'):
     .update({ status, updated_at: ahora })
     .eq('session_id', tx.session_id);
 
-  if (tx.phase === 'aura_fee') {
+  if (tx.phase === 'split_payment') {
+    await supabaseAdmin
+      .from('reservations')
+      .update({ spidi_split_status: status, spidi_status: status })
+      .eq('spidi_split_session_id', tx.session_id);
+  } else if (tx.phase === 'aura_fee') {
     await supabaseAdmin
       .from('reservations')
       .update({ spidi_status: status })

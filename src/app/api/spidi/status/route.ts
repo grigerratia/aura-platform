@@ -1,13 +1,16 @@
-// src/app/api/spidi/status/route.ts
-// Consulta de estado por sesión/fase usando cliente servidor.
-
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { getSpidiSessionStatus, isSpidiPhase, type SpidiPhase } from '@/lib/spidi';
-import { isPaidStatus, settleSession, type SpidiTxRow } from '@/lib/spidiSettlement';
+import {
+  extractSpidiPaymentMeta,
+  failSession,
+  isPaidStatus,
+  settleSession,
+  type SpidiTxRow,
+} from '@/lib/spidiSettlement';
 
 const TX_COLUMNS =
-  'session_id, phase, reservation_pin, reservation_id, status, bank_reference_id, amount_usd, payment_url, payment_qr, created_at';
+  'session_id, phase, reservation_pin, reservation_id, status, bank_reference_id, amount_usd, expected_amount_usd, store_amount_usd, aura_fee_usd, spidi_transaction_url, receiver_credits, receiver_credits_summary, payment_url, payment_qr, created_at';
 
 interface PhaseState {
   sessionId: string | null;
@@ -15,6 +18,10 @@ interface PhaseState {
   status: string;
   bankReferenceId: string | null;
   amountUsd: number | null;
+  storeAmountUsd: number | null;
+  auraFeeUsd: number | null;
+  transactionUrl: string | null;
+  hasReceiverCredits: boolean;
 }
 
 const EMPTY_STATE: PhaseState = {
@@ -23,37 +30,69 @@ const EMPTY_STATE: PhaseState = {
   status: 'none',
   bankReferenceId: null,
   amountUsd: null,
+  storeAmountUsd: null,
+  auraFeeUsd: null,
+  transactionUrl: null,
+  hasReceiverCredits: false,
 };
 
 async function refreshFromSpidi(tx: SpidiTxRow): Promise<SpidiTxRow> {
-  if (isPaidStatus(tx.status) || tx.status === 'failed' || tx.status === 'expired' || tx.status === 'superseded') {
+  if (tx.status === 'failed' || tx.status === 'expired' || tx.status === 'superseded') {
     return tx;
   }
+
+  // Si ya está acreditado con comprobante y liquidaciones, no volver a golpear SPIDI
+  if (
+    tx.status === 'accredited' &&
+    tx.spidi_transaction_url &&
+    tx.receiver_credits
+  ) {
+    return tx;
+  }
+
   try {
     const remote = await getSpidiSessionStatus(tx.session_id);
     const remoteState: string | undefined = remote?.status;
+
     if (remoteState === 'paid' || remoteState === 'accredited') {
-      const bankRef =
-        remote?.session_payment?.bank_reference_id ||
-        remote?.session_payment?.receiver_credits?.owner?.bank_reference_id ||
-        remote?.session_payment?.payment_details?.bank_reference ||
-        null;
-      return await settleSession(tx, remoteState, bankRef);
+      const meta = extractSpidiPaymentMeta(remote);
+      const effectiveStatus: 'paid' | 'accredited' =
+        remoteState === 'accredited' || Boolean(meta.receiverCredits) ? 'accredited' : 'paid';
+      return await settleSession(tx, effectiveStatus, meta.bankRef, null, {
+        transactionUrl: meta.transactionUrl,
+        receiverCredits: meta.receiverCredits,
+        receiverCreditsSummary: meta.receiverCreditsSummary,
+      });
+    }
+
+    if (remoteState === 'failed' || remoteState === 'expired') {
+      return await failSession(tx, remoteState);
     }
   } catch (err: any) {
-    console.warn('[SPIDI Status] Error al consultar API de SPIDI:', err?.message || err);
+    console.warn('[SPIDI Status] Error consultando SPIDI:', err?.message || err);
   }
   return tx;
 }
 
 function toPhaseState(tx: SpidiTxRow | null): PhaseState {
-  if (!tx) return EMPTY_STATE;
+  if (!tx) return { ...EMPTY_STATE };
   return {
     sessionId: tx.session_id,
     isPaid: isPaidStatus(tx.status),
     status: tx.status,
     bankReferenceId: tx.bank_reference_id || null,
-    amountUsd: tx.amount_usd !== null && tx.amount_usd !== undefined ? Number(tx.amount_usd) : null,
+    amountUsd:
+      tx.amount_usd !== null && tx.amount_usd !== undefined ? Number(tx.amount_usd) : null,
+    storeAmountUsd:
+      tx.store_amount_usd !== null && tx.store_amount_usd !== undefined
+        ? Number(tx.store_amount_usd)
+        : null,
+    auraFeeUsd:
+      tx.aura_fee_usd !== null && tx.aura_fee_usd !== undefined
+        ? Number(tx.aura_fee_usd)
+        : null,
+    transactionUrl: tx.spidi_transaction_url || null,
+    hasReceiverCredits: Boolean(tx.receiver_credits),
   };
 }
 
@@ -105,19 +144,28 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ ...toPhaseState(tx), phase: phaseParam });
     }
 
-    const [auraLatest, storeLatest] = await Promise.all([
-      latestTxForPhase(pin!, 'aura_fee'),
-      latestTxForPhase(pin!, 'store_payment'),
-    ]);
-    const [auraTx, storeTx] = await Promise.all([
-      auraLatest ? refreshFromSpidi(auraLatest) : Promise.resolve(null),
-      storeLatest ? refreshFromSpidi(storeLatest) : Promise.resolve(null),
-    ]);
+    if (pin) {
+      const [splitLatest, auraLatest, storeLatest] = await Promise.all([
+        latestTxForPhase(pin, 'split_payment'),
+        latestTxForPhase(pin, 'aura_fee'),
+        latestTxForPhase(pin, 'store_payment'),
+      ]);
 
-    return NextResponse.json({
-      aura: toPhaseState(auraTx),
-      store: toPhaseState(storeTx),
-    });
+      const [splitTx, auraTx, storeTx] = await Promise.all([
+        splitLatest ? refreshFromSpidi(splitLatest) : Promise.resolve(null),
+        auraLatest ? refreshFromSpidi(auraLatest) : Promise.resolve(null),
+        storeLatest ? refreshFromSpidi(storeLatest) : Promise.resolve(null),
+      ]);
+
+      return NextResponse.json({
+        pin,
+        splitPayment: toPhaseState(splitTx),
+        auraFee: toPhaseState(auraTx),
+        storePayment: toPhaseState(storeTx),
+      });
+    }
+
+    return NextResponse.json({ error: 'Parámetros inválidos.' }, { status: 400 });
   } catch (err: any) {
     console.error('[SPIDI Status Error]', err);
     return NextResponse.json(

@@ -1,13 +1,16 @@
-// src/app/api/spidi/webhook/route.ts
-// Receptor oficial de Webhooks SPIDI con validación criptográfica HMAC-SHA256 e idempotencia.
-
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { verifySpidiWebhookSignature } from '@/lib/spidi';
-import { failSession, isPaidStatus, settleSession, type SpidiTxRow } from '@/lib/spidiSettlement';
+import {
+  extractSpidiPaymentMeta,
+  failSession,
+  isPaidStatus,
+  settleSession,
+  type SpidiTxRow,
+} from '@/lib/spidiSettlement';
 
 const TX_COLUMNS =
-  'session_id, phase, reservation_pin, reservation_id, status, bank_reference_id, amount_usd';
+  'session_id, phase, reservation_pin, reservation_id, status, bank_reference_id, amount_usd, expected_amount_usd, store_amount_usd, aura_fee_usd, spidi_transaction_url, receiver_credits, receiver_credits_summary';
 
 export async function POST(req: NextRequest) {
   try {
@@ -22,13 +25,17 @@ export async function POST(req: NextRequest) {
         hasTimestamp: Boolean(timestamp),
         hasSignature: Boolean(signature),
       });
-      return NextResponse.json({ error: 'Firma inválida o cabeceras incompletas.' }, { status: 401 });
+      return NextResponse.json(
+        { error: 'Firma inválida o cabeceras incompletas.' },
+        { status: 401 }
+      );
     }
 
     const payload = JSON.parse(rawBody);
     const event: string | undefined = payload?.event;
     const data = payload?.data || {};
-    const sessionId: string | undefined = data?.session_id || data?.id;
+    const sessionId: string | undefined =
+      data?.session_id || data?.session_payment?.session_id || data?.id;
 
     if (idempotencyKey) {
       const { data: existing } = await supabaseAdmin
@@ -47,7 +54,12 @@ export async function POST(req: NextRequest) {
     }
 
     if (!sessionId) {
-      return NextResponse.json({ success: true, event, received: true, ignored: 'sin session_id' });
+      return NextResponse.json({
+        success: true,
+        event,
+        received: true,
+        ignored: 'sin session_id',
+      });
     }
 
     const { data: txData } = await supabaseAdmin
@@ -59,25 +71,48 @@ export async function POST(req: NextRequest) {
     const tx = txData as SpidiTxRow | null;
     if (!tx || !tx.phase) {
       console.warn('[SPIDI Webhook] Sesión desconocida o sin fase, se ignora:', sessionId);
-      return NextResponse.json({ success: true, event, received: true, ignored: 'sesion_desconocida' });
+      return NextResponse.json({
+        success: true,
+        event,
+        received: true,
+        ignored: 'sesion_desconocida',
+      });
     }
 
-    const bankRef: string | null =
-      data?.session_payment?.bank_reference_id ||
-      data?.bank_reference_id ||
-      data?.session_payment?.payment_details?.bank_reference ||
-      null;
+    const meta = extractSpidiPaymentMeta(data);
 
     switch (event) {
       case 'payment_session.paid': {
         if (!isPaidStatus(tx.status)) {
-          await settleSession(tx, 'paid', bankRef, idempotencyKey);
+          await settleSession(tx, 'paid', meta.bankRef, idempotencyKey, {
+            transactionUrl: meta.transactionUrl,
+            receiverCredits: meta.receiverCredits,
+            receiverCreditsSummary: meta.receiverCreditsSummary,
+          });
         }
         break;
       }
 
       case 'payment_session.accredited': {
-        await settleSession(tx, 'accredited', bankRef || tx.bank_reference_id, idempotencyKey);
+        await settleSession(
+          tx,
+          'accredited',
+          meta.bankRef || tx.bank_reference_id,
+          idempotencyKey,
+          {
+            transactionUrl: meta.transactionUrl,
+            receiverCredits: meta.receiverCredits,
+            receiverCreditsSummary: meta.receiverCreditsSummary,
+          }
+        );
+        break;
+      }
+
+      case 'payment_session.accreditation_to_recipient_completed':
+      case 'payment_session.accreditation_to_recipient_failed': {
+        console.info(`[SPIDI Webhook] ${event} para sesión ${sessionId}`, {
+          credit: data?.credit || null,
+        });
         break;
       }
 
