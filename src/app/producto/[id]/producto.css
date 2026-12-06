@@ -1,6 +1,5 @@
 .pdp {
   min-height: 100vh;
-  background: var(--aura-bg);
   color: var(--aura-ink);
 }
 
@@ -9,7 +8,7 @@
   top: 0;
   z-index: 40;
   height: 58px;
-  background: rgba(250, 250, 250, 0.86);
+  background: var(--aura-bar-bg);
   backdrop-filter: blur(14px);
   border-bottom: 1px solid var(--aura-line);
 }
@@ -102,7 +101,8 @@
   max-height: 520px;
   width: 100%;
   border-radius: var(--aura-radius-lg);
-  background: var(--aura-bg-soft);
+  background: var(--aura-surface);
+  box-shadow: var(--aura-shadow-sm);
   overflow: hidden;
   display: flex;
   align-items: center;

@@ -3,7 +3,10 @@
    ========================================================================== */
 
 .aura-light {
-  background: var(--aura-bg);
+  background-color: var(--aura-bg);
+  background-image: var(--aura-canvas-grain), var(--aura-canvas-wash);
+  background-size: 180px 180px, 100% 100%;
+  background-repeat: repeat, no-repeat;
   color: var(--aura-ink);
   font-family: var(--aura-font-sans);
   color-scheme: light;
