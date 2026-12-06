@@ -6,6 +6,7 @@ import '@/styles/tokens.css';
 import '@/styles/primitives.css';
 import '@/styles/shell.css';
 import '@/styles/catalog.css';
+import '@/styles/modals.css';
 
 const inter = Inter({
   subsets: ['latin'],
