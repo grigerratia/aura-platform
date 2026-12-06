@@ -20,6 +20,7 @@ import TabUsers from './components/TabUsers';
 import TabLostDemand from './components/TabLostDemand';
 import TabCreate from './components/TabCreate';
 import TabStores from './components/TabStores';
+import TabPricing from './components/TabPricing';
 
 const INACTIVITY_TIMEOUT_MS = 20 * 60 * 1000; // 20 minutos de inactividad
 
@@ -420,6 +421,8 @@ export default function MasterDashboard() {
             profilesList={profilesList}
           />
         )}
+
+        {activeTab === 'pricing' && <TabPricing />}
 
         {activeTab === 'stores' && <TabStores storesList={storesList} />}
       </main>

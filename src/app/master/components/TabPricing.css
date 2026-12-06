@@ -1,0 +1,256 @@
+.aura-pricing {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  max-width: 1120px;
+}
+
+.aura-pricing__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.aura-pricing__title {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.aura-pricing__sub {
+  margin: 4px 0 0;
+  font-size: 0.9rem;
+  color: #475569;
+}
+
+.aura-pricing__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #1e293b;
+}
+
+.aura-pricing__status--promo {
+  border-color: #0284c7;
+  background: #f0f9ff;
+  color: #0369a1;
+}
+
+.aura-pricing__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 18px;
+}
+
+.aura-pricing__card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.aura-pricing__card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.aura-pricing__card-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #0f172a;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.aura-pricing__fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.aura-pricing__field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.aura-pricing__field--full {
+  grid-column: 1 / -1;
+}
+
+.aura-pricing__label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #334155;
+}
+
+.aura-pricing__hint {
+  font-size: 0.73rem;
+  color: #64748b;
+}
+
+.aura-pricing__input {
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font-size: 0.9rem;
+  color: #0f172a;
+  background: #ffffff;
+  box-sizing: border-box;
+}
+
+.aura-pricing__input:focus {
+  outline: none;
+  border-color: #0284c7;
+  box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.14);
+}
+
+.aura-pricing__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #0f172a;
+  cursor: pointer;
+}
+
+.aura-pricing__toggle input {
+  width: 16px;
+  height: 16px;
+  accent-color: #0284c7;
+}
+
+.aura-pricing__presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.aura-pricing__preset-btn {
+  padding: 7px 11px;
+  border-radius: 6px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #0f172a;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.aura-pricing__preset-btn:hover {
+  border-color: #0284c7;
+  background: #f0f9ff;
+}
+
+.aura-pricing__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.aura-pricing__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 16px;
+  border-radius: 6px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+
+.aura-pricing__btn--primary {
+  background: #0284c7;
+  color: #ffffff;
+}
+
+.aura-pricing__btn--primary:hover:not(:disabled) {
+  background: #0369a1;
+}
+
+.aura-pricing__btn--secondary {
+  background: #ffffff;
+  color: #334155;
+  border-color: #cbd5e1;
+}
+
+.aura-pricing__btn--secondary:hover:not(:disabled) {
+  background: #f8fafc;
+}
+
+.aura-pricing__btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.aura-pricing__table-wrap {
+  overflow-x: auto;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+}
+
+.aura-pricing__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.84rem;
+}
+
+.aura-pricing__table th,
+.aura-pricing__table td {
+  padding: 10px 12px;
+  text-align: right;
+  border-bottom: 1px solid #f1f5f9;
+  white-space: nowrap;
+}
+
+.aura-pricing__table th:first-child,
+.aura-pricing__table td:first-child {
+  text-align: left;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.aura-pricing__table thead th {
+  background: #f8fafc;
+  color: #334155;
+  font-weight: 700;
+  font-size: 0.78rem;
+}
+
+.aura-pricing__table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.aura-pricing__val-aura {
+  color: #0369a1;
+  font-weight: 700;
+}
+
+.aura-pricing__val-store {
+  color: #047857;
+  font-weight: 600;
+}

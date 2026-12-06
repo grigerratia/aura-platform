@@ -1,4 +1,14 @@
 import crypto from 'crypto';
+import {
+  DEFAULT_EFFECTIVE_PRICING,
+  computeManadaFeeWithConfig,
+  computeSplitBreakdownWithConfig,
+  type EffectivePricing,
+  type SplitBreakdownUsd,
+  type SplitPaymentMode,
+  type StorePaymentMode,
+} from '@/lib/pricingConfig';
+export type { EffectivePricing, SplitBreakdownUsd, SplitPaymentMode, StorePaymentMode };
 
 export interface SpidiConfig {
   apiUrl: string;
@@ -39,8 +49,6 @@ export function getSpidiConfig(): SpidiConfig {
  * - store_payment: Pago a tienda en flujo legado de 2 pasos
  */
 export type SpidiPhase = 'split_payment' | 'aura_fee' | 'store_payment';
-export type StorePaymentMode = 'deposit_30' | 'full_95';
-export type SplitPaymentMode = 'deposit_35' | 'full_100';
 
 export const AURA_FEE_RATE = 0.04;
 export const AURA_FEE_MIN_USD = 0.5;
@@ -49,8 +57,11 @@ export const STORE_DEPOSIT_RATE = 0.3;
 export const STORE_FULL_RATE = 0.95;
 export const MANADA_AURA_FEE_RATE = 0.03;
 
-export function computeManadaAuraFeeUsd(subtotalUsd: number): number {
-  return Math.max(0.5, Number((subtotalUsd * MANADA_AURA_FEE_RATE).toFixed(2)));
+export function computeManadaAuraFeeUsd(
+  subtotalUsd: number,
+  pricing: EffectivePricing = DEFAULT_EFFECTIVE_PRICING
+): number {
+  return computeManadaFeeWithConfig(subtotalUsd, pricing);
 }
 
 export function isSpidiPhase(value: unknown): value is SpidiPhase {
@@ -75,48 +86,12 @@ export function computePhaseAmountUsd(
   return Number((priceUsd * rate).toFixed(2));
 }
 
-export interface SplitBreakdownUsd {
-  mode: SplitPaymentMode;
-  totalUsd: number;
-  storeAmountUsd: number;
-  auraFeeUsd: number;
-  remainingBalanceUsd: number;
-}
-
-/**
- * Opción 1 (margen Aura sumado sobre el precio base del comercio):
- * - Tarifa Aura: 4% del precio base (piso $0.50, tope $25.00).
- * - deposit_35 (Apartado 7d): 30% del precio base a tienda + tarifa Aura en SPIDI; 70% al retirar.
- * - full_100   (Pago total): 100% del precio base a tienda + tarifa Aura en SPIDI; $0 al retirar.
- * La tienda siempre recibe el 100% exacto de su precio base y storeAmountUsd < totalUsd.
- */
 export function computeSplitBreakdownUsd(
   basePriceUsd: number,
-  mode: SplitPaymentMode | StorePaymentMode = 'deposit_35'
+  mode: SplitPaymentMode | StorePaymentMode = 'deposit_35',
+  pricing: EffectivePricing = DEFAULT_EFFECTIVE_PRICING
 ): SplitBreakdownUsd {
-  const normalizedMode: SplitPaymentMode =
-    mode === 'full_100' || mode === 'full_95' ? 'full_100' : 'deposit_35';
-
-  const baseCents = Math.max(100, Math.round(basePriceUsd * 100));
-  const minAuraCents = Math.round(AURA_FEE_MIN_USD * 100);
-  const maxAuraCents = Math.round(AURA_FEE_MAX_USD * 100);
-  const auraCents = Math.min(maxAuraCents, Math.max(minAuraCents, Math.round(baseCents * AURA_FEE_RATE)));
-
-  const storeCents =
-    normalizedMode === 'full_100'
-      ? baseCents
-      : Math.min(baseCents, Math.max(50, Math.round(baseCents * STORE_DEPOSIT_RATE)));
-
-  const totalCents = storeCents + auraCents;
-  const remainingCents = normalizedMode === 'full_100' ? 0 : Math.max(0, baseCents - storeCents);
-
-  return {
-    mode: normalizedMode,
-    totalUsd: Number((totalCents / 100).toFixed(2)),
-    storeAmountUsd: Number((storeCents / 100).toFixed(2)),
-    auraFeeUsd: Number((auraCents / 100).toFixed(2)),
-    remainingBalanceUsd: Number((remainingCents / 100).toFixed(2)),
-  };
+  return computeSplitBreakdownWithConfig(basePriceUsd, mode, pricing);
 }
 
 export function buildSpidiIdentifier(pin: string, phase: SpidiPhase): string {

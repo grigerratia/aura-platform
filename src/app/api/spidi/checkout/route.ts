@@ -14,6 +14,7 @@ import {
   type StorePaymentMode,
 } from '@/lib/spidi';
 import { isPaidStatus } from '@/lib/spidiSettlement';
+import { getServerEffectivePricing } from '@/lib/pricingServer';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -69,6 +70,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const pricing = await getServerEffectivePricing();
     let amountUsd = 0;
     let storeAmountUsd: number | null = null;
     let auraFeeUsd: number | null = null;
@@ -112,7 +114,7 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      const breakdown = computeSplitBreakdownUsd(priceUsd, splitMode);
+      const breakdown = computeSplitBreakdownUsd(priceUsd, splitMode, pricing);
       amountUsd = breakdown.totalUsd;
       storeAmountUsd = breakdown.storeAmountUsd;
       auraFeeUsd = breakdown.auraFeeUsd;
@@ -185,7 +187,7 @@ export async function POST(req: NextRequest) {
       amountUsd = isManada
         ? Number(reservation.unlock_fee_usd) > 0
           ? Number(reservation.unlock_fee_usd)
-          : computeManadaAuraFeeUsd(priceUsd)
+          : computeManadaAuraFeeUsd(priceUsd, pricing)
         : computePhaseAmountUsd(priceUsd, 'aura_fee', legacyStoreMode);
     }
 
@@ -258,6 +260,8 @@ export async function POST(req: NextRequest) {
         remainingBalanceUsd,
         recipientAgreementId,
         productName: prodLabel,
+        auraFeeRate: pricing.auraFeeRate,
+        campaignName: pricing.activeCampaignName,
       },
     };
 

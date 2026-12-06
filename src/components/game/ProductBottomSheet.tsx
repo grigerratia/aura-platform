@@ -7,6 +7,11 @@ import { useGameSound } from '@/hooks/useGameSound';
 import { useReservations, recordCompletedPurchase } from '@/store/useReservations';
 import { supabase } from '@/lib/supabase';
 import { X } from 'lucide-react';
+import {
+  DEFAULT_EFFECTIVE_PRICING,
+  computeSplitBreakdownWithConfig,
+  type EffectivePricing,
+} from '@/lib/pricingConfig';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useFeedback } from '@/components/ui/FeedbackProvider';
 import './sheet/ProductBottomSheet.css';
@@ -66,20 +71,20 @@ function readSplitSession(pin: string, mode: SplitMode): LayawayPhaseSession | n
   }
 }
 
-function computeSplitPreview(basePriceUsd: number, mode: SplitMode) {
-  const baseCents = Math.max(100, Math.round(basePriceUsd * 100));
-  const auraCents = Math.min(2500, Math.max(50, Math.round(baseCents * 0.04)));
-  const storeCents =
-    mode === 'full_100'
-      ? baseCents
-      : Math.min(baseCents, Math.max(50, Math.round(baseCents * 0.3)));
-  const totalCents = storeCents + auraCents;
-  const remainingCents = mode === 'full_100' ? 0 : Math.max(0, baseCents - storeCents);
+let cachedClientPricing: EffectivePricing | null = null;
+let cachedClientPricingAt = 0;
+
+function computeSplitPreview(
+  basePriceUsd: number,
+  mode: SplitMode,
+  pricing: EffectivePricing
+) {
+  const b = computeSplitBreakdownWithConfig(basePriceUsd, mode, pricing);
   return {
-    payNowUSD: Number((totalCents / 100).toFixed(2)),
-    storeAmountUSD: Number((storeCents / 100).toFixed(2)),
-    auraFeeUSD: Number((auraCents / 100).toFixed(2)),
-    remainingBalanceUSD: Number((remainingCents / 100).toFixed(2)),
+    payNowUSD: b.totalUsd,
+    storeAmountUSD: b.storeAmountUsd,
+    auraFeeUSD: b.auraFeeUsd,
+    remainingBalanceUSD: b.remainingBalanceUsd,
   };
 }
 
@@ -119,6 +124,31 @@ export default function ProductBottomSheet({
   const [spidiTransactionUrl, setSpidiTransactionUrl] = useState<string>('');
   const [paidAmountOverride, setPaidAmountOverride] = useState<number | null>(null);
   const [remainingBalanceOverride, setRemainingBalanceOverride] = useState<number | null>(null);
+  const [effectivePricing, setEffectivePricing] = useState<EffectivePricing>(
+    () => cachedClientPricing || DEFAULT_EFFECTIVE_PRICING
+  );
+
+  useEffect(() => {
+    if (!product) return;
+    if (cachedClientPricing && Date.now() - cachedClientPricingAt < 60_000) {
+      setEffectivePricing(cachedClientPricing);
+      return;
+    }
+    let mounted = true;
+    fetch('/api/settings/pricing', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (mounted && data?.effective) {
+          cachedClientPricing = data.effective;
+          cachedClientPricingAt = Date.now();
+          setEffectivePricing(data.effective);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, [product]);
 
   const pinRef = useRef<string>('');
   const activeResRef = useRef<Reservation | null>(null);
@@ -145,9 +175,9 @@ export default function ProductBottomSheet({
   const effectiveTasa = tasa || 500;
   const totalVES = Math.round(auraPrice * effectiveTasa);
 
-  const depositPreview = computeSplitPreview(auraPrice, 'deposit_35');
-  const fullPreview = computeSplitPreview(auraPrice, 'full_100');
-  const activePreview = computeSplitPreview(auraPrice, splitMode);
+  const depositPreview = computeSplitPreview(auraPrice, 'deposit_35', effectivePricing);
+  const fullPreview = computeSplitPreview(auraPrice, 'full_100', effectivePricing);
+  const activePreview = computeSplitPreview(auraPrice, splitMode, effectivePricing);
   const payNowUSD = paidAmountOverride ?? activePreview.payNowUSD;
   const payNowVES = Math.round(payNowUSD * effectiveTasa);
   const remainingBalanceUSD =

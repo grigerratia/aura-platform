@@ -12,6 +12,7 @@ import {
   Menu,
   X,
   Shield,
+  SlidersHorizontal,
 } from 'lucide-react';
 
 interface SidebarItemProps {
@@ -113,6 +114,13 @@ export default function MasterSidebar({
             label="Demanda perdida"
             isActive={activeTab === 'lost-demand'}
             onClick={() => handleNavClick('lost-demand')}
+          />
+
+          <SidebarItem
+            icon={<SlidersHorizontal size={16} />}
+            label="Tarifas y campañas"
+            isActive={activeTab === 'pricing'}
+            onClick={() => handleNavClick('pricing')}
           />
 
           <div className="aura-master-nav__group">Tiendas</div>
