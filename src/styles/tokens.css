@@ -5,6 +5,8 @@
    cero pastillas).
    ========================================================================== */
 :root {
+  --font-inter: 'Inter';
+  --font-jakarta: 'Plus Jakarta Sans';
   /* Lienzo marfil cálido (Ayu Light) + superficies */
   --aura-bg: #f7f6f2;
   --aura-bg-soft: #efede7;
