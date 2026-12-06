@@ -5,6 +5,7 @@ import './globals.css';
 import '@/styles/tokens.css';
 import '@/styles/primitives.css';
 import '@/styles/shell.css';
+import '@/styles/catalog.css';
 
 const inter = Inter({
   subsets: ['latin'],

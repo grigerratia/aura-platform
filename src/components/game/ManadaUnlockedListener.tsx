@@ -171,30 +171,26 @@ export default function ManadaUnlockedListener({
     <AnimatePresence>
       <motion.div
         key={aviso.id}
-        initial={{ opacity: 0, y: -24, scale: 0.96 }}
+        initial={{ opacity: 0, y: -18, scale: 0.97 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={{ opacity: 0, y: -20, scale: 0.96 }}
-        className="fixed top-20 left-1/2 -translate-x-1/2 z-[9990] w-[94%] max-w-md select-none"
+        exit={{ opacity: 0, y: -14, scale: 0.97 }}
+        className="aura-alert-wrap"
       >
-        <div className="relative overflow-hidden rounded-2xl bg-[#050b16]/95 border border-violet-400/60 p-4 shadow-[0_16px_50px_rgba(0,0,0,0.85)] backdrop-blur-xl space-y-3">
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-violet-400 to-[#00ffb2]" />
-
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-start gap-2.5 min-w-0">
-              <div className="w-9 h-9 rounded-xl bg-violet-500/20 border border-violet-400/40 text-[#00ffb2] flex items-center justify-center shrink-0">
-                <Sparkles size={18} className="animate-pulse" />
+        <div className="aura-alert-card">
+          <div className="aura-alert-card__top">
+            <div className="aura-alert-card__left">
+              <div className="aura-alert-card__icon">
+                <Sparkles size={18} />
               </div>
-              <div className="min-w-0">
-                <span className="text-[10px] font-black uppercase tracking-wider text-violet-300 block">
+              <div className="aura-alert-card__meta">
+                <span className="aura-alert-card__kicker">
                   {requierePago
-                    ? `¡Manada lista! Libera tu PIN ($${aviso.pendingAuraFee!.toFixed(2)} USD)`
-                    : `¡Tu Manada se completó! • PIN #${aviso.pinCode}`}
+                    ? `Manada lista · $${aviso.pendingAuraFee!.toFixed(2)} USD`
+                    : `Manada lista · PIN #${aviso.pinCode}`}
                 </span>
-                <h4 className="text-xs sm:text-sm font-bold text-white truncate">
-                  {aviso.productName}
-                </h4>
-                <p className="text-[11px] text-slate-300 truncate">
-                  {aviso.storeName} • {aviso.units} ud(s) • ${aviso.totalUsd.toFixed(2)} USD
+                <h4 className="aura-alert-card__title">{aviso.productName}</h4>
+                <p className="aura-alert-card__sub">
+                  {aviso.storeName} · {aviso.units} ud · ${aviso.totalUsd.toFixed(2)} USD
                 </p>
               </div>
             </div>
@@ -202,9 +198,11 @@ export default function ManadaUnlockedListener({
             <button
               type="button"
               onClick={() => setAviso(null)}
-              className="p-1 text-slate-400 hover:text-white cursor-pointer"
+              aria-label="Cerrar"
+              className="ui-icon-btn"
+              style={{ width: 30, height: 30 }}
             >
-              <X size={15} />
+              <X size={14} />
             </button>
           </div>
 
@@ -220,18 +218,18 @@ export default function ManadaUnlockedListener({
                 onGoToPases();
               }
             }}
-            className="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-violet-500 via-indigo-500 to-emerald-400 text-slate-950 font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+            className="ui-btn ui-btn--celestial ui-btn--sm"
           >
             {requierePago ? (
               <>
                 <Lock size={14} />
-                <span>Liberar mi PIN (${aviso.pendingAuraFee!.toFixed(2)} USD)</span>
+                <span>Liberar PIN (${aviso.pendingAuraFee!.toFixed(2)} USD)</span>
                 <ArrowRight size={14} />
               </>
             ) : (
               <>
                 <Ticket size={14} />
-                <span>Ver mi PIN y QR en Mis Pases</span>
+                <span>Ver PIN en Mis Pases</span>
                 <ArrowRight size={14} />
               </>
             )}

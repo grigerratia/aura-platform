@@ -196,32 +196,29 @@ export default function WaitlistNotificationListener({ onOpenRestockedProduct }:
     <AnimatePresence>
       <motion.div
         key={avisoActual.id}
-        initial={{ opacity: 0, y: -24, scale: 0.96 }}
+        initial={{ opacity: 0, y: -18, scale: 0.97 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={{ opacity: 0, y: -20, scale: 0.96 }}
-        transition={{ duration: 0.25 }}
-        className="fixed top-18 sm:top-20 left-1/2 -translate-x-1/2 z-50 w-[94%] max-w-md select-none"
+        exit={{ opacity: 0, y: -14, scale: 0.97 }}
+        transition={{ duration: 0.22 }}
+        className="aura-alert-wrap"
       >
-        <div className="relative overflow-hidden rounded-2xl bg-[#040c18]/95 border border-emerald-400/60 p-4 shadow-[0_16px_50px_rgba(0,0,0,0.85)] backdrop-blur-xl space-y-3">
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-[#00ffb2] to-transparent" />
-
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-start gap-2.5 min-w-0">
-              <div className="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-[#00ffb2] flex items-center justify-center shrink-0">
-                <BellRing size={18} className="animate-bounce" />
+        <div className="aura-alert-card">
+          <div className="aura-alert-card__top">
+            <div className="aura-alert-card__left">
+              <div className="aura-alert-card__icon aura-alert-card__icon--sky">
+                <BellRing size={18} />
               </div>
-              <div className="min-w-0">
-                <span className="text-[10px] font-black uppercase tracking-wider text-[#00ffb2] flex items-center gap-1">
-                  <Sparkles size={11} />
-                  ¡Volvió el stock que esperabas!
+              <div className="aura-alert-card__meta">
+                <span className="aura-alert-card__kicker aura-alert-card__kicker--sky">
+                  Disponible otra vez
                 </span>
-                <h4 className="text-xs sm:text-sm font-bold text-white leading-snug truncate">
-                  {avisoActual.product_name}
-                </h4>
-                <p className="text-[11px] text-slate-300 truncate">
-                  {avisoActual.store_name || 'Tienda Aliada'}
-                  {avisoActual.frozen_price_usd ? ` • $${Number(avisoActual.frozen_price_usd).toFixed(2)} USD` : ''}
-                  {avisoActual.selected_size ? ` • ${avisoActual.selected_size}` : ''}
+                <h4 className="aura-alert-card__title">{avisoActual.product_name}</h4>
+                <p className="aura-alert-card__sub">
+                  {avisoActual.store_name || 'Tienda'}
+                  {avisoActual.frozen_price_usd
+                    ? ` · $${Number(avisoActual.frozen_price_usd).toFixed(2)} USD`
+                    : ''}
+                  {avisoActual.selected_size ? ` · ${avisoActual.selected_size}` : ''}
                 </p>
               </div>
             </div>
@@ -229,25 +226,26 @@ export default function WaitlistNotificationListener({ onOpenRestockedProduct }:
             <button
               type="button"
               onClick={() => marcarComoVisto(avisoActual.id)}
-              className="p-1 text-slate-400 hover:text-white rounded-lg cursor-pointer"
-              title="Descartar aviso"
+              aria-label="Cerrar"
+              className="ui-icon-btn"
+              style={{ width: 30, height: 30 }}
             >
-              <X size={15} />
+              <X size={14} />
             </button>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="aura-alert-card__actions">
             <button
               type="button"
               disabled={abriendoId === avisoActual.id}
               onClick={() => abrirProductoRepuesto(avisoActual)}
-              className="flex-1 bg-gradient-to-r from-emerald-500 via-[#00ffb2] to-teal-400 hover:brightness-110 text-slate-950 font-black py-2.5 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5 transition cursor-pointer active:scale-95 disabled:opacity-60"
+              className="ui-btn ui-btn--sky ui-btn--sm"
             >
               {abriendoId === avisoActual.id ? (
-                <Loader2 size={14} className="animate-spin" />
+                <Loader2 size={14} className="ui-spin" />
               ) : (
                 <>
-                  <span>Apartarlo ahora</span>
+                  <span>Apartar</span>
                   <ArrowRight size={14} />
                 </>
               )}
@@ -255,7 +253,7 @@ export default function WaitlistNotificationListener({ onOpenRestockedProduct }:
             <button
               type="button"
               onClick={() => marcarComoVisto(avisoActual.id)}
-              className="px-3 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 text-xs font-semibold border border-slate-800 cursor-pointer transition"
+              className="ui-btn ui-btn--soft ui-btn--sm ui-btn--auto"
             >
               Luego
             </button>

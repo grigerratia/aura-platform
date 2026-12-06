@@ -12,7 +12,7 @@ interface Props {
 }
 
 export default function MegaphoneFloatingCapsule({ hasActiveReservation = false }: Props) {
-  const { toast, confirm } = useFeedback();
+  const { confirm } = useFeedback();
   const { playTap, playSweep } = useGameSound();
   const {
     activeRequest,
@@ -24,7 +24,6 @@ export default function MegaphoneFloatingCapsule({ hasActiveReservation = false 
     winnerReservation,
   } = useMegaphoneStore();
 
-  // Auto-cerrar cuando el ticket sea validado y entregado por el comercio
   useEffect(() => {
     const handleTicketFinished = () => {
       clearActiveMegaphone();
@@ -38,72 +37,54 @@ export default function MegaphoneFloatingCapsule({ hasActiveReservation = false 
   const quoteCount = quotes.length;
   const isWinner = step === 'WINNER_REVEALED';
 
-  const bottomClass = hasActiveReservation
-    ? 'bottom-32 sm:bottom-34'
-    : 'bottom-16 sm:bottom-18';
-
   return (
     <motion.div
-      initial={{ opacity: 0, y: 16, scale: 0.95 }}
+      initial={{ opacity: 0, y: 14, scale: 0.96 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
-      exit={{ opacity: 0, y: 16, scale: 0.95 }}
-      transition={{ duration: 0.25 }}
-      className={`fixed ${bottomClass} left-1/2 -translate-x-1/2 z-40 w-[92%] max-w-md select-none`}
+      exit={{ opacity: 0, y: 14, scale: 0.96 }}
+      transition={{ duration: 0.22 }}
+      className={`aura-capsule-wrap ${hasActiveReservation ? 'aura-capsule-wrap--raised' : ''}`}
     >
       <div
         onClick={() => {
           playSweep();
           setIsPanelOpen(true);
         }}
-        className="group relative flex items-center justify-between gap-2.5 p-2.5 sm:px-3.5 sm:py-2.5 rounded-2xl bg-[#030814]/95 border border-emerald-500/40 shadow-[0_12px_40px_rgba(0,0,0,0.85)] backdrop-blur-xl hover:border-emerald-400 transition cursor-pointer"
+        className="aura-capsule"
       >
-        {/* Reflejo especular superior */}
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-[#00ffb2]/60 to-transparent" />
-
-        {/* Lado izquierdo: Ícono con radar pulsante */}
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="relative shrink-0 w-8 h-8 rounded-xl bg-emerald-950/80 border border-emerald-500/50 flex items-center justify-center text-[#00ffb2] shadow-[0_0_15px_rgba(0,255,178,0.3)]">
-            <Megaphone size={15} className={quoteCount > 0 ? 'animate-bounce' : 'animate-pulse'} />
-            {quoteCount > 0 && (
-              <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-[#00ffb2] animate-ping" />
-            )}
+        <div className="aura-capsule__left">
+          <div className="aura-capsule__icon">
+            <Megaphone size={16} />
+            {quoteCount > 0 && <span className="aura-capsule__dot" />}
           </div>
 
-          {/* Centro: Estado de la búsqueda */}
-          <div className="min-w-0 text-left">
-            <div className="flex items-center gap-1.5">
-              <span className="text-xs font-bold text-white truncate max-w-[170px] sm:max-w-[220px]">
-                {activeRequest.query_text}
-              </span>
-              <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-full bg-emerald-500/20 text-[#00ffb2] border border-emerald-500/30 shrink-0">
-                {isWinner ? 'Ganador' : 'Megáfono'}
-              </span>
+          <div className="aura-capsule__info">
+            <div className="aura-capsule__row">
+              <span className="aura-capsule__query">{activeRequest.query_text}</span>
+              <span className="aura-capsule__tag">{isWinner ? 'Listo' : 'Megáfono'}</span>
             </div>
 
-            <div className="flex items-center gap-1.5 text-[11px] mt-0.5">
-              {isWinner ? (
-                <span className="font-bold text-[#00ffb2] flex items-center gap-1">
-                  <CheckCircle2 size={11} />
-                  PIN #{winnerReservation?.pin_code || winnerReservation?.pin || 'TICKET'} • Retirar
-                </span>
-              ) : quoteCount > 0 ? (
-                <span className="font-bold text-[#00ffb2] flex items-center gap-1">
-                  <Sparkles size={11} />
-                  {quoteCount} {quoteCount === 1 ? 'oferta recibida' : 'ofertas recibidas'}
-                </span>
-              ) : (
-                <span className="text-slate-400 flex items-center gap-1">
-                  <Loader2 size={11} className="animate-spin text-emerald-400 shrink-0" />
-                  Buscando en vitrinas...
-                </span>
-              )}
-            </div>
+            {isWinner ? (
+              <span className="aura-capsule__status">
+                <CheckCircle2 size={12} />
+                PIN #{winnerReservation?.pin_code || winnerReservation?.pin || 'TICKET'}
+              </span>
+            ) : quoteCount > 0 ? (
+              <span className="aura-capsule__status">
+                <Sparkles size={12} />
+                {quoteCount} {quoteCount === 1 ? 'oferta' : 'ofertas'}
+              </span>
+            ) : (
+              <span className="aura-capsule__status aura-capsule__status--muted">
+                <Loader2 size={12} className="ui-spin" />
+                Buscando...
+              </span>
+            )}
           </div>
         </div>
 
-        {/* Lado derecho: Botón de Abrir y Cancelar */}
-        <div className="flex items-center gap-1.5 shrink-0">
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-emerald-500/20 text-[#00ffb2] group-hover:bg-[#00ffb2] group-hover:text-black font-bold text-xs transition">
+        <div className="aura-capsule__right">
+          <span className="aura-capsule__cta">
             <span>Ver</span>
             <ChevronRight size={13} />
           </span>
@@ -113,18 +94,25 @@ export default function MegaphoneFloatingCapsule({ hasActiveReservation = false 
             onClick={async (e) => {
               e.stopPropagation();
               playTap();
-              if (await confirm({ title: 'Cerrar búsqueda', message: '¿Cerrar esta búsqueda de Megáfono?', confirmText: 'Cerrar', danger: true })) {
+              if (
+                await confirm({
+                  title: 'Cerrar búsqueda',
+                  message: '¿Descartar esta búsqueda del Megáfono?',
+                  confirmText: 'Cerrar',
+                  danger: true,
+                })
+              ) {
                 clearActiveMegaphone();
               }
             }}
-            className="p-1 rounded-lg text-slate-500 hover:text-white hover:bg-slate-800 transition"
-            title="Descartar megáfono"
+            aria-label="Cerrar"
+            className="ui-icon-btn"
+            style={{ width: 28, height: 28 }}
           >
-            <X size={14} />
+            <X size={13} />
           </button>
         </div>
       </div>
     </motion.div>
   );
 }
-
