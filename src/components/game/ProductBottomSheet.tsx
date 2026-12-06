@@ -866,7 +866,10 @@ export default function ProductBottomSheet({
 
       const query = isValidUUID
         ? supabase.from('reservations').update(fullUpdate).eq('id', resId)
-        : supabase.from('reservations').update(fullUpdate).eq('pin_code', officialPin);
+        : uid
+        ? supabase.from('reservations').update(fullUpdate).eq('pin_code', officialPin).eq('user_id', uid)
+        : null;
+      if (!query) return;
 
       const { error: gErr } = await query;
       if (gErr) {
@@ -927,10 +930,19 @@ export default function ProductBottomSheet({
         resId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(resId)
       );
 
-      if (isValidUUID) {
-        await supabase.from('reservations').update({ status: 'cancelled' }).eq('id', resId);
-      } else if (targetPin) {
-        await supabase.from('reservations').update({ status: 'cancelled' }).eq('pin_code', targetPin);
+      const response = await fetch('/api/reservations/cancel', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          reservationId: isValidUUID ? resId : undefined,
+          pin: targetPin,
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success) {
+        toast.error(data?.error || 'No se pudo cancelar la reserva.');
+        setIsSubmitting(false);
+        return;
       }
       toast.info('Solicitud cancelada. Producto liberado.');
     } catch (err) {

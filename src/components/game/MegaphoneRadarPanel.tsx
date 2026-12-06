@@ -1,6 +1,7 @@
 'use client';
 
 import { createPortal } from 'react-dom';
+import Link from 'next/link';
 import { useFeedback } from '@/components/ui/FeedbackProvider';
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
@@ -24,6 +25,8 @@ import {
   ShieldCheck,
   Loader2,
   PlusCircle,
+  UserPlus,
+  LogIn,
 } from 'lucide-react';
 
 interface MegaphoneRadarPanelProps {
@@ -52,7 +55,10 @@ export default function MegaphoneRadarPanel({ bcvRate = 1 }: MegaphoneRadarPanel
 
   const [queryText, setQueryText] = useState(initialQuery || '');
   const [categoryId, setCategoryId] = useState(initialCategory || 'moda');
+  const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -64,12 +70,44 @@ export default function MegaphoneRadarPanel({ bcvRate = 1 }: MegaphoneRadarPanel
   useEffect(() => {
     if (initialQuery) setQueryText(initialQuery);
     if (initialCategory) setCategoryId(initialCategory);
-
-    if (typeof window !== 'undefined') {
-      const savedPhone = localStorage.getItem('aura_customer_phone') || '';
-      if (savedPhone) setCustomerPhone(savedPhone);
-    }
   }, [initialQuery, initialCategory]);
+
+  useEffect(() => {
+    if (!isPanelOpen) return;
+    let mounted = true;
+    const loadUser = async () => {
+      setAuthLoading(true);
+      try {
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
+        if (!mounted) return;
+        if (user) {
+          setCurrentUserId(user.id);
+          const { data: prof } = await supabase
+            .from('profiles')
+            .select('full_name, phone')
+            .eq('id', user.id)
+            .maybeSingle();
+          if (!mounted) return;
+          setCustomerName(
+            prof?.full_name || user.user_metadata?.full_name || user.email?.split('@')[0] || 'Cliente Aura'
+          );
+          setCustomerPhone(prof?.phone || user.phone || user.user_metadata?.phone || '');
+        } else {
+          setCurrentUserId(null);
+        }
+      } catch {
+        if (mounted) setCurrentUserId(null);
+      } finally {
+        if (mounted) setAuthLoading(false);
+      }
+    };
+    loadUser();
+    return () => {
+      mounted = false;
+    };
+  }, [isPanelOpen]);
 
   useEffect(() => {
     if (isPanelOpen) {
@@ -197,6 +235,11 @@ export default function MegaphoneRadarPanel({ bcvRate = 1 }: MegaphoneRadarPanel
     if (e) e.preventDefault();
     setErrorMsg(null);
 
+    if (!currentUserId) {
+      setErrorMsg('Inicia sesión para lanzar una búsqueda con El Megáfono.');
+      return;
+    }
+
     const cleanQuery = queryText.trim();
     if (!cleanQuery) {
       setErrorMsg('Escribe qué estás buscando.');
@@ -207,11 +250,9 @@ export default function MegaphoneRadarPanel({ bcvRate = 1 }: MegaphoneRadarPanel
     playTap();
 
     try {
-      if (customerPhone) {
-        localStorage.setItem('aura_customer_phone', customerPhone);
-      }
-
       const res = await createMegaphoneRequest({
+        userId: currentUserId,
+        customerName: customerName || undefined,
         queryText: cleanQuery,
         categoryId,
         city: 'Cumaná',
@@ -234,6 +275,10 @@ export default function MegaphoneRadarPanel({ bcvRate = 1 }: MegaphoneRadarPanel
   };
 
   const handleAcceptQuote = async (quote: MegaphoneQuote) => {
+    if (!currentUserId) {
+      setErrorMsg('Inicia sesión para aceptar una cotización y generar tu pase.');
+      return;
+    }
     setAcceptingQuoteId(quote.id);
     playTap();
     setErrorMsg(null);
@@ -241,6 +286,7 @@ export default function MegaphoneRadarPanel({ bcvRate = 1 }: MegaphoneRadarPanel
     try {
       const res = await acceptMegaphoneQuote({
         quoteId: quote.id,
+        customerName: customerName || undefined,
         customerPhone: customerPhone || undefined,
         bcvRate,
       });
@@ -333,7 +379,35 @@ export default function MegaphoneRadarPanel({ bcvRate = 1 }: MegaphoneRadarPanel
             </div>
           )}
 
-          {step === 'EMIT' && (
+          {step === 'EMIT' && !currentUserId && !authLoading && (
+            <div className="ui-mstack" style={{ padding: '10px 0' }}>
+              <p style={{ margin: 0, fontSize: '0.9rem', color: '#475569' }}>
+                Inicia sesión para enviar tu solicitud a las tiendas afiliadas y recibir cotizaciones en tiempo real.
+              </p>
+              <div style={{ display: 'flex', gap: 10 }}>
+                <Link
+                  href="/registro"
+                  onClick={() => setIsPanelOpen(false)}
+                  className="ui-btn ui-btn--celestial"
+                  style={{ flex: 1, textDecoration: 'none' }}
+                >
+                  <UserPlus size={15} />
+                  <span>Crear cuenta</span>
+                </Link>
+                <Link
+                  href="/login"
+                  onClick={() => setIsPanelOpen(false)}
+                  className="ui-btn ui-btn--soft"
+                  style={{ flex: 1, textDecoration: 'none' }}
+                >
+                  <LogIn size={15} />
+                  <span>Entrar</span>
+                </Link>
+              </div>
+            </div>
+          )}
+
+          {step === 'EMIT' && (currentUserId || authLoading) && (
             <form onSubmit={handleEmitMegaphone} className="ui-mstack">
               <input
                 type="text"

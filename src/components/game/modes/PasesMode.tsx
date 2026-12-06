@@ -495,58 +495,50 @@ export default function PasesMode({ onOpenWallet, onExploreRadar, tasa = 0 }: Pr
       targetId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetId)
     );
 
-    const isStep1Paid =
-      res.aura_fee_status === 'paid' ||
-      res.spidi_status === 'paid' ||
-      Boolean(res.aura_fee_reference && res.aura_fee_reference !== 'Pendiente');
+    const isPaidToStore =
+      res.spidi_split_status === 'paid' ||
+      res.spidi_split_status === 'accredited' ||
+      res.spidi_store_status === 'paid' ||
+      res.spidi_store_status === 'accredited' ||
+      Boolean(res.payment_reference);
 
-    const promptMsg = isStep1Paid
-      ? `¿Deseas cancelar este apartado? La tarifa del 5% que pagaste se acreditará de inmediato a tu Billetera Aura.`
-      : `¿Deseas cancelar esta reserva (#${targetPin})? El producto quedará disponible nuevamente para la tienda.`;
+    if (isPaidToStore) {
+      toast.info(
+        'Este apartado ya fue pagado y acreditado al comercio. Coordina cambios directamente con la tienda o soporte Aura.'
+      );
+      return;
+    }
 
-    if (!(await confirm({ title: 'Confirmar', message: promptMsg, danger: true }))) return;
+    const promptMsg = `¿Deseas cancelar esta reserva (#${targetPin})? El producto volverá a quedar disponible en la tienda.`;
+    if (!(await confirm({ title: 'Cancelar reserva', message: promptMsg, confirmText: 'Cancelar', danger: true }))) return;
 
     try {
-      const updateData = isStep1Paid
-        ? { status: 'cancelled', aura_fee_status: 'refunded_to_wallet' }
-        : { status: 'cancelled' };
+      const response = await fetch('/api/reservations/cancel', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          reservationId: isValidUUID ? targetId : undefined,
+          pin: targetPin,
+          storeId: targetStoreId,
+        }),
+      });
 
-      if (isStep1Paid) {
-        const feeToRefund = Number(
-          res.unlock_fee_usd || (Number(res.price_usd || 0) * 0.05).toFixed(2)
-        );
-        const { data: { user } } = await supabase.auth.getUser();
-        if (user) {
-          const { data: prof } = await supabase
-            .from('profiles')
-            .select('wallet_credit_usd')
-            .eq('id', user.id)
-            .maybeSingle();
-          const currentCredit = Number(prof?.wallet_credit_usd || 0);
-          await supabase
-            .from('profiles')
-            .update({ wallet_credit_usd: Number((currentCredit + feeToRefund).toFixed(2)) })
-            .eq('id', user.id);
-        }
+      const data = await response.json();
+      if (!response.ok || !data.success) {
+        toast.error(data?.error || 'No se pudo cancelar la reserva.');
+        return;
       }
 
-      if (isValidUUID) {
-        await supabase.from('reservations').update(updateData).eq('id', targetId);
-      } else if (targetPin) {
-        let q = supabase.from('reservations').update(updateData).eq('pin_code', targetPin);
-        if (targetStoreId) q = q.eq('store_id', targetStoreId);
-        await q;
-      }
-
-      if (isStep1Paid) {
+      if (Number(data.refundedUsd || 0) > 0) {
         window.dispatchEvent(new CustomEvent('aura_wallet_updated'));
-        window.dispatchEvent(new CustomEvent('aura_trust_score_updated'));
-        const feeToRefund = Number(
-          res.unlock_fee_usd || (Number(res.price_usd || 0) * 0.05).toFixed(2)
-        );
-        toast.info(`✓ Reserva cancelada. Se han acreditado $${feeToRefund.toFixed(2)} USD a tu Billetera Aura.`);
+        toast.info(`Reserva cancelada. Se acreditaron ${Number(data.refundedUsd).toFixed(2)} USD a tu Billetera Aura.`);
+      } else {
+        toast.info('Reserva cancelada. Producto liberado.');
       }
-    } catch {}
+    } catch {
+      toast.error('Error de conexión al cancelar la reserva.');
+      return;
+    }
 
     removeActiveReservation(targetId || targetPin);
     loadUserData();

@@ -56,6 +56,8 @@ export default function MegaphoneMerchantWidget({
   const [priceInput, setPriceInput] = useState<string>('');
   const [quickNote, setQuickNote] = useState<string>('');
   const [photoUrl, setPhotoUrl] = useState<string>('');
+  const [publishToCatalog, setPublishToCatalog] = useState(false);
+  const [initialStock, setInitialStock] = useState('1');
   const [submittingRequestId, setSubmittingRequestId] = useState<string | null>(null);
   const [uploadingImage, setUploadingImage] = useState(false);
 
@@ -354,6 +356,8 @@ export default function MegaphoneMerchantWidget({
         priceUsd: priceNum,
         quickNote: quickNote.trim(),
         photoUrl: photoUrl || undefined,
+        publishToCatalog,
+        initialStock: publishToCatalog ? Math.max(1, parseInt(initialStock, 10) || 1) : undefined,
       });
 
       if (!res.success) {
@@ -373,6 +377,8 @@ export default function MegaphoneMerchantWidget({
       setPriceInput('');
       setQuickNote('');
       setPhotoUrl('');
+      setPublishToCatalog(false);
+      setInitialStock('1');
 
       // Recargar solicitudes para reflejar estado
       await loadRequests();
@@ -613,6 +619,8 @@ export default function MegaphoneMerchantWidget({
                           setPriceInput('');
                           setQuickNote('');
                           setPhotoUrl('');
+                          setPublishToCatalog(false);
+                          setInitialStock('1');
                         }
                       }}
                       className={`aura-mega-btn aura-mega-btn--sm ${
@@ -685,7 +693,7 @@ export default function MegaphoneMerchantWidget({
                       ))}
                     </div>
 
-                    <div className="aura-mega-upload-row">
+                    <div className="aura-mega-upload-row" style={{ flexWrap: 'wrap', gap: 10 }}>
                       <label className="aura-mega-upload-label">
                         <Camera size={14} className="aura-mega-emerald" />
                         <span>
@@ -699,6 +707,46 @@ export default function MegaphoneMerchantWidget({
                           disabled={uploadingImage}
                         />
                       </label>
+
+                      <label
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 6,
+                          fontSize: '0.8rem',
+                          color: 'inherit',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={publishToCatalog}
+                          onChange={(e) => setPublishToCatalog(e.target.checked)}
+                        />
+                        <span>Publicar también en mi catálogo</span>
+                      </label>
+
+                      {publishToCatalog && (
+                        <label
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 6,
+                            fontSize: '0.78rem',
+                          }}
+                        >
+                          <span>Stock:</span>
+                          <input
+                            type="number"
+                            min="1"
+                            max="999"
+                            value={initialStock}
+                            onChange={(e) => setInitialStock(e.target.value)}
+                            className="aura-mega-input"
+                            style={{ width: 72, padding: '4px 8px' }}
+                          />
+                        </label>
+                      )}
                     </div>
 
                     <button

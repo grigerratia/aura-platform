@@ -1,11 +1,12 @@
 'use client';
 
 import { createPortal } from 'react-dom';
+import Link from 'next/link';
 import { useState, useEffect } from 'react';
 import { Product, Store } from '@/types';
 import { joinProductWaitlist } from '@/lib/reservations';
 import { supabase } from '@/lib/supabase';
-import { X, Users, Clock, CheckCircle2, Loader2 } from 'lucide-react';
+import { X, Users, Clock, CheckCircle2, Loader2, UserPlus, LogIn } from 'lucide-react';
 import { useFeedback } from '@/components/ui/FeedbackProvider';
 
 interface Props {
@@ -20,6 +21,7 @@ export default function WaitlistModal({ product, store, isOpen, onClose }: Props
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
   const [userId, setUserId] = useState<string | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
   const [selectedSize, setSelectedSize] = useState(product.sizes?.[0] || 'Única');
   const [loading, setLoading] = useState(false);
   const [successPosition, setSuccessPosition] = useState<number | null>(null);
@@ -30,12 +32,14 @@ export default function WaitlistModal({ product, store, isOpen, onClose }: Props
       return;
     }
 
+    let mounted = true;
     const cargarDatos = async () => {
+      setAuthLoading(true);
       try {
         const {
-          data: { session },
-        } = await supabase.auth.getSession();
-        const user = session?.user;
+          data: { user },
+        } = await supabase.auth.getUser();
+        if (!mounted) return;
         if (user) {
           setUserId(user.id);
           const { data: prof } = await supabase
@@ -43,18 +47,25 @@ export default function WaitlistModal({ product, store, isOpen, onClose }: Props
             .select('full_name, phone')
             .eq('id', user.id)
             .maybeSingle();
-          if (prof?.full_name) setCustomerName(prof.full_name);
-          if (prof?.phone) setCustomerPhone(prof.phone);
-        } else if (typeof window !== 'undefined') {
-          const nombre = localStorage.getItem('aura_customer_name') || '';
-          const tel = localStorage.getItem('aura_customer_phone') || '';
-          if (nombre) setCustomerName(nombre);
-          if (tel) setCustomerPhone(tel);
+          if (!mounted) return;
+          setCustomerName(
+            prof?.full_name || user.user_metadata?.full_name || user.email?.split('@')[0] || ''
+          );
+          setCustomerPhone(prof?.phone || user.phone || user.user_metadata?.phone || '');
+        } else {
+          setUserId(null);
         }
-      } catch {}
+      } catch {
+        if (mounted) setUserId(null);
+      } finally {
+        if (mounted) setAuthLoading(false);
+      }
     };
 
     cargarDatos();
+    return () => {
+      mounted = false;
+    };
   }, [isOpen]);
 
   if (!isOpen || typeof document === 'undefined') return null;
@@ -63,6 +74,10 @@ export default function WaitlistModal({ product, store, isOpen, onClose }: Props
 
   const handleJoin = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!userId) {
+      toast.info('Inicia sesión para anotarte en la fila de espera.');
+      return;
+    }
     if (!customerName.trim() || !customerPhone.trim()) {
       toast.info('Ingresa tu nombre y WhatsApp.');
       return;
@@ -70,10 +85,6 @@ export default function WaitlistModal({ product, store, isOpen, onClose }: Props
 
     setLoading(true);
     try {
-      if (typeof window !== 'undefined') {
-        localStorage.setItem('aura_customer_phone', customerPhone.trim());
-      }
-
       const item = await joinProductWaitlist({
         productId: product.id,
         productName: product.name,
@@ -123,6 +134,48 @@ export default function WaitlistModal({ product, store, isOpen, onClose }: Props
               <button type="button" onClick={onClose} className="ui-btn ui-btn--sky">
                 Listo
               </button>
+            </div>
+          ) : !userId && !authLoading ? (
+            <div className="ui-mstack">
+              <div className="ui-mprod">
+                <img
+                  src={product.imageUrl || product.image_url || '/placeholder.png'}
+                  alt={product.name}
+                  className="ui-mprod__img"
+                />
+                <div className="ui-mprod__info">
+                  <p className="ui-mprod__name">{product.name}</p>
+                  <div className="ui-mprod__sub">
+                    <Clock size={12} style={{ color: 'var(--aura-sun)' }} />
+                    <span className="aura-num">${precioCongelado.toFixed(2)} USD</span>
+                  </div>
+                </div>
+              </div>
+
+              <p style={{ margin: 0, fontSize: '0.9rem', color: '#475569' }}>
+                Inicia sesión para apartar tu turno en la fila y recibir aviso cuando el producto vuelva a estar disponible.
+              </p>
+
+              <div style={{ display: 'flex', gap: 10 }}>
+                <Link
+                  href="/registro"
+                  onClick={onClose}
+                  className="ui-btn ui-btn--celestial"
+                  style={{ flex: 1, textDecoration: 'none' }}
+                >
+                  <UserPlus size={15} />
+                  <span>Crear cuenta</span>
+                </Link>
+                <Link
+                  href="/login"
+                  onClick={onClose}
+                  className="ui-btn ui-btn--soft"
+                  style={{ flex: 1, textDecoration: 'none' }}
+                >
+                  <LogIn size={15} />
+                  <span>Entrar</span>
+                </Link>
+              </div>
             </div>
           ) : (
             <form onSubmit={handleJoin} className="ui-mstack">
@@ -185,7 +238,7 @@ export default function WaitlistModal({ product, store, isOpen, onClose }: Props
                 />
               </div>
 
-              <button type="submit" disabled={loading} className="ui-btn ui-btn--sun">
+              <button type="submit" disabled={loading || authLoading} className="ui-btn ui-btn--sun">
                 {loading ? (
                   <Loader2 size={16} className="ui-spin" />
                 ) : (

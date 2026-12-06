@@ -20,6 +20,8 @@ export interface SubmitMegaphoneQuoteParams {
   priceUsd: number;
   quickNote?: string;
   photoUrl?: string;
+  publishToCatalog?: boolean;
+  initialStock?: number;
 }
 
 export interface AcceptMegaphoneQuoteParams {
@@ -154,58 +156,61 @@ export async function submitMegaphoneQuote(params: SubmitMegaphoneQuoteParams): 
     const productTitle = reqData?.query_text || 'Artículo Consultado';
     const productCategory = reqData?.category_id || 'Moda';
 
-    // 2. AUTO-ALIMENTACIÓN COMPLETA DE CATÁLOGO (products + store_products)
+    // 2. PUBLICACIÓN EN CATÁLOGO (solo si el comercio lo activa explícitamente)
     let autoSeededProductId: string | undefined;
-    try {
-      const uniqueSlug = `${productTitle.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-')}-${Date.now().toString(36)}`;
-      
-      const { data: newProd, error: pError } = await supabase
-        .from('products')
-        .insert([{
-          name: productTitle,
-          slug: uniqueSlug,
-          description: params.quickNote ? `Cotizado vía El Megáfono: ${params.quickNote}` : 'Disponible en vitrina física',
-          category: productCategory,
-          archetype: 'RETAIL_STANDARD',
-          regular_price_usd: params.priceUsd,
-          aura_price_usd: params.priceUsd,
-          price: params.priceUsd,
-          unlock_fee_usd: Math.round(params.priceUsd * 0.05 * 100) / 100,
-          imageUrl: params.photoUrl || null,
-          auto_confirm_stock: true,
-          published_at: new Date().toISOString(),
-        }])
-        .select('*')
-        .single();
+    if (params.publishToCatalog) {
+      try {
+        const uniqueSlug = `${productTitle.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-')}-${Date.now().toString(36)}`;
+        const safeStock = Math.max(1, Math.min(999, Math.round(params.initialStock || 1)));
 
-      if (pError) {
-        console.error('Error insertando producto auto-alimentado:', pError);
-      }
-
-      if (newProd?.id) {
-        autoSeededProductId = newProd.id;
-        const { error: spError } = await supabase
-          .from('store_products')
+        const { data: newProd, error: pError } = await supabase
+          .from('products')
           .insert([{
-            store_id: params.storeId,
-            product_id: newProd.id,
+            name: productTitle,
+            slug: uniqueSlug,
+            description: params.quickNote ? `Cotizado vía El Megáfono: ${params.quickNote}` : 'Disponible en vitrina física',
+            category: productCategory,
+            archetype: 'RETAIL_STANDARD',
+            regular_price_usd: params.priceUsd,
+            aura_price_usd: params.priceUsd,
             price: params.priceUsd,
-            stock: 5,
-            is_active: true,
-            discount_percent: 0,
-            metadata: {
-              is_wholesale: false,
-              has_discount: false,
-              source: 'megaphone_auto_seeded',
-            },
-          }]);
+            unlock_fee_usd: 0,
+            imageUrl: params.photoUrl || null,
+            auto_confirm_stock: true,
+            published_at: new Date().toISOString(),
+          }])
+          .select('*')
+          .single();
 
-        if (spError) {
-          console.error('Error asociando producto a tienda en store_products:', spError);
+        if (pError) {
+          console.error('Error insertando producto desde Megáfono:', pError);
         }
+
+        if (newProd?.id) {
+          autoSeededProductId = newProd.id;
+          const { error: spError } = await supabase
+            .from('store_products')
+            .insert([{
+              store_id: params.storeId,
+              product_id: newProd.id,
+              price: params.priceUsd,
+              stock: safeStock,
+              is_active: true,
+              discount_percent: 0,
+              metadata: {
+                is_wholesale: false,
+                has_discount: false,
+                source: 'megaphone_opt_in',
+              },
+            }]);
+
+          if (spError) {
+            console.error('Error asociando producto en store_products:', spError);
+          }
+        }
+      } catch (prodErr) {
+        console.warn('Publicación opcional en catálogo omitida:', prodErr);
       }
-    } catch (prodErr) {
-      console.warn('Auto-seeding de producto omitido:', prodErr);
     }
 
     // 3. Insertar cotización en la tabla megaphone_quotes
