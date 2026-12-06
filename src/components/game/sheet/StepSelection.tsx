@@ -7,7 +7,7 @@ import {
   AlertTriangle,
   UserPlus,
   LogIn,
-  Radar,
+  ArrowRight,
 } from 'lucide-react';
 import { Product } from '@/types';
 
@@ -113,7 +113,7 @@ export default function StepSelection({
       <div className="aura-box aura-price-box">
         <div>
           <span className="aura-price-box__label">
-            {hasDiscount ? 'Precio oferta' : 'Precio en tienda'}
+            {hasDiscount ? 'Precio oferta' : 'Precio final'}
           </span>
           {hasDiscount && (
             <span className="aura-price-box__old">${regularPrice.toFixed(2)} USD</span>
@@ -140,7 +140,7 @@ export default function StepSelection({
       {!currentUserId && !authLoading ? (
         <div className="aura-box aura-sheet-auth">
           <p className="aura-sheet-auth__text">
-            Inicia sesión para consultar stock y apartar este producto.
+            Inicia sesión para apartar este producto y generar tu pase.
           </p>
           <div className="aura-sheet-actions aura-sheet-actions--row">
             <Link href="/registro" onClick={onClose} className="aura-sheet-btn aura-sheet-btn--primary">
@@ -160,8 +160,8 @@ export default function StepSelection({
           onClick={onRequestAvailability}
           className="aura-sheet-btn aura-sheet-btn--primary"
         >
-          <Radar size={16} />
-          <span>{isSubmitting ? 'Consultando...' : 'Consultar disponibilidad'}</span>
+          <span>{isSubmitting ? 'Preparando pase...' : 'Reservar o apartar'}</span>
+          <ArrowRight size={16} />
         </button>
       )}
     </div>

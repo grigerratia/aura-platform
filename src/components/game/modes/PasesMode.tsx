@@ -19,6 +19,7 @@ import {
   Award,
   RefreshCw,
   CheckCircle2,
+  ExternalLink,
 } from 'lucide-react';
 import QRCodeView from '@/components/QRCodeView';
 import { useFeedback } from '@/components/ui/FeedbackProvider';
@@ -654,6 +655,8 @@ export default function PasesMode({ onOpenWallet, onExploreRadar, tasa = 0 }: Pr
 
             const isManada = pass.aura_fee_mode === 'manadas';
             const isStorePaidViaSpidi =
+              pass.spidi_split_status === 'paid' ||
+              pass.spidi_split_status === 'accredited' ||
               pass.spidi_store_status === 'paid' ||
               pass.spidi_store_status === 'accredited' ||
               Boolean(pass.payment_reference);
@@ -740,7 +743,7 @@ export default function PasesMode({ onOpenWallet, onExploreRadar, tasa = 0 }: Pr
                       <Store size={12} className="aura-text-emerald" />
                       <span>{pass.store_name}</span>
                     </div>
-                    {pass.store_address && (
+                    {isTrueReadyTicket && pass.store_address && (
                       <div className="aura-pass__addr">
                         <MapPin size={10} />
                         <span>{pass.store_address}</span>
@@ -755,6 +758,19 @@ export default function PasesMode({ onOpenWallet, onExploreRadar, tasa = 0 }: Pr
                     )}
                   </div>
                 </div>
+
+                {isTrueReadyTicket && pass.spidi_transaction_url && (
+                  <a
+                    href={pass.spidi_transaction_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="aura-pass__resume"
+                    style={{ textDecoration: 'none', marginBottom: 8 }}
+                  >
+                    <ExternalLink size={13} />
+                    <span>Ver comprobante oficial SPIDI</span>
+                  </a>
+                )}
 
                 {isTrueReadyTicket && (
                   <div className="aura-pass__qr-box">

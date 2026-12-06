@@ -7,6 +7,7 @@ import {
   MessageCircle,
   AlertCircle,
   Users,
+  ExternalLink,
 } from 'lucide-react';
 import { Product, Store, Reservation } from '@/types';
 import QRCodeView from '@/components/QRCodeView';
@@ -82,11 +83,11 @@ export function StepOptionBConfirmed({
   product,
   storeName,
   generatedPin,
-  auraUnlockFeeUSD,
-  storeMode,
-  storeAmountUSD,
-  storeAmountVES,
+  splitMode,
+  paidTotalUSD,
+  paidTotalVES,
   pagoMovilRef,
+  spidiTransactionUrl,
   storeBalanceUSD,
   storeBalanceVES,
   selectedVariant,
@@ -98,11 +99,11 @@ export function StepOptionBConfirmed({
   product: Product;
   storeName: string;
   generatedPin: string;
-  auraUnlockFeeUSD: number;
-  storeMode: 'deposit_30' | 'full_95';
-  storeAmountUSD: number;
-  storeAmountVES: number;
+  splitMode: 'deposit_35' | 'full_100';
+  paidTotalUSD: number;
+  paidTotalVES: number;
   pagoMovilRef: string;
+  spidiTransactionUrl?: string;
   storeBalanceUSD: number;
   storeBalanceVES: number;
   selectedVariant: string;
@@ -114,11 +115,13 @@ export function StepOptionBConfirmed({
   const handleWhatsApp = () => {
     playTap();
     const waText = encodeURIComponent(
-      `Hola ${storeName}, acabo de realizar el apartado digital en Aura para "${product.name}" (${selectedVariant}).\n` +
-        `Código de Boleto: #${generatedPin}\n` +
-        `Referencia de pago: ${pagoMovilRef.trim()}\n` +
-        `Monto pagado: Bs. ${storeAmountVES.toLocaleString('es-VE')} ($${storeAmountUSD} USD).\n` +
-        `Saldo restante al retirar: $${storeBalanceUSD} USD (Válido por 7 días).`
+      `Hola ${storeName}, ya confirmé mi ${splitMode === 'full_100' ? 'compra' : 'apartado'} en Aura para "${product.name}" (${selectedVariant}).\n` +
+        `PIN de retiro: #${generatedPin}\n` +
+        (pagoMovilRef ? `Referencia SPIDI: ${pagoMovilRef.trim()}\n` : '') +
+        `Pagado: ${paidTotalUSD.toFixed(2)} USD (Bs. ${paidTotalVES.toLocaleString('es-VE')}).\n` +
+        (storeBalanceUSD > 0
+          ? `Saldo al retirar: ${storeBalanceUSD.toFixed(2)} USD (Válido por 7 días).`
+          : `Pagado al 100% — listo para retirar (Válido por 7 días).`)
     );
     const phone = storePhoneRaw.startsWith('58') ? storePhoneRaw : `58${storePhoneRaw}`;
     window.open(`https://wa.me/${phone}?text=${waText}`, '_blank');
@@ -128,11 +131,13 @@ export function StepOptionBConfirmed({
     <div className="aura-step aura-step--center">
       <span className="aura-badge-pill">
         <CheckCircle2 size={12} />
-        Apartado activo · 7 días
+        {splitMode === 'full_100' ? 'Compra confirmada · 7 días' : 'Apartado activo · 7 días'}
       </span>
 
       <div className="aura-step__heading">
-        <h3 className="aura-step__title">Apartado guardado</h3>
+        <h3 className="aura-step__title">
+          {splitMode === 'full_100' ? 'Listo para retirar' : 'Apartado guardado'}
+        </h3>
         <p className="aura-step__subtitle">
           {product.name} está resguardado en {storeName}.
         </p>
@@ -148,35 +153,43 @@ export function StepOptionBConfirmed({
 
       <div className="aura-receipt">
         <div className="aura-receipt__row">
-          <span className="aura-receipt__label">Desbloqueo Aura</span>
+          <span className="aura-receipt__label">Pagado vía SPIDI</span>
           <span className="aura-receipt__val aura-receipt__val--emerald">
-            ${auraUnlockFeeUSD.toFixed(2)} USD
-          </span>
-        </div>
-        <div className="aura-receipt__row">
-          <span className="aura-receipt__label">
-            {storeMode === 'full_95' ? 'Pago a tienda' : 'Inicial tienda'}
-          </span>
-          <span className="aura-receipt__val aura-receipt__val--indigo">
-            ${storeAmountUSD.toFixed(2)} USD {pagoMovilRef ? `(Ref #${pagoMovilRef})` : ''}
+            ${paidTotalUSD.toFixed(2)} USD {pagoMovilRef ? `(Ref #${pagoMovilRef})` : ''}
           </span>
         </div>
         <div className="aura-receipt__row aura-receipt__row--total">
           <span>Saldo al retirar</span>
           <span>
-            ${storeBalanceUSD.toFixed(2)} USD (Bs. {storeBalanceVES.toLocaleString('es-VE')})
+            {storeBalanceUSD > 0
+              ? `${storeBalanceUSD.toFixed(2)} USD (Bs. ${storeBalanceVES.toLocaleString('es-VE')})`
+              : '$0.00 (Pagado completo)'}
           </span>
         </div>
       </div>
 
       <div className="aura-sheet-actions">
+        {spidiTransactionUrl && (
+          <a
+            href={spidiTransactionUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => playTap()}
+            className="aura-sheet-btn aura-sheet-btn--secondary"
+            style={{ textDecoration: 'none' }}
+          >
+            <ExternalLink size={15} />
+            <span>Ver comprobante SPIDI</span>
+          </a>
+        )}
+
         <button
           type="button"
           onClick={handleWhatsApp}
           className="aura-sheet-btn aura-sheet-btn--whatsapp"
         >
           <MessageCircle size={15} />
-          <span>Enviar comprobante por WhatsApp</span>
+          <span>Coordinar retiro por WhatsApp</span>
         </button>
 
         <button

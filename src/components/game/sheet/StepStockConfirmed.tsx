@@ -7,8 +7,7 @@ interface Props {
   stockConfirmationType: 'green' | 'yellow';
   selectedModality: 'option_a' | 'option_b';
   auraPrice: number;
-  auraUnlockFeeUSD: number;
-  deposit30USD: number | string;
+  splitDepositTotalUSD: number;
   isSubmitting: boolean;
   onSelectOptionA: () => void;
   onSelectOptionB: () => void;
@@ -20,15 +19,13 @@ export default function StepStockConfirmed({
   stockConfirmationType,
   selectedModality,
   auraPrice,
-  auraUnlockFeeUSD,
-  deposit30USD,
+  splitDepositTotalUSD,
   isSubmitting,
   onSelectOptionA,
   onSelectOptionB,
   onCancelOrder,
 }: Props) {
-  const depositFormatted = Number(deposit30USD).toFixed(2);
-  const feeFormatted = Number(auraUnlockFeeUSD).toFixed(2);
+  const depositFormatted = Number(splitDepositTotalUSD).toFixed(2);
 
   return (
     <div className="aura-step">
@@ -40,10 +37,10 @@ export default function StepStockConfirmed({
         {stockConfirmationType === 'yellow' ? <AlertTriangle size={18} /> : <Check size={18} />}
         <div>
           <h4 className="aura-alert__title">
-            {stockConfirmationType === 'yellow' ? 'Última unidad confirmada' : 'Stock confirmado'}
+            {stockConfirmationType === 'yellow' ? 'Últimas unidades disponibles' : 'Disponible para retirar'}
           </h4>
           <p className="aura-alert__desc">
-            {storeName} reservó tu producto. Elige cómo quieres concretarlo.
+            {storeName} · Elige cómo concretar tu compra. Los datos exactos de contacto aparecen al confirmar tu pase.
           </p>
         </div>
       </div>
@@ -60,7 +57,7 @@ export default function StepStockConfirmed({
             <span className="aura-badge-pill">Gratis · 3 horas</span>
             <h4 className="aura-option-card__title">Retirar hoy en tienda</h4>
             <p className="aura-option-card__desc">
-              Genera tu QR para revisar el producto en persona y pagarlo en caja.
+              Genera tu QR al instante, revisa el producto en persona y paga directo en caja.
             </p>
           </div>
           <div className="aura-option-card__price">
@@ -81,19 +78,19 @@ export default function StepStockConfirmed({
       >
         <div className="aura-option-card__top">
           <div>
-            <span className="aura-badge-pill aura-badge-pill--indigo">Apartado · 7 días</span>
-            <h4 className="aura-option-card__title">Apartado digital</h4>
+            <span className="aura-badge-pill aura-badge-pill--indigo">1 solo pago · 7 días</span>
+            <h4 className="aura-option-card__title">Apartar o comprar ahora</h4>
             <p className="aura-option-card__desc">
-              Desbloqueo Aura (${feeFormatted}) + inicial de ${depositFormatted} al comercio. Queda guardado 7 días.
+              Paga el 35% de inicial o el 100% en una sola transacción segura por SPIDI. Sin recargos extra.
             </p>
           </div>
           <div className="aura-option-card__price">
-            <span className="aura-option-card__price-main">${depositFormatted}</span>
-            <span className="aura-option-card__price-sub">inicial</span>
+            <span className="aura-option-card__price-main">Desde ${depositFormatted}</span>
+            <span className="aura-option-card__price-sub">pago único</span>
           </div>
         </div>
         <div className="aura-option-card__cta">
-          <span>Iniciar apartado (2 pasos)</span>
+          <span>Continuar al pago único</span>
           <ArrowRight size={14} />
         </div>
       </button>

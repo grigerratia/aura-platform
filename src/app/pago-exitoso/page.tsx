@@ -2,9 +2,9 @@
 
 import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
-import { CheckCircle2, ArrowRight, Loader2, RefreshCw, Clock } from 'lucide-react';
+import { CheckCircle2, ArrowRight, Loader2, RefreshCw, Clock, ExternalLink } from 'lucide-react';
 
-type Phase = 'aura_fee' | 'store_payment';
+type Phase = 'split_payment' | 'aura_fee' | 'store_payment';
 type VerifyState = 'checking' | 'paid' | 'pending';
 
 const MAX_AUTO_ATTEMPTS = 10;
@@ -16,21 +16,29 @@ function PagoExitosoContent() {
 
   const pin = searchParams.get('pin') || '';
   const sessionIdParam = searchParams.get('sessionId') || searchParams.get('session_id') || '';
-  const phase: Phase = searchParams.get('phase') === 'store_payment' ? 'store_payment' : 'aura_fee';
+  const rawPhase = searchParams.get('phase');
+  const phase: Phase =
+    rawPhase === 'split_payment'
+      ? 'split_payment'
+      : rawPhase === 'store_payment'
+      ? 'store_payment'
+      : 'aura_fee';
 
   const [verifyState, setVerifyState] = useState<VerifyState>('checking');
   const [sessionId, setSessionId] = useState<string>(sessionIdParam);
   const [bankRef, setBankRef] = useState<string>('');
+  const [transactionUrl, setTransactionUrl] = useState<string>('');
   const cancelledRef = useRef(false);
 
   const announceCompletion = useCallback(
-    (confirmedSessionId: string, confirmedRef: string) => {
+    (confirmedSessionId: string, confirmedRef: string, confirmedTxUrl: string) => {
       const payload = {
         type: 'PAYMENT_COMPLETED',
         phase,
         pin,
         sessionId: confirmedSessionId,
         bankReferenceId: confirmedRef,
+        transactionUrl: confirmedTxUrl,
         status: 'COMPLETED',
         timestamp: Date.now(),
       };
@@ -62,9 +70,11 @@ function PagoExitosoContent() {
       if (!res.ok) return false;
       const data = await res.json();
       if (data.isPaid && data.sessionId) {
+        const txUrl = data.transactionUrl || '';
         setSessionId(data.sessionId);
         setBankRef(data.bankReferenceId || '');
-        announceCompletion(data.sessionId, data.bankReferenceId || '');
+        if (txUrl) setTransactionUrl(txUrl);
+        announceCompletion(data.sessionId, data.bankReferenceId || '', txUrl);
         return true;
       }
     } catch (err) {
@@ -127,10 +137,24 @@ function PagoExitosoContent() {
               </div>
             )}
 
-            <button type="button" onClick={handleReturnToApp} className="ui-btn ui-btn--celestial">
-              <span>Volver a Aura</span>
-              <ArrowRight size={16} />
-            </button>
+            <div className="ui-mstack ui-mstack--sm" style={{ width: '100%' }}>
+              {transactionUrl && (
+                <a
+                  href={transactionUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="ui-btn ui-btn--soft"
+                >
+                  <ExternalLink size={15} />
+                  <span>Ver comprobante SPIDI</span>
+                </a>
+              )}
+
+              <button type="button" onClick={handleReturnToApp} className="ui-btn ui-btn--celestial">
+                <span>Volver a Aura</span>
+                <ArrowRight size={16} />
+              </button>
+            </div>
           </>
         )}
 
@@ -170,7 +194,12 @@ export default function PagoExitosoPage() {
     <Suspense
       fallback={
         <div className="aura-payres aura-light">
-          <Loader2 className="ui-spin" size={28} style={{ color: 'var(--aura-sky)' }} />
+          <div className="aura-payres__card">
+            <span className="aura-payres__icon aura-payres__icon--sky">
+              <Loader2 size={28} className="ui-spin" />
+            </span>
+            <h1 className="aura-payres__title">Verificando pago</h1>
+          </div>
         </div>
       }
     >

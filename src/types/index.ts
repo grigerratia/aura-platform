@@ -207,7 +207,10 @@ export interface Reservation {
   spidi_store_session_id?: string;
   spidi_store_status?: string;
   spidi_store_bank_reference?: string;
-  store_payment_mode?: 'deposit_30' | 'full_95';
+  spidi_split_session_id?: string;
+  spidi_split_status?: string;
+  spidi_transaction_url?: string;
+  store_payment_mode?: 'deposit_30' | 'full_95' | 'deposit_35' | 'full_100';
 
   // Doble Cierre & Pagos Directos
   payment_method?: 'en_tienda' | 'pago_movil';
