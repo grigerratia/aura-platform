@@ -3301,3 +3301,65 @@
   color: var(--aura-ink);
   font-variant-numeric: tabular-nums;
 }
+
+/* ==========================================================================
+   7. REGISTRO DE COMERCIOS (/negocios/registro) Y TABS MASTER (CENTRALIZADO)
+   ========================================================================== */
+.aura-breg {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  color: var(--aura-ink);
+}
+
+.aura-breg-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: var(--aura-bar-bg);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--aura-line);
+}
+
+.aura-breg-card {
+  background: var(--aura-surface);
+  border: 1px solid var(--aura-line);
+  border-radius: var(--aura-radius-xl);
+  box-shadow: var(--aura-shadow-md);
+  color: var(--aura-ink);
+}
+
+.aura-breg-well {
+  background: var(--aura-bg);
+  border: 1px solid var(--aura-line);
+  border-radius: var(--aura-radius-md);
+  color: var(--aura-ink);
+}
+
+.aura-breg input,
+.aura-breg select,
+.aura-breg textarea {
+  color: var(--aura-ink);
+}
+
+.aura-breg input::placeholder,
+.aura-breg textarea::placeholder {
+  color: var(--aura-ink-faint);
+}
+
+/* Garantizar contraste grafito y cero pastillas en pestañas Master */
+.aura-master__main h1,
+.aura-master__main h2,
+.aura-master__main h3 {
+  font-family: var(--aura-font-display);
+  color: var(--aura-ink);
+}
+
+.aura-master-dark-override {
+  background: var(--aura-surface);
+  border: 1px solid var(--aura-line);
+  border-radius: var(--aura-radius-xl);
+  box-shadow: var(--aura-shadow-sm);
+  color: var(--aura-ink);
+}

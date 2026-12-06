@@ -216,7 +216,7 @@ export default function TabUsers({ profilesList = [], onRefresh }: { profilesLis
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-200">
         <div>
           <div className="flex items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-blue-100 text-blue-800 border border-blue-300">
+            <span className="px-2.5 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-blue-100 text-blue-800 border border-blue-300">
               Control de Riesgo & Reputación
             </span>
             <span className="text-xs text-slate-400">• Dirección de Cumplimiento HQ</span>
@@ -336,7 +336,7 @@ export default function TabUsers({ profilesList = [], onRefresh }: { profilesLis
               onClick={() => setFilterStatus('all')}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer shrink-0 ${
                 filterStatus === 'all'
-                  ? 'bg-slate-900 text-white shadow-sm'
+                  ? 'bg-[#399ee6] text-white shadow-sm'
                   : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
               }`}
             >
@@ -441,7 +441,7 @@ export default function TabUsers({ profilesList = [], onRefresh }: { profilesLis
                       <td className="p-3.5 text-center">
                         <div className="inline-flex items-center gap-1 font-black">
                           <span
-                            className={`px-2 py-0.5 rounded-full text-[11px] ${
+                            className={`px-2 py-0.5 rounded-md text-[11px] ${
                               trustScore >= 80
                                 ? 'bg-emerald-100 text-emerald-800'
                                 : trustScore >= 50
@@ -463,7 +463,7 @@ export default function TabUsers({ profilesList = [], onRefresh }: { profilesLis
                       <td className="p-3.5 text-center">
                         {isBlocked ? (
                           <div className="inline-flex flex-col items-center">
-                            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-red-100 text-red-800 border border-red-200 flex items-center gap-1">
+                            <span className="px-2.5 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-red-100 text-red-800 border border-red-200 flex items-center gap-1">
                               <Lock size={10} />
                               Bloqueado
                             </span>
@@ -474,7 +474,7 @@ export default function TabUsers({ profilesList = [], onRefresh }: { profilesLis
                             )}
                           </div>
                         ) : (
-                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-200 inline-flex items-center gap-1">
+                          <span className="px-2.5 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-200 inline-flex items-center gap-1">
                             <ShieldCheck size={10} />
                             Habilitado
                           </span>
@@ -516,7 +516,7 @@ export default function TabUsers({ profilesList = [], onRefresh }: { profilesLis
 
       {/* Modal de Bloqueo por Impago */}
       {blockingUser && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in">
+        <div className="fixed inset-0 bg-[#2f3740]/40 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in">
           <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-4">
             <div className="flex items-start justify-between">
               <div className="flex items-center gap-3">

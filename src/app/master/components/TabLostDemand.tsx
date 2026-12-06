@@ -126,7 +126,7 @@ export default function TabLostDemand() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-200">
         <div>
           <div className="flex items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-rose-100 text-rose-800 border border-rose-300">
+            <span className="px-2.5 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-rose-100 text-rose-800 border border-rose-300">
               Inteligencia de Mercado HQ
             </span>
             <span className="text-xs text-slate-400">• Telemetría de Demanda Perdida</span>
@@ -268,7 +268,7 @@ export default function TabLostDemand() {
                       {l.customer_phone || 'Comprador en app'}
                     </td>
                     <td className="p-3.5 text-center">
-                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-rose-100 text-rose-800 border border-rose-200">
+                      <span className="px-2.5 py-0.5 rounded-md text-[10px] font-black uppercase bg-rose-100 text-rose-800 border border-rose-200">
                         {l.reason || 'Agotado (Botón Rojo)'}
                       </span>
                     </td>

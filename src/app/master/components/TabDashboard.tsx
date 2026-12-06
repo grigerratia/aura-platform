@@ -43,7 +43,7 @@ export default function TabDashboard({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
         <div>
           <div className="flex items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-slate-900 text-white shadow-sm">
+            <span className="px-2.5 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-[#e9f4fc] text-[#1b69a1]">
               Aura Central Operations
             </span>
             <span className="text-xs text-slate-400">• Consola de Mando Ejecutivo</span>
@@ -57,7 +57,7 @@ export default function TabDashboard({
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="bg-emerald-100 text-emerald-800 px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1.5 border border-emerald-300 shadow-sm">
+          <span className="bg-[#e6f5f3] text-[#1b7369] px-3 py-1 rounded-md text-xs font-bold flex items-center gap-1.5 border border-[#2fa89b]/30">
             <Activity size={14} className="text-emerald-600 animate-pulse" />
             <span>Infraestructura Online</span>
           </span>
@@ -136,14 +136,14 @@ export default function TabDashboard({
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
               Comercios Afiliados
             </span>
-            <div className="w-9 h-9 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center">
+            <div className="w-9 h-9 rounded-xl bg-[#e6f5f3] text-[#1b7369] flex items-center justify-center">
               <Store size={18} />
             </div>
           </div>
           <span className="text-2xl font-black text-slate-900 mt-2 block">
             {stats.stores}
           </span>
-          <span className="text-[11px] text-purple-700 font-bold mt-1 block">
+          <span className="text-[11px] text-[#1b7369] font-bold mt-1 block">
             Mostradores y vitrinas activas
           </span>
         </div>
@@ -154,7 +154,7 @@ export default function TabDashboard({
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
               Usuarios y Compradores
             </span>
-            <div className="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+            <div className="w-9 h-9 rounded-xl bg-[#e9f4fc] text-[#1b69a1] flex items-center justify-center">
               <Users size={18} />
             </div>
           </div>

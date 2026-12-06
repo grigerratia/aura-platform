@@ -48,24 +48,24 @@ export function ProductCard({ product, tasa, store }: Props) {
 
   return (
     <>
-      <div className={`group relative flex flex-col bg-[#030910] rounded-3xl p-3 sm:p-4 shadow-xl transition-all duration-300 border border-emerald-950/70 hover:border-emerald-500/50 ${isOutOfStock ? 'opacity-65' : ''}`}>
+      <div className={`group relative flex flex-col bg-white rounded-3xl p-3 sm:p-4 shadow-sm transition-all duration-300 border border-[#2f3740]/10 hover:border-[#399ee6]/40 ${isOutOfStock ? 'opacity-65' : ''}`}>
         
         {/* Badges superiores: Remate / Descuento */}
         <div className="absolute top-2 left-2 z-10 flex flex-col gap-1 items-start">
           {product.is_clearance && (
-            <span className="bg-amber-400 text-black text-[10px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider shadow-sm flex items-center gap-1">
+            <span className="bg-[#fef3e2] text-[#a86106] text-[10px] font-black px-2 py-0.5 rounded-md uppercase tracking-wider shadow-sm flex items-center gap-1">
               <Sparkles size={11} /> Remate de Hoy
             </span>
           )}
           {displayDiscount && displayDiscount > 0 && !product.is_clearance && (
-            <span className="bg-rose-600 text-white text-[10px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider shadow-sm">
+            <span className="bg-[#fcecee] text-[#a83c45] text-[10px] font-black px-2 py-0.5 rounded-md uppercase tracking-wider shadow-sm">
               -{displayDiscount}% OFF
             </span>
           )}
         </div>
 
         {/* Imagen del Producto */}
-        <div className="relative w-full aspect-square rounded-2xl overflow-hidden bg-[#020508] mb-3 flex items-center justify-center border border-emerald-950/60">
+        <div className="relative w-full aspect-square rounded-2xl overflow-hidden bg-[#f7f6f2] mb-3 flex items-center justify-center border border-[#2f3740]/10">
           <Link href={productUrl} className="w-full h-full p-3 cursor-pointer flex items-center justify-center">
             <img
               src={product.imageUrl || product.image_url || '/placeholder.png'}
@@ -80,7 +80,7 @@ export function ProductCard({ product, tasa, store }: Props) {
               e.preventDefault();
               setIsQuickViewOpen(true);
             }}
-            className="cursor-pointer absolute bottom-2 right-2 bg-slate-900/90 backdrop-blur-sm text-slate-300 rounded-full shadow-md hover:bg-emerald-950 hover:text-[#00ffb2] transition-all p-2 opacity-80 sm:opacity-0 sm:group-hover:opacity-100 border border-emerald-950/80"
+            className="cursor-pointer absolute bottom-2 right-2 bg-white/95 backdrop-blur-sm text-[#4c5662] rounded-md shadow-md hover:bg-[#e9f4fc] hover:text-[#1b69a1] transition-all p-2 opacity-80 sm:opacity-0 sm:group-hover:opacity-100 border border-[#2f3740]/10"
             title="Vista rápida"
           >
             <Eye size={16} />
@@ -91,7 +91,7 @@ export function ProductCard({ product, tasa, store }: Props) {
         <div className="flex flex-col flex-1 min-w-0">
           
           {/* Categoría / Marca */}
-          <div className="flex items-center justify-between text-[11px] text-slate-400 font-medium mb-1">
+          <div className="flex items-center justify-between text-[11px] text-[#6c7682] font-medium mb-1">
             <span className="truncate">{product.category || 'Comercio Local'}</span>
             {isLastUnits && (
               <span className="text-rose-400 font-bold bg-rose-950/40 border border-rose-900/40 px-1.5 py-0.5 rounded">
@@ -102,7 +102,7 @@ export function ProductCard({ product, tasa, store }: Props) {
 
           {/* Nombre */}
           <Link href={productUrl} className="cursor-pointer mb-2">
-            <h3 className="font-bold text-white text-sm leading-snug line-clamp-2 group-hover:text-[#00ffb2] transition-colors">
+            <h3 className="font-bold text-[#2f3740] text-sm leading-snug line-clamp-2 group-hover:text-[#1b7369] transition-colors">
               {product.name}
             </h3>
           </Link>
@@ -110,20 +110,20 @@ export function ProductCard({ product, tasa, store }: Props) {
           {/* Tallas disponibles */}
           {product.sizes && product.sizes.length > 0 && (
             <div className="flex items-center gap-1 mb-3 flex-wrap">
-              <span className="text-[10px] text-slate-400 font-medium">Tallas:</span>
+              <span className="text-[10px] text-[#6c7682] font-medium">Tallas:</span>
               {product.sizes.slice(0, 4).map((sz) => (
-                <span key={sz} className="text-[10px] font-bold px-1.5 py-0.5 bg-slate-900 text-slate-300 rounded border border-slate-800/80">
+                <span key={sz} className="text-[10px] font-bold px-1.5 py-0.5 bg-[#efede7] text-[#4c5662] rounded border border-[#2f3740]/12">
                   {sz}
                 </span>
               ))}
               {product.sizes.length > 4 && (
-                <span className="text-[10px] text-slate-400">+{product.sizes.length - 4}</span>
+                <span className="text-[10px] text-[#6c7682]">+{product.sizes.length - 4}</span>
               )}
             </div>
           )}
 
           {/* Precios (USD y Bs) */}
-          <div className="mt-auto pt-2 border-t border-emerald-950/60">
+          <div className="mt-auto pt-2 border-t border-[#2f3740]/10">
             {hasDiscount && originalPriceUSD > currentUSD && (
               <span className="block text-[11px] text-slate-500 line-through">
                 ${originalPriceUSD.toFixed(2)} USD
@@ -131,12 +131,12 @@ export function ProductCard({ product, tasa, store }: Props) {
             )}
             <div className="flex items-baseline justify-between">
               <div className="flex items-baseline gap-1">
-                <span className="text-xl font-black text-white leading-none">
+                <span className="text-xl font-black text-[#2f3740] leading-none">
                   ${currentUSD.toFixed(2)}
                 </span>
                 <span className="text-xs font-bold text-emerald-400/80">USD</span>
               </div>
-              <span className="text-xs font-semibold text-[#00ffb2]">
+              <span className="text-xs font-semibold text-[#1b7369]">
                 Bs. {priceVES}
               </span>
             </div>

@@ -216,7 +216,7 @@ export default function TabPayments({ onBlockUser }: { onBlockUser?: (userId: st
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-200">
         <div>
           <div className="flex items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-300">
+            <span className="px-2.5 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-300">
               Módulo Financiero HQ
             </span>
             <span className="text-xs text-slate-400">• Bóveda de Verificación Central</span>
@@ -292,9 +292,9 @@ export default function TabPayments({ onBlockUser }: { onBlockUser?: (userId: st
               <span className="text-[10px] font-bold text-amber-700 block uppercase">Relámpago</span>
               <span className="text-lg font-black text-amber-800">{stats.relampagoCount}</span>
             </div>
-            <div className="p-3 bg-purple-50/60 rounded-xl border border-purple-100 text-center">
-              <span className="text-[10px] font-bold text-purple-700 block uppercase">Manadas</span>
-              <span className="text-lg font-black text-purple-800">{stats.manadasCount}</span>
+            <div className="p-3 bg-[#e6f5f3] rounded-xl border border-[#2fa89b]/25 text-center">
+              <span className="text-[10px] font-bold text-[#1b7369] block uppercase">Manadas</span>
+              <span className="text-lg font-black text-[#1b7369]">{stats.manadasCount}</span>
             </div>
           </div>
         </div>
@@ -321,7 +321,7 @@ export default function TabPayments({ onBlockUser }: { onBlockUser?: (userId: st
               onClick={() => setFilterMode('all')}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer shrink-0 ${
                 filterMode === 'all'
-                  ? 'bg-slate-900 text-white shadow-sm'
+                  ? 'bg-[#399ee6] text-white shadow-sm'
                   : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
               }`}
             >
@@ -351,8 +351,8 @@ export default function TabPayments({ onBlockUser }: { onBlockUser?: (userId: st
               onClick={() => setFilterMode('manadas')}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer shrink-0 ${
                 filterMode === 'manadas'
-                  ? 'bg-purple-600 text-white shadow-sm'
-                  : 'bg-purple-50 text-purple-700 hover:bg-purple-100'
+                  ? 'bg-[#2fa89b] text-white shadow-sm'
+                  : 'bg-purple-50 text-[#1b7369] hover:bg-purple-100'
               }`}
             >
               Manadas ({stats.manadasCount})
@@ -403,7 +403,7 @@ export default function TabPayments({ onBlockUser }: { onBlockUser?: (userId: st
               onClick={() => setFilterStatus('all')}
               className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition cursor-pointer ${
                 filterStatus === 'all'
-                  ? 'bg-slate-800 text-white'
+                  ? 'bg-[#399ee6] text-white'
                   : 'text-slate-500 hover:bg-slate-100'
               }`}
             >
@@ -462,12 +462,12 @@ export default function TabPayments({ onBlockUser }: { onBlockUser?: (userId: st
                       {/* Modalidad */}
                       <td className="p-3.5">
                         <span
-                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
+                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider ${
                             p.aura_fee_mode === 'radar'
                               ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
                               : p.aura_fee_mode === 'relampago'
                               ? 'bg-amber-100 text-amber-800 border border-amber-200'
-                              : 'bg-purple-100 text-purple-800 border border-purple-200'
+                              : 'bg-purple-100 text-[#1b7369] border border-purple-200'
                           }`}
                         >
                           {p.aura_fee_mode === 'radar' && <Layers size={11} />}
@@ -531,7 +531,7 @@ export default function TabPayments({ onBlockUser }: { onBlockUser?: (userId: st
                       {/* Estado Conciliación */}
                       <td className="p-3.5 text-center">
                         <span
-                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold ${
+                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold ${
                             isApproved
                               ? 'bg-emerald-100 text-emerald-800'
                               : isRejected

@@ -317,28 +317,28 @@ export default function BusinessRegisterPage() {
   // Pantalla de Confirmación de Correo (si Supabase la tiene activada)
   if (successPendingConfirm) {
     return (
-      <div className="min-h-screen bg-slate-950 flex items-center justify-center p-6 text-white font-sans">
-        <div className="max-w-lg w-full bg-slate-900 border border-slate-800 rounded-3xl p-8 shadow-2xl text-center space-y-6">
-          <div className="w-16 h-16 bg-gradient-to-tr from-teal-500 to-emerald-500 rounded-2xl flex items-center justify-center mx-auto shadow-lg shadow-teal-500/20">
-            <CheckCircle2 size={36} className="text-slate-950" />
+      <div className="aura-payres aura-light aura-breg">
+        <div className="max-w-lg w-full bg-white border border-[#2f3740]/12 rounded-3xl p-8 shadow-md text-center space-y-6">
+          <div className="w-16 h-16 bg-gradient-to-tr from-[#399ee6] to-[#2fa89b] rounded-2xl flex items-center justify-center mx-auto shadow-lg shadow-teal-500/20">
+            <CheckCircle2 size={36} className="text-[#2f3740]" />
           </div>
 
           <div>
-            <span className="text-teal-400 text-xs font-black uppercase tracking-wider">¡Registro Completado!</span>
-            <h1 className="text-2xl font-black text-white mt-1">Tu comercio ha sido afiliado a Aura</h1>
-            <p className="text-slate-400 text-sm mt-2">
+            <span className="text-[#1b7369] text-xs font-black uppercase tracking-wider">¡Registro Completado!</span>
+            <h1 className="text-2xl font-black text-[#2f3740] mt-1">Tu comercio ha sido afiliado a Aura</h1>
+            <p className="text-[#6c7682] text-sm mt-2">
               Se ha creado tu tienda <strong>{formData.store_name}</strong> con 15 días gratis de Vitrina Activa.
             </p>
           </div>
 
-          <div className="bg-slate-800/80 p-5 rounded-2xl border border-slate-700/80 text-left text-xs space-y-2">
-            <p className="font-bold text-amber-300 flex items-center gap-1.5">
+          <div className="bg-[#efede7] p-5 rounded-2xl border border-[#2f3740]/15 text-left text-xs space-y-2">
+            <p className="font-bold text-[#a86106] flex items-center gap-1.5">
               <Mail size={16} /> Verificación de Correo en Supabase
             </p>
-            <p className="text-slate-300 leading-relaxed">
+            <p className="text-[#4c5662] leading-relaxed">
               Si tu proyecto de Supabase tiene activa la confirmación de email, revisa la bandeja de entrada de <strong>{formData.email}</strong> para activar tu cuenta.
             </p>
-            <div className="pt-2 border-t border-slate-700 text-[11px] text-slate-400">
+            <div className="pt-2 border-t border-[#2f3740]/15 text-[11px] text-[#6c7682]">
               Si no ves el correo en 2 minutos, revisa tu carpeta de Spam o Promociones antes de iniciar sesión.
             </div>
           </div>
@@ -346,7 +346,7 @@ export default function BusinessRegisterPage() {
           <div className="space-y-3">
             <Link
               href="/negocios"
-              className="w-full bg-teal-500 hover:bg-teal-400 text-slate-950 font-black py-4 rounded-xl flex items-center justify-center gap-2 transition"
+              className="w-full bg-[#399ee6] hover:bg-[#278cd4] text-[#2f3740] font-black py-4 rounded-xl flex items-center justify-center gap-2 transition"
             >
               <span>Ir a Iniciar Sesión en Aura Business</span>
               <ArrowRight size={18} />
@@ -358,28 +358,28 @@ export default function BusinessRegisterPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 text-white font-sans flex flex-col justify-between">
+    <div className="aura-breg aura-light justify-between">
       
       {/* HEADER DE AFILIACIÓN */}
-      <header className="border-b border-slate-800/80 bg-slate-950/80 backdrop-blur-md sticky top-0 z-20">
+      <header className="aura-breg-header">
         <div className="max-w-5xl mx-auto px-6 py-4 flex items-center justify-between">
           <Link href="/" className="flex items-center gap-2 group">
-            <div className="w-9 h-9 rounded-2xl bg-gradient-to-tr from-teal-500 to-indigo-600 flex items-center justify-center text-slate-950 font-black text-lg shadow-md">
+            <div className="w-9 h-9 rounded-2xl bg-gradient-to-tr from-[#399ee6] to-[#2fa89b] flex items-center justify-center text-white font-black text-lg shadow-md">
               A
             </div>
             <div>
-              <span className="font-black tracking-tight text-white text-lg">AURA</span>
-              <span className="ml-1.5 text-[10px] font-bold text-teal-400 uppercase bg-teal-950 border border-teal-800 px-2 py-0.5 rounded-full">
+              <span className="font-black tracking-tight text-[#2f3740] text-lg">AURA</span>
+              <span className="ml-1.5 text-[10px] font-bold text-[#1b7369] uppercase bg-[#e6f5f3] border border-[#2fa89b]/30 px-2 py-0.5 rounded-md text-[#1b7369]">
                 Business Cumaná
               </span>
             </div>
           </Link>
 
           <div className="flex items-center gap-3 text-xs">
-            <span className="text-slate-400 hidden sm:inline">¿Ya tienes cuenta de negocio?</span>
+            <span className="text-[#6c7682] hidden sm:inline">¿Ya tienes cuenta de negocio?</span>
             <Link
               href="/negocios"
-              className="font-bold text-teal-400 hover:text-teal-300 underline underline-offset-4 transition"
+              className="font-bold text-[#1b7369] hover:text-[#1b7369] underline underline-offset-4 transition"
             >
               Iniciar Sesión
             </Link>
@@ -392,14 +392,14 @@ export default function BusinessRegisterPage() {
         
         {/* ENCABEZADO Y PROGRESO */}
         <div className="mb-8 text-center max-w-xl mx-auto">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-indigo-950/80 border border-indigo-700/50 text-indigo-300 text-xs font-bold uppercase tracking-wider mb-3">
-            <Sparkles size={14} className="text-teal-400" />
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-[#e9f4fc] border border-[#399ee6]/30 text-[#1b69a1] text-xs font-bold uppercase tracking-wider mb-3">
+            <Sparkles size={14} className="text-[#1b7369]" />
             Afiliación de Comercio Aliado (Estilo Cashea)
           </div>
-          <h1 className="text-3xl sm:text-4xl font-black text-white tracking-tight">
+          <h1 className="text-3xl sm:text-4xl font-black text-[#2f3740] tracking-tight">
             Pon tu tienda física en la vitrina digital de Cumaná
           </h1>
-          <p className="text-slate-400 text-sm mt-2">
+          <p className="text-[#6c7682] text-sm mt-2">
             Llena los datos de tu negocio en 4 simples pasos. Sin comisiones sorpresa, cobras el 100% directo en tu caja.
           </p>
 
@@ -413,20 +413,20 @@ export default function BusinessRegisterPage() {
             ].map((s) => (
               <div key={s.num} className="flex items-center gap-2">
                 <div
-                  className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs transition ${
+                  className={`w-8 h-8 rounded-lg flex items-center justify-center font-bold text-xs transition ${
                     step === s.num
-                      ? 'bg-teal-500 text-slate-950 ring-4 ring-teal-500/20'
+                      ? 'bg-[#399ee6] text-white ring-4 ring-teal-500/20'
                       : step > s.num
-                      ? 'bg-emerald-600 text-white'
-                      : 'bg-slate-800 text-slate-400'
+                      ? 'bg-[#2fa89b] text-white'
+                      : 'bg-[#efede7] text-[#6c7682]'
                   }`}
                 >
                   {step > s.num ? <Check size={14} /> : s.num}
                 </div>
-                <span className={`text-xs font-bold hidden sm:inline ${step === s.num ? 'text-white' : 'text-slate-500'}`}>
+                <span className={`text-xs font-bold hidden sm:inline ${step === s.num ? 'text-white' : 'text-[#6c7682]'}`}>
                   {s.label}
                 </span>
-                {s.num < 4 && <div className="w-4 sm:w-8 h-[2px] bg-slate-800" />}
+                {s.num < 4 && <div className="w-4 sm:w-8 h-[2px] bg-[#efede7]" />}
               </div>
             ))}
           </div>
@@ -434,33 +434,33 @@ export default function BusinessRegisterPage() {
 
         {/* MENSAJE DE ERROR */}
         {errorMsg && (
-          <div className="mb-6 p-4 bg-red-950/60 border border-red-800 rounded-2xl flex items-center gap-3 text-red-200 text-xs">
+          <div className="mb-6 p-4 bg-[#fcecee] border border-[#e06c75]/35 rounded-2xl flex items-center gap-3 text-[#a83c45] text-xs">
             <AlertCircle size={18} className="text-red-400 shrink-0" />
             <span>{errorMsg}</span>
           </div>
         )}
 
         {/* CONTENEDOR DEL FORMULARIO */}
-        <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-10 shadow-2xl relative overflow-hidden">
+        <div className="bg-white border border-[#2f3740]/12 rounded-3xl p-6 sm:p-10 shadow-md relative overflow-hidden">
           
           <form onSubmit={step === 4 ? handleSubmit : (e) => { e.preventDefault(); handleNextStep(); }}>
             
             {/* PASO 1: IDENTIDAD COMERCIAL */}
             {step === 1 && (
               <div className="space-y-6 animate-in fade-in duration-200">
-                <div className="border-b border-slate-800 pb-4">
-                  <h2 className="text-xl font-black text-white flex items-center gap-2">
-                    <Building2 className="text-teal-400" size={22} />
+                <div className="border-b border-[#2f3740]/12 pb-4">
+                  <h2 className="text-xl font-black text-[#2f3740] flex items-center gap-2">
+                    <Building2 className="text-[#1b7369]" size={22} />
                     Paso 1: Identidad de tu Negocio
                   </h2>
-                  <p className="text-xs text-slate-400 mt-1">
+                  <p className="text-xs text-[#6c7682] mt-1">
                     Información comercial básica que verán los clientes en la vitrina de Aura.
                   </p>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <label className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                    <label className="text-xs font-bold uppercase tracking-wider text-[#6c7682]">
                       Nombre Comercial de la Tienda *
                     </label>
                     <input
@@ -469,12 +469,12 @@ export default function BusinessRegisterPage() {
                       placeholder="Ej: Inversiones Calzados Cumaná"
                       value={formData.store_name}
                       onChange={(e) => handleStoreNameChange(e.target.value)}
-                      className="w-full p-3.5 bg-slate-950 border border-slate-800 rounded-xl text-white text-sm outline-none focus:ring-2 focus:ring-teal-500 font-medium"
+                      className="w-full p-3.5 bg-[#f7f6f2] border border-[#2f3740]/12 rounded-xl text-[#2f3740] text-sm outline-none focus:ring-2 focus:ring-teal-500 font-medium"
                     />
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                    <label className="text-xs font-bold uppercase tracking-wider text-[#6c7682]">
                       RIF o Documento Fiscal (Opcional)
                     </label>
                     <input
@@ -482,7 +482,7 @@ export default function BusinessRegisterPage() {
                       placeholder="Ej: J-40123456-7"
                       value={formData.rif}
                       onChange={(e) => setFormData({ ...formData, rif: e.target.value })}
-                      className="w-full p-3.5 bg-slate-950 border border-slate-800 rounded-xl text-white text-sm outline-none focus:ring-2 focus:ring-teal-500 font-medium"
+                      className="w-full p-3.5 bg-[#f7f6f2] border border-[#2f3740]/12 rounded-xl text-[#2f3740] text-sm outline-none focus:ring-2 focus:ring-teal-500 font-medium"
                     />
                   </div>
                 </div>
@@ -490,10 +490,10 @@ export default function BusinessRegisterPage() {
                 {/* Categoría Oficial de Aura (9 Categorías Oficiales) */}
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
-                    <label className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                    <label className="text-xs font-bold uppercase tracking-wider text-[#6c7682]">
                       Categoría Oficial de la Tienda *
                     </label>
-                    <span className="text-[11px] text-teal-400 font-semibold">9 Categorías Oficiales</span>
+                    <span className="text-[11px] text-[#1b7369] font-semibold">9 Categorías Oficiales</span>
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                     {AURA_OFFICIAL_CATEGORIES.map((cat) => {
@@ -512,8 +512,8 @@ export default function BusinessRegisterPage() {
                           })}
                           className={`cursor-pointer p-3.5 rounded-2xl text-left transition flex flex-col justify-between relative group ${
                             isSelected
-                              ? 'bg-gradient-to-b from-teal-500/20 to-emerald-500/10 text-slate-100 shadow-lg shadow-teal-500/10 ring-1 ring-teal-400/40'
-                              : 'bg-slate-950/70 text-slate-400 hover:text-slate-200 hover:bg-slate-900/60 ring-1 ring-white/5'
+                              ? 'bg-gradient-to-b from-teal-500/20 to-emerald-500/10 text-[#2f3740] shadow-lg shadow-teal-500/10 ring-1 ring-teal-400/40'
+                              : 'bg-[#f7f6f2] text-[#6c7682] hover:text-[#2f3740] hover:bg-white ring-1 ring-white/5'
                           }`}
                         >
                           <div className="flex items-center gap-2 mb-2">
@@ -523,9 +523,9 @@ export default function BusinessRegisterPage() {
                             >
                               <IconComponent size={16} />
                             </div>
-                            <span className="font-bold text-xs text-slate-100">{cat.name}</span>
+                            <span className="font-bold text-xs text-[#2f3740]">{cat.name}</span>
                           </div>
-                          <span className="text-[10px] text-slate-400 line-clamp-1">{cat.description}</span>
+                          <span className="text-[10px] text-[#6c7682] line-clamp-1">{cat.description}</span>
                         </button>
                       );
                     })}
@@ -533,7 +533,7 @@ export default function BusinessRegisterPage() {
 
                   {/* Subcategoría dentro de la categoría seleccionada */}
                   <div className="pt-2">
-                    <label className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block mb-1.5">
+                    <label className="text-[11px] font-bold uppercase tracking-wider text-[#6c7682] block mb-1.5">
                       Subcategoría Especializada ({formData.category_name})
                     </label>
                     {(() => {
@@ -547,8 +547,8 @@ export default function BusinessRegisterPage() {
                               onClick={() => setFormData({ ...formData, subcategory: sub })}
                               className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
                                 formData.subcategory === sub
-                                  ? 'bg-teal-500/20 text-teal-300 ring-1 ring-teal-400/40'
-                                  : 'bg-slate-950 text-slate-400 hover:text-slate-200 ring-1 ring-white/5'
+                                  ? 'bg-teal-500/20 text-[#1b7369] ring-1 ring-teal-400/40'
+                                  : 'bg-[#f7f6f2] text-[#6c7682] hover:text-[#2f3740] ring-1 ring-white/5'
                               }`}
                             >
                               {sub}
@@ -562,28 +562,28 @@ export default function BusinessRegisterPage() {
 
                 {/* Slug de la Vitrina con Live Preview */}
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                  <label className="text-xs font-bold uppercase tracking-wider text-[#6c7682]">
                     Enlace Público para tu Vitrina (Slug) *
                   </label>
-                  <div className="flex items-center bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm">
-                    <span className="text-slate-500 font-mono text-xs">aura.lat/</span>
+                  <div className="flex items-center bg-[#f7f6f2] border border-[#2f3740]/12 rounded-xl px-4 py-3 text-sm">
+                    <span className="text-[#6c7682] font-mono text-xs">aura.lat/</span>
                     <input
                       type="text"
                       required
                       placeholder="tu-tienda"
                       value={formData.slug}
                       onChange={(e) => setFormData({ ...formData, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '') })}
-                      className="flex-1 bg-transparent border-none outline-none text-teal-400 font-mono text-sm font-bold ml-1"
+                      className="flex-1 bg-transparent border-none outline-none text-[#1b7369] font-mono text-sm font-bold ml-1"
                     />
                   </div>
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-[11px] text-[#6c7682]">
                     Este será el enlace directo que podrás colocar en tu biografía de Instagram o estados de WhatsApp.
                   </p>
                 </div>
 
                 {/* Breve descripción */}
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                  <label className="text-xs font-bold uppercase tracking-wider text-[#6c7682]">
                     Descripción Corta de la Tienda
                   </label>
                   <textarea
@@ -591,7 +591,7 @@ export default function BusinessRegisterPage() {
                     placeholder="Ej: Calzado deportivo, sandalias y ropa casual para damas y caballeros con la mejor atención de Cumaná."
                     value={formData.description}
                     onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                    className="w-full p-3.5 bg-slate-950 border border-slate-800 rounded-xl text-white text-sm outline-none focus:ring-2 focus:ring-teal-500"
+                    className="w-full p-3.5 bg-[#f7f6f2] border border-[#2f3740]/12 rounded-xl text-[#2f3740] text-sm outline-none focus:ring-2 focus:ring-teal-500"
                   />
                 </div>
               </div>
@@ -600,12 +600,12 @@ export default function BusinessRegisterPage() {
             {/* PASO 2: UBICACIÓN Y HORARIOS (CUMANÁ) */}
             {step === 2 && (
               <div className="space-y-6 animate-in fade-in duration-200">
-                <div className="border-b border-slate-800 pb-4">
-                  <h2 className="text-xl font-black text-white flex items-center gap-2">
-                    <MapPin className="text-teal-400" size={22} />
+                <div className="border-b border-[#2f3740]/12 pb-4">
+                  <h2 className="text-xl font-black text-[#2f3740] flex items-center gap-2">
+                    <MapPin className="text-[#1b7369]" size={22} />
                     Paso 2: Ubicación Física en Cumaná
                   </h2>
-                  <p className="text-xs text-slate-400 mt-1">
+                  <p className="text-xs text-[#6c7682] mt-1">
                     Los compradores de Aura van a retirar directamente en tu local. Indícales cómo llegar.
                   </p>
                 </div>
@@ -613,13 +613,13 @@ export default function BusinessRegisterPage() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {/* Selector de Zonas */}
                   <div className="space-y-1.5">
-                    <label className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                    <label className="text-xs font-bold uppercase tracking-wider text-[#6c7682]">
                       Zona o Sector Comercial *
                     </label>
                     <select
                       value={formData.zone}
                       onChange={(e) => setFormData({ ...formData, zone: e.target.value })}
-                      className="w-full p-3.5 bg-slate-950 border border-slate-800 rounded-xl text-white text-sm font-bold outline-none focus:ring-2 focus:ring-teal-500"
+                      className="w-full p-3.5 bg-[#f7f6f2] border border-[#2f3740]/12 rounded-xl text-[#2f3740] text-sm font-bold outline-none focus:ring-2 focus:ring-teal-500"
                     >
                       {CUMANA_ZONES.map((z) => (
                         <option key={z} value={z}>{z}</option>
@@ -629,18 +629,18 @@ export default function BusinessRegisterPage() {
 
                   {/* Horario de Atención */}
                   <div className="space-y-1.5">
-                    <label className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                    <label className="text-xs font-bold uppercase tracking-wider text-[#6c7682]">
                       Horario de Atención en Tienda *
                     </label>
                     <div className="relative">
-                      <Clock size={16} className="absolute left-3.5 top-4 text-slate-500" />
+                      <Clock size={16} className="absolute left-3.5 top-4 text-[#6c7682]" />
                       <input
                         type="text"
                         required
                         placeholder="Ej: Lunes a Sábado de 8:30 AM a 5:30 PM"
                         value={formData.schedule}
                         onChange={(e) => setFormData({ ...formData, schedule: e.target.value })}
-                        className="w-full pl-10 p-3.5 bg-slate-950 border border-slate-800 rounded-xl text-white text-sm font-medium outline-none focus:ring-2 focus:ring-teal-500"
+                        className="w-full pl-10 p-3.5 bg-[#f7f6f2] border border-[#2f3740]/12 rounded-xl text-[#2f3740] text-sm font-medium outline-none focus:ring-2 focus:ring-teal-500"
                       />
                     </div>
                   </div>
@@ -648,7 +648,7 @@ export default function BusinessRegisterPage() {
 
                 {/* Dirección Exacta */}
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                  <label className="text-xs font-bold uppercase tracking-wider text-[#6c7682]">
                     Dirección Exacta de la Tienda *
                   </label>
                   <input
@@ -657,13 +657,13 @@ export default function BusinessRegisterPage() {
                     placeholder="Ej: Calle Mariño, Edif. Colonial, Local PB-3"
                     value={formData.address}
                     onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-                    className="w-full p-3.5 bg-slate-950 border border-slate-800 rounded-xl text-white text-sm font-medium outline-none focus:ring-2 focus:ring-teal-500"
+                    className="w-full p-3.5 bg-[#f7f6f2] border border-[#2f3740]/12 rounded-xl text-[#2f3740] text-sm font-medium outline-none focus:ring-2 focus:ring-teal-500"
                   />
                 </div>
 
                 {/* Punto de Referencia */}
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                  <label className="text-xs font-bold uppercase tracking-wider text-[#6c7682]">
                     Punto de Referencia Conocido
                   </label>
                   <input
@@ -671,7 +671,7 @@ export default function BusinessRegisterPage() {
                     placeholder="Ej: Frente a la Plaza Miranda, diagonal a la farmacia principal"
                     value={formData.reference_point}
                     onChange={(e) => setFormData({ ...formData, reference_point: e.target.value })}
-                    className="w-full p-3.5 bg-slate-950 border border-slate-800 rounded-xl text-white text-sm font-medium outline-none focus:ring-2 focus:ring-teal-500"
+                    className="w-full p-3.5 bg-[#f7f6f2] border border-[#2f3740]/12 rounded-xl text-[#2f3740] text-sm font-medium outline-none focus:ring-2 focus:ring-teal-500"
                   />
                 </div>
               </div>
@@ -680,26 +680,26 @@ export default function BusinessRegisterPage() {
             {/* PASO 3: MÉTODOS DE PAGO & CASHEA */}
             {step === 3 && (
               <div className="space-y-6 animate-in fade-in duration-200">
-                <div className="border-b border-slate-800 pb-4">
-                  <h2 className="text-xl font-black text-white flex items-center gap-2">
-                    <CreditCard className="text-teal-400" size={22} />
+                <div className="border-b border-[#2f3740]/12 pb-4">
+                  <h2 className="text-xl font-black text-[#2f3740] flex items-center gap-2">
+                    <CreditCard className="text-[#1b7369]" size={22} />
                     Paso 3: Métodos de Cobro y Operatividad
                   </h2>
-                  <p className="text-xs text-slate-400 mt-1">
+                  <p className="text-xs text-[#6c7682] mt-1">
                     Indica cómo pueden pagarte los clientes al retirar en tu caja física.
                   </p>
                 </div>
 
                 {/* Checkboxes de Métodos */}
                 <div className="space-y-3">
-                  <label className="text-xs font-bold uppercase tracking-wider text-slate-400 block">
+                  <label className="text-xs font-bold uppercase tracking-wider text-[#6c7682] block">
                     Métodos de Pago que Aceptas en tu Tienda
                   </label>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {/* Acepta Cashea */}
                     <label className={`cursor-pointer p-4 rounded-2xl border flex items-center gap-3 transition ${
-                      formData.accepts_cashea ? 'bg-amber-950/40 border-amber-500 text-white' : 'bg-slate-950 border-slate-800 text-slate-400'
+                      formData.accepts_cashea ? 'bg-[#fef3e2] border-amber-500 text-white' : 'bg-[#f7f6f2] border-[#2f3740]/12 text-[#6c7682]'
                     }`}>
                       <input
                         type="checkbox"
@@ -708,14 +708,14 @@ export default function BusinessRegisterPage() {
                         className="w-5 h-5 accent-amber-500 rounded"
                       />
                       <div>
-                        <span className="font-bold text-sm text-amber-300 block">✨ Acepto Cashea</span>
-                        <span className="text-[11px] text-slate-400">Insignia dorada visible en el buscador</span>
+                        <span className="font-bold text-sm text-[#a86106] block">✨ Acepto Cashea</span>
+                        <span className="text-[11px] text-[#6c7682]">Insignia dorada visible en el buscador</span>
                       </div>
                     </label>
 
                     {/* Punto de Venta */}
                     <label className={`cursor-pointer p-4 rounded-2xl border flex items-center gap-3 transition ${
-                      formData.accepts_pos ? 'bg-slate-800/80 border-teal-500 text-white' : 'bg-slate-950 border-slate-800 text-slate-400'
+                      formData.accepts_pos ? 'bg-[#efede7] border-teal-500 text-white' : 'bg-[#f7f6f2] border-[#2f3740]/12 text-[#6c7682]'
                     }`}>
                       <input
                         type="checkbox"
@@ -725,13 +725,13 @@ export default function BusinessRegisterPage() {
                       />
                       <div>
                         <span className="font-bold text-sm block">💳 Punto de Venta</span>
-                        <span className="text-[11px] text-slate-400">Tarjetas de Débito y Crédito</span>
+                        <span className="text-[11px] text-[#6c7682]">Tarjetas de Débito y Crédito</span>
                       </div>
                     </label>
 
                     {/* Pago Móvil en Mostrador */}
                     <label className={`cursor-pointer p-4 rounded-2xl border flex items-center gap-3 transition ${
-                      formData.accepts_pago_movil ? 'bg-slate-800/80 border-teal-500 text-white' : 'bg-slate-950 border-slate-800 text-slate-400'
+                      formData.accepts_pago_movil ? 'bg-[#efede7] border-teal-500 text-white' : 'bg-[#f7f6f2] border-[#2f3740]/12 text-[#6c7682]'
                     }`}>
                       <input
                         type="checkbox"
@@ -741,13 +741,13 @@ export default function BusinessRegisterPage() {
                       />
                       <div>
                         <span className="font-bold text-sm block">📱 Pago Móvil</span>
-                        <span className="text-[11px] text-slate-400">Transferencias instantáneas</span>
+                        <span className="text-[11px] text-[#6c7682]">Transferencias instantáneas</span>
                       </div>
                     </label>
 
                     {/* Efectivo Divisas */}
                     <label className={`cursor-pointer p-4 rounded-2xl border flex items-center gap-3 transition ${
-                      formData.accepts_usd_cash ? 'bg-slate-800/80 border-teal-500 text-white' : 'bg-slate-950 border-slate-800 text-slate-400'
+                      formData.accepts_usd_cash ? 'bg-[#efede7] border-teal-500 text-white' : 'bg-[#f7f6f2] border-[#2f3740]/12 text-[#6c7682]'
                     }`}>
                       <input
                         type="checkbox"
@@ -757,19 +757,19 @@ export default function BusinessRegisterPage() {
                       />
                       <div>
                         <span className="font-bold text-sm block">💵 Divisas en Efectivo ($ / €)</span>
-                        <span className="text-[11px] text-slate-400">Pagos al momento del retiro</span>
+                        <span className="text-[11px] text-[#6c7682]">Pagos al momento del retiro</span>
                       </div>
                     </label>
                   </div>
                 </div>
 
                 {/* Delivery */}
-                <div className="bg-slate-950 p-4 rounded-2xl border border-slate-800 flex items-center justify-between">
+                <div className="bg-[#f7f6f2] p-4 rounded-2xl border border-[#2f3740]/12 flex items-center justify-between">
                   <div className="flex items-center gap-3">
-                    <Truck size={20} className="text-teal-400" />
+                    <Truck size={20} className="text-[#1b7369]" />
                     <div>
-                      <span className="font-bold text-sm text-white block">¿Ofreces Delivery propio en Cumaná?</span>
-                      <span className="text-xs text-slate-400">Para clientes que aseguren con Pago Móvil directo</span>
+                      <span className="font-bold text-sm text-[#2f3740] block">¿Ofreces Delivery propio en Cumaná?</span>
+                      <span className="text-xs text-[#6c7682]">Para clientes que aseguren con Pago Móvil directo</span>
                     </div>
                   </div>
                   <input
@@ -781,11 +781,11 @@ export default function BusinessRegisterPage() {
                 </div>
 
                 {/* Datos de Pago Móvil para Reservas Directas */}
-                <div className="bg-slate-950/70 p-5 rounded-2xl border border-slate-800 space-y-3">
-                  <span className="text-xs font-black uppercase tracking-wider text-teal-400 block">
+                <div className="bg-[#f7f6f2] p-5 rounded-2xl border border-[#2f3740]/12 space-y-3">
+                  <span className="text-xs font-black uppercase tracking-wider text-[#1b7369] block">
                     Datos de Pago Móvil del Comercio (Opcional pero Recomendado)
                   </span>
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-[#6c7682]">
                     Se mostrarán solo cuando un cliente decida extender su reserva a 48h o solicitar delivery.
                   </p>
 
@@ -795,21 +795,21 @@ export default function BusinessRegisterPage() {
                       placeholder="Banco (ej: 0102 Bco Venezuela)"
                       value={formData.pm_bank}
                       onChange={(e) => setFormData({ ...formData, pm_bank: e.target.value })}
-                      className="p-3 bg-slate-900 border border-slate-800 rounded-xl text-xs text-white outline-none focus:ring-1 focus:ring-teal-500"
+                      className="p-3 bg-white border border-[#2f3740]/12 rounded-xl text-xs text-[#2f3740] outline-none focus:ring-1 focus:ring-teal-500"
                     />
                     <input
                       type="text"
                       placeholder="Teléfono Pago Móvil"
                       value={formData.pm_phone}
                       onChange={(e) => setFormData({ ...formData, pm_phone: e.target.value })}
-                      className="p-3 bg-slate-900 border border-slate-800 rounded-xl text-xs text-white outline-none focus:ring-1 focus:ring-teal-500"
+                      className="p-3 bg-white border border-[#2f3740]/12 rounded-xl text-xs text-[#2f3740] outline-none focus:ring-1 focus:ring-teal-500"
                     />
                     <input
                       type="text"
                       placeholder="Cédula / RIF"
                       value={formData.pm_id}
                       onChange={(e) => setFormData({ ...formData, pm_id: e.target.value })}
-                      className="p-3 bg-slate-900 border border-slate-800 rounded-xl text-xs text-white outline-none focus:ring-1 focus:ring-teal-500"
+                      className="p-3 bg-white border border-[#2f3740]/12 rounded-xl text-xs text-[#2f3740] outline-none focus:ring-1 focus:ring-teal-500"
                     />
                   </div>
                 </div>
@@ -819,12 +819,12 @@ export default function BusinessRegisterPage() {
             {/* PASO 4: DATOS DE ACCESO Y PLAN */}
             {step === 4 && (
               <div className="space-y-6 animate-in fade-in duration-200">
-                <div className="border-b border-slate-800 pb-4">
-                  <h2 className="text-xl font-black text-white flex items-center gap-2">
-                    <ShieldCheck className="text-teal-400" size={22} />
+                <div className="border-b border-[#2f3740]/12 pb-4">
+                  <h2 className="text-xl font-black text-[#2f3740] flex items-center gap-2">
+                    <ShieldCheck className="text-[#1b7369]" size={22} />
                     Paso 4: Cuenta de Acceso y Plan Comercial
                   </h2>
-                  <p className="text-xs text-slate-400 mt-1">
+                  <p className="text-xs text-[#6c7682] mt-1">
                     Crea tu usuario para gestionar inventario, confirmar stock y validar QRs.
                   </p>
                 </div>
@@ -832,53 +832,53 @@ export default function BusinessRegisterPage() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {/* Nombre del Responsable */}
                   <div className="space-y-1.5">
-                    <label className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                    <label className="text-xs font-bold uppercase tracking-wider text-[#6c7682]">
                       Nombre y Apellido del Encargado *
                     </label>
                     <div className="relative">
-                      <User size={16} className="absolute left-3.5 top-4 text-slate-500" />
+                      <User size={16} className="absolute left-3.5 top-4 text-[#6c7682]" />
                       <input
                         type="text"
                         required
                         placeholder="Ej: Carlos Silva"
                         value={formData.owner_name}
                         onChange={(e) => setFormData({ ...formData, owner_name: e.target.value })}
-                        className="w-full pl-10 p-3.5 bg-slate-950 border border-slate-800 rounded-xl text-white text-sm font-medium outline-none focus:ring-2 focus:ring-teal-500"
+                        className="w-full pl-10 p-3.5 bg-[#f7f6f2] border border-[#2f3740]/12 rounded-xl text-[#2f3740] text-sm font-medium outline-none focus:ring-2 focus:ring-teal-500"
                       />
                     </div>
                   </div>
 
                   {/* WhatsApp Comercial */}
                   <div className="space-y-1.5">
-                    <label className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                    <label className="text-xs font-bold uppercase tracking-wider text-[#6c7682]">
                       WhatsApp Comercial para Reservas *
                     </label>
                     <div className="relative">
-                      <Phone size={16} className="absolute left-3.5 top-4 text-slate-500" />
+                      <Phone size={16} className="absolute left-3.5 top-4 text-[#6c7682]" />
                       <input
                         type="tel"
                         required
                         placeholder="Ej: 04141234567 o 584141234567"
                         value={formData.owner_whatsapp}
                         onChange={(e) => setFormData({ ...formData, owner_whatsapp: e.target.value })}
-                        className="w-full pl-10 p-3.5 bg-slate-950 border border-slate-800 rounded-xl text-white text-sm font-medium outline-none focus:ring-2 focus:ring-teal-500"
+                        className="w-full pl-10 p-3.5 bg-[#f7f6f2] border border-[#2f3740]/12 rounded-xl text-[#2f3740] text-sm font-medium outline-none focus:ring-2 focus:ring-teal-500"
                       />
                     </div>
                   </div>
                 </div>
 
                 {currentUser ? (
-                  <div className="p-4 bg-teal-950/60 border border-teal-800/80 rounded-2xl flex items-center justify-between gap-3">
+                  <div className="p-4 bg-[#e6f5f3] border border-[#2fa89b]/35 rounded-2xl flex items-center justify-between gap-3">
                     <div className="min-w-0">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-teal-400 block">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#1b7369] block">
                         Cuenta de Usuario Activa
                       </span>
-                      <p className="text-sm font-bold text-white truncate">{currentUser.email}</p>
-                      <p className="text-xs text-slate-400 mt-0.5">
+                      <p className="text-sm font-bold text-[#2f3740] truncate">{currentUser.email}</p>
+                      <p className="text-xs text-[#6c7682] mt-0.5">
                         Esta nueva vitrina se asociará automáticamente a tu usuario sin pedir contraseña adicional.
                       </p>
                     </div>
-                    <span className="shrink-0 text-xs font-bold bg-teal-500/20 text-teal-300 border border-teal-500/30 px-3 py-1.5 rounded-xl">
+                    <span className="shrink-0 text-xs font-bold bg-teal-500/20 text-[#1b7369] border border-teal-500/30 px-3 py-1.5 rounded-xl">
                       Sesión Verificada
                     </span>
                   </div>
@@ -886,29 +886,29 @@ export default function BusinessRegisterPage() {
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {/* Correo de Acceso */}
                     <div className="space-y-1.5">
-                      <label className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                      <label className="text-xs font-bold uppercase tracking-wider text-[#6c7682]">
                         Correo Electrónico de Acceso *
                       </label>
                       <div className="relative">
-                        <Mail size={16} className="absolute left-3.5 top-4 text-slate-500" />
+                        <Mail size={16} className="absolute left-3.5 top-4 text-[#6c7682]" />
                         <input
                           type="email"
                           required
                           placeholder="tu-tienda@gmail.com"
                           value={formData.email}
                           onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                          className="w-full pl-10 p-3.5 bg-slate-950 border border-slate-800 rounded-xl text-white text-sm font-medium outline-none focus:ring-2 focus:ring-teal-500"
+                          className="w-full pl-10 p-3.5 bg-[#f7f6f2] border border-[#2f3740]/12 rounded-xl text-[#2f3740] text-sm font-medium outline-none focus:ring-2 focus:ring-teal-500"
                         />
                       </div>
                     </div>
 
                     {/* Contraseña */}
                     <div className="space-y-1.5">
-                      <label className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                      <label className="text-xs font-bold uppercase tracking-wider text-[#6c7682]">
                         Contraseña de Acceso (mínimo 6 car.) *
                       </label>
                       <div className="relative">
-                        <Lock size={16} className="absolute left-3.5 top-4 text-slate-500" />
+                        <Lock size={16} className="absolute left-3.5 top-4 text-[#6c7682]" />
                         <input
                           type="password"
                           required
@@ -916,7 +916,7 @@ export default function BusinessRegisterPage() {
                           placeholder="••••••••"
                           value={formData.password}
                           onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                          className="w-full pl-10 p-3.5 bg-slate-950 border border-slate-800 rounded-xl text-white text-sm font-medium outline-none focus:ring-2 focus:ring-teal-500"
+                          className="w-full pl-10 p-3.5 bg-[#f7f6f2] border border-[#2f3740]/12 rounded-xl text-[#2f3740] text-sm font-medium outline-none focus:ring-2 focus:ring-teal-500"
                         />
                       </div>
                     </div>
@@ -925,7 +925,7 @@ export default function BusinessRegisterPage() {
 
                 {/* SELECTOR DE PLAN B2B */}
                 <div className="space-y-3 pt-2">
-                  <label className="text-xs font-bold uppercase tracking-wider text-slate-400 block">
+                  <label className="text-xs font-bold uppercase tracking-wider text-[#6c7682] block">
                     Selecciona tu Plan Inicial (Comienza con 15 días gratis)
                   </label>
 
@@ -936,18 +936,18 @@ export default function BusinessRegisterPage() {
                       onClick={() => setFormData({ ...formData, plan_tier: 'VITRINA_20' })}
                       className={`cursor-pointer p-4 rounded-2xl border text-left transition flex flex-col justify-between ${
                         formData.plan_tier === 'VITRINA_20'
-                          ? 'bg-teal-950/60 border-teal-500 text-white ring-2 ring-teal-500/20'
-                          : 'bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700'
+                          ? 'bg-[#e6f5f3] border-teal-500 text-white ring-2 ring-teal-500/20'
+                          : 'bg-[#f7f6f2] border-[#2f3740]/12 text-[#6c7682] hover:border-[#2f3740]/15'
                       }`}
                     >
                       <div>
-                        <span className="text-[10px] font-black uppercase text-teal-400 bg-teal-950 px-2 py-0.5 rounded-full border border-teal-800 inline-block mb-1">
+                        <span className="text-[10px] font-black uppercase text-[#1b7369] bg-[#e6f5f3] px-2 py-0.5 rounded-lg border border-[#2fa89b]/35 inline-block mb-1">
                           Prueba de 15 Días Gratis
                         </span>
-                        <h4 className="font-black text-sm text-white">Plan Vitrina</h4>
-                        <p className="text-xs text-slate-400 mt-1">Hasta 30 productos y reservas con QR.</p>
+                        <h4 className="font-black text-sm text-[#2f3740]">Plan Vitrina</h4>
+                        <p className="text-xs text-[#6c7682] mt-1">Hasta 30 productos y reservas con QR.</p>
                       </div>
-                      <span className="text-lg font-black text-teal-400 mt-3">$20<span className="text-xs text-slate-400 font-normal">/mes</span></span>
+                      <span className="text-lg font-black text-[#1b7369] mt-3">$20<span className="text-xs text-[#6c7682] font-normal">/mes</span></span>
                     </button>
 
                     {/* Plan Acelerador */}
@@ -956,18 +956,18 @@ export default function BusinessRegisterPage() {
                       onClick={() => setFormData({ ...formData, plan_tier: 'ACELERADOR_45' })}
                       className={`cursor-pointer p-4 rounded-2xl border text-left transition flex flex-col justify-between ${
                         formData.plan_tier === 'ACELERADOR_45'
-                          ? 'bg-indigo-950/60 border-indigo-500 text-white ring-2 ring-indigo-500/20'
-                          : 'bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700'
+                          ? 'bg-[#e9f4fc] border-[#399ee6]/40 text-white ring-2 ring-indigo-500/20'
+                          : 'bg-[#f7f6f2] border-[#2f3740]/12 text-[#6c7682] hover:border-[#2f3740]/15'
                       }`}
                     >
                       <div>
-                        <span className="text-[10px] font-black uppercase text-indigo-400 bg-indigo-950 px-2 py-0.5 rounded-full border border-indigo-800 inline-block mb-1">
+                        <span className="text-[10px] font-black uppercase text-[#1b69a1] bg-indigo-950 px-2 py-0.5 rounded-lg border border-[#399ee6]/40 inline-block mb-1">
                           Más Popular
                         </span>
-                        <h4 className="font-black text-sm text-white">Acelerador</h4>
-                        <p className="text-xs text-slate-400 mt-1">Inventario ilimitado, Remates Flash y Demanda Perdida.</p>
+                        <h4 className="font-black text-sm text-[#2f3740]">Acelerador</h4>
+                        <p className="text-xs text-[#6c7682] mt-1">Inventario ilimitado, Remates Flash y Demanda Perdida.</p>
                       </div>
-                      <span className="text-lg font-black text-indigo-400 mt-3">$45<span className="text-xs text-slate-400 font-normal">/mes</span></span>
+                      <span className="text-lg font-black text-[#1b69a1] mt-3">$45<span className="text-xs text-[#6c7682] font-normal">/mes</span></span>
                     </button>
 
                     {/* Plan Dominio */}
@@ -976,34 +976,34 @@ export default function BusinessRegisterPage() {
                       onClick={() => setFormData({ ...formData, plan_tier: 'DOMINIO_80' })}
                       className={`cursor-pointer p-4 rounded-2xl border text-left transition flex flex-col justify-between ${
                         formData.plan_tier === 'DOMINIO_80'
-                          ? 'bg-purple-950/60 border-purple-500 text-white ring-2 ring-purple-500/20'
-                          : 'bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700'
+                          ? 'bg-[#e6f5f3] border-[#2fa89b]/40 text-white ring-2 ring-purple-500/20'
+                          : 'bg-[#f7f6f2] border-[#2f3740]/12 text-[#6c7682] hover:border-[#2f3740]/15'
                       }`}
                     >
                       <div>
-                        <span className="text-[10px] font-black uppercase text-purple-400 bg-purple-950 px-2 py-0.5 rounded-full border border-purple-800 inline-block mb-1">
+                        <span className="text-[10px] font-black uppercase text-[#1b7369] bg-[#e6f5f3] px-2 py-0.5 rounded-lg border border-[#2fa89b]/40 inline-block mb-1">
                           Máximo Alcance
                         </span>
-                        <h4 className="font-black text-sm text-white">Dominio</h4>
-                        <p className="text-xs text-slate-400 mt-1">Multi-sucursal, prioridad y créditos Aura Ads.</p>
+                        <h4 className="font-black text-sm text-[#2f3740]">Dominio</h4>
+                        <p className="text-xs text-[#6c7682] mt-1">Multi-sucursal, prioridad y créditos Aura Ads.</p>
                       </div>
-                      <span className="text-lg font-black text-purple-400 mt-3">$80<span className="text-xs text-slate-400 font-normal">/mes</span></span>
+                      <span className="text-lg font-black text-[#1b7369] mt-3">$80<span className="text-xs text-[#6c7682] font-normal">/mes</span></span>
                     </button>
                   </div>
                 </div>
 
                 {/* TÉRMINOS DE OPERACIÓN Y COMISIONES */}
-                <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800 space-y-2 text-xs text-slate-300">
-                  <p className="font-bold text-white">Condiciones comerciales de Aura</p>
-                  <ul className="space-y-1 text-[11px] text-slate-400 list-disc pl-4">
+                <div className="p-4 rounded-2xl bg-[#f7f6f2] border border-[#2f3740]/12 space-y-2 text-xs text-[#4c5662]">
+                  <p className="font-bold text-[#2f3740]">Condiciones comerciales de Aura</p>
+                  <ul className="space-y-1 text-[11px] text-[#6c7682] list-disc pl-4">
                     <li>
-                      <strong className="text-slate-200">Compras en Manada (Mayorista):</strong> tu tienda fija el precio al mayor y cobra el <strong className="text-emerald-400">100% directo en caja</strong>. Aura suma un <strong className="text-white">3% de tarifa de servicio</strong> (mín. $0.50 USD) asumido por cada comprador al desbloquear su PIN.
+                      <strong className="text-[#2f3740]">Compras en Manada (Mayorista):</strong> tu tienda fija el precio al mayor y cobra el <strong className="text-[#1b7369]">100% directo en caja</strong>. Aura suma un <strong className="text-[#2f3740]">3% de tarifa de servicio</strong> (mín. $0.50 USD) asumido por cada comprador al desbloquear su PIN.
                     </li>
                     <li>
-                      <strong className="text-slate-200">Reservas y apartados en Radar:</strong> se rigen por el precio publicado y los comprobantes validados en Mostrador.
+                      <strong className="text-[#2f3740]">Reservas y apartados en Radar:</strong> se rigen por el precio publicado y los comprobantes validados en Mostrador.
                     </li>
                   </ul>
-                  <label className="flex items-start gap-2.5 pt-2 cursor-pointer text-[11px] text-slate-200">
+                  <label className="flex items-start gap-2.5 pt-2 cursor-pointer text-[11px] text-[#2f3740]">
                     <input
                       type="checkbox"
                       required
@@ -1016,12 +1016,12 @@ export default function BusinessRegisterPage() {
             )}
 
             {/* BOTONES DE NAVEGACIÓN ENTRE PASOS */}
-            <div className="mt-8 pt-6 border-t border-slate-800 flex items-center justify-between gap-3">
+            <div className="mt-8 pt-6 border-t border-[#2f3740]/12 flex items-center justify-between gap-3">
               {step > 1 ? (
                 <button
                   type="button"
                   onClick={handlePrevStep}
-                  className="cursor-pointer px-5 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs flex items-center gap-2 transition"
+                  className="cursor-pointer px-5 py-3 rounded-xl bg-[#efede7] hover:bg-slate-700 text-[#2f3740] font-bold text-xs flex items-center gap-2 transition"
                 >
                   <ArrowLeft size={16} /> Anterior
                 </button>
@@ -1033,7 +1033,7 @@ export default function BusinessRegisterPage() {
                 <button
                   type="button"
                   onClick={handleNextStep}
-                  className="cursor-pointer px-7 py-3.5 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 font-black text-xs flex items-center gap-2 transition shadow-lg shadow-teal-500/20"
+                  className="cursor-pointer px-7 py-3.5 rounded-xl bg-[#399ee6] hover:bg-[#278cd4] text-[#2f3740] font-black text-xs flex items-center gap-2 transition shadow-lg shadow-teal-500/20"
                 >
                   Continuar <ArrowRight size={16} />
                 </button>
@@ -1041,7 +1041,7 @@ export default function BusinessRegisterPage() {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="cursor-pointer px-8 py-4 rounded-xl bg-gradient-to-r from-teal-500 to-emerald-500 hover:from-teal-400 hover:to-emerald-400 text-slate-950 font-black text-sm flex items-center gap-2 transition shadow-xl shadow-teal-500/25 active:scale-98 disabled:opacity-50"
+                  className="cursor-pointer px-8 py-4 rounded-xl bg-gradient-to-r from-teal-500 to-emerald-500 hover:from-teal-400 hover:to-emerald-400 text-white font-black text-sm flex items-center gap-2 transition shadow-xl shadow-teal-500/25 active:scale-98 disabled:opacity-50"
                 >
                   {loading ? (
                     <>
@@ -1065,7 +1065,7 @@ export default function BusinessRegisterPage() {
       </main>
 
       {/* FOOTER */}
-      <footer className="border-t border-slate-900 py-6 text-center text-xs text-slate-600">
+      <footer className="border-t border-[#2f3740]/10 py-6 text-center text-xs text-slate-600">
         Aura Cumaná • Plataforma de Vitrinas Físicas y Reserva Inmediata • Cumaná, Estado Sucre
       </footer>
 
