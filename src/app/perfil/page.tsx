@@ -5,9 +5,17 @@ import { supabase } from '@/lib/supabase';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
-  User, Mail, Phone, MapPin, Tag, ShieldCheck, Wallet,
-  LogOut, Save, ArrowLeft, CheckCircle2, AlertCircle, Loader2,
-  Sparkles, Check, Crown, HelpCircle
+  User,
+  MapPin,
+  Tag,
+  ShieldCheck,
+  LogOut,
+  Save,
+  ArrowLeft,
+  CheckCircle2,
+  AlertCircle,
+  Loader2,
+  Crown,
 } from 'lucide-react';
 import Header from '@/components/Header';
 
@@ -23,7 +31,7 @@ const CUMANA_ZONES = [
   'Los Chaimas / Cantarrana',
   'El Salado / San Juan',
   'Zona Industrial / El Peñón',
-  'Otra Zona de Cumaná'
+  'Otra Zona de Cumaná',
 ];
 
 const SHOE_SIZES = ['35', '36', '37', '38', '39', '40', '41', '42', '43', '44', '45'];
@@ -49,7 +57,7 @@ export default function ProfilePage() {
     wallet_credit_usd: 0,
     trust_score: 100,
     is_vip: false,
-    role: 'customer'
+    role: 'customer',
   });
 
   useEffect(() => {
@@ -58,7 +66,9 @@ export default function ProfilePage() {
     const loadProfile = async () => {
       setLoading(true);
       try {
-        const { data: { session } } = await supabase.auth.getSession();
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
         let activeUser = session?.user || null;
 
         if (!activeUser) {
@@ -67,7 +77,6 @@ export default function ProfilePage() {
         }
 
         if (!isMounted) return;
-
         if (!activeUser) {
           router.push('/login?redirect=/perfil');
           return;
@@ -75,7 +84,6 @@ export default function ProfilePage() {
 
         setUser(activeUser);
 
-        // Cargar datos de la tabla profiles
         const { data: profileData } = await supabase
           .from('profiles')
           .select('*')
@@ -98,19 +106,16 @@ export default function ProfilePage() {
           wallet_credit_usd: profileData?.wallet_credit_usd ?? 0,
           trust_score: profileData?.trust_score ?? 100,
           is_vip: profileData?.is_vip ?? false,
-          role: profileData?.role || 'customer'
+          role: profileData?.role || 'customer',
         });
       } catch (err) {
         console.error('Error cargando perfil:', err);
       } finally {
-        if (isMounted) {
-          setLoading(false);
-        }
+        if (isMounted) setLoading(false);
       }
     };
 
     loadProfile();
-
     return () => {
       isMounted = false;
     };
@@ -128,7 +133,6 @@ export default function ProfilePage() {
       const cleanPhone = profile.phone.replace(/\D/g, '');
       const cleanPhoneAlt = profile.phone_alt ? profile.phone_alt.replace(/\D/g, '') : null;
 
-      // 1. Actualizar metadata de auth
       await supabase.auth.updateUser({
         data: {
           full_name: profile.full_name.trim(),
@@ -139,32 +143,27 @@ export default function ProfilePage() {
           delivery_address: profile.delivery_address.trim(),
           preferred_shoe_size: profile.shoe_size,
           preferred_clothing_size: profile.clothing_size,
-        }
+        },
       });
 
-      // 2. Actualizar tabla profiles
-      const { error } = await supabase
-        .from('profiles')
-        .upsert({
-          id: user.id,
-          full_name: profile.full_name.trim(),
-          phone: cleanPhone,
-          id_doc: profile.id_doc.trim(),
-          zone: profile.zone,
-          delivery_address: profile.delivery_address.trim(),
-          phone_alt: cleanPhoneAlt,
-          shoe_size: profile.shoe_size,
-          clothing_size: profile.clothing_size,
-        });
+      const { error } = await supabase.from('profiles').upsert({
+        id: user.id,
+        full_name: profile.full_name.trim(),
+        phone: cleanPhone,
+        id_doc: profile.id_doc.trim(),
+        zone: profile.zone,
+        delivery_address: profile.delivery_address.trim(),
+        phone_alt: cleanPhoneAlt,
+        shoe_size: profile.shoe_size,
+        clothing_size: profile.clothing_size,
+      });
 
       if (error) throw error;
 
       setSaveSuccess(true);
-      setTimeout(() => setSaveSuccess(false), 4000);
-
+      setTimeout(() => setSaveSuccess(false), 3500);
     } catch (err: any) {
-      console.error(err);
-      setErrorMsg(err.message || 'Error al guardar los cambios.');
+      setErrorMsg(err.message || 'Error al guardar.');
     } finally {
       setSaving(false);
     }
@@ -174,290 +173,233 @@ export default function ProfilePage() {
     setUser(null);
     try {
       await supabase.auth.signOut();
-    } catch (err) {
-      console.error('Error cerrando sesión en perfil:', err);
-    }
+    } catch {}
     router.push('/');
     router.refresh();
   };
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center">
-        <Loader2 className="animate-spin text-teal-400" size={36} />
+      <div className="aura-payres aura-light">
+        <Loader2 className="ui-spin" size={28} style={{ color: 'var(--aura-sky)' }} />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 text-white font-sans flex flex-col justify-between">
+    <div className="aura-profile aura-light">
       <Header />
 
-      <main className="max-w-4xl mx-auto w-full px-4 pt-20 sm:pt-24 pb-12 flex-1 space-y-6">
-        
-        {/* NAVEGACIÓN Y ENCABEZADO */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <Link
-              href="/"
-              className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-teal-400 transition mb-1"
-            >
+      <main className="aura-profile__main">
+        <div className="aura-profile__top">
+          <div>
+            <Link href="/" className="aura-profile__back">
               <ArrowLeft size={14} />
-              <span>Volver a la tienda</span>
+              <span>Inicio</span>
             </Link>
-            <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
-              Mi Perfil y Preferencias
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-400">
-              Administra tus datos de contacto, dirección para delivery y preferencias del Cazador de Tallas.
-            </p>
+            <h1 className="aura-profile__title">Mi perfil</h1>
           </div>
 
           <button
             type="button"
             onClick={handleSignOut}
-            className="cursor-pointer inline-flex items-center gap-2 self-start sm:self-auto text-xs font-bold text-rose-400 hover:text-white bg-rose-950/40 hover:bg-rose-600 border border-rose-800/60 hover:border-rose-600 px-4 py-2.5 rounded-xl transition"
+            className="ui-btn ui-btn--soft ui-btn--sm ui-btn--auto"
+            style={{ color: 'var(--aura-coral-ink)', background: 'var(--aura-coral-soft)' }}
           >
-            <LogOut size={15} />
-            <span>Cerrar Sesión</span>
+            <LogOut size={14} />
+            <span>Salir</span>
           </button>
         </div>
 
-        {/* ALERTA DE GUARDADO O ERROR */}
         {saveSuccess && (
-          <div className="p-4 bg-emerald-950/70 border border-emerald-500/50 rounded-2xl flex items-center gap-3 text-emerald-200 text-xs animate-in fade-in">
-            <CheckCircle2 size={18} className="text-emerald-400 shrink-0" />
-            <span className="font-bold">¡Tus datos y preferencias han sido actualizados con éxito!</span>
+          <div className="aura-alert aura-alert--success">
+            <CheckCircle2 size={16} />
+            <span>Datos actualizados.</span>
           </div>
         )}
 
         {errorMsg && (
-          <div className="p-4 bg-rose-950/70 border border-rose-500/50 rounded-2xl flex items-center gap-3 text-rose-200 text-xs animate-in fade-in">
-            <AlertCircle size={18} className="text-rose-400 shrink-0" />
+          <div className="ui-merror">
+            <AlertCircle size={16} />
             <span>{errorMsg}</span>
           </div>
         )}
 
-        {/* TARJETAS RESUMEN DE BILLETERA & CONFIANZA */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          {/* Saldo a Favor */}
-          <div className="p-5 rounded-2xl bg-slate-900 border border-slate-800 space-y-1 shadow-md">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-              Billetera de Protección
-            </span>
-            <div className="text-2xl font-black text-white">
-              ${profile.wallet_credit_usd.toFixed(2)} <span className="text-xs text-slate-500">USD</span>
+        <div className="aura-profile__stats">
+          <div className="aura-profile__stat">
+            <span className="aura-profile__stat-k">Billetera</span>
+            <div className="aura-profile__stat-v" style={{ color: 'var(--aura-aurora-ink)' }}>
+              ${profile.wallet_credit_usd.toFixed(2)}
             </div>
-            <span className="text-[11px] text-teal-400 font-semibold block">
-              {profile.wallet_credit_usd > 0 ? '✓ Saldo disponible para compras' : 'Sin saldo pendiente'}
-            </span>
+            <span className="aura-profile__stat-sub">USD disponible</span>
           </div>
 
-          {/* Reputación de Asistencia */}
-          <div className="p-5 rounded-2xl bg-slate-900 border border-slate-800 space-y-1 shadow-md">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-              Reputación de Asistencia
-            </span>
-            <div className="text-2xl font-black text-white flex items-center gap-2">
-              <ShieldCheck size={22} className="text-indigo-400" />
+          <div className="aura-profile__stat">
+            <span className="aura-profile__stat-k">Reputación</span>
+            <div className="aura-profile__stat-v">
+              <ShieldCheck size={20} style={{ color: 'var(--aura-sky)' }} />
               <span>{profile.trust_score} pts</span>
             </div>
-            <span className="text-[11px] text-indigo-400 font-semibold block">
-              {profile.trust_score >= 90 ? '🌟 Cliente Confiable' : 'Puntaje Regular'}
+            <span className="aura-profile__stat-sub">
+              {profile.trust_score >= 95 ? 'Oro' : profile.trust_score >= 80 ? 'Plata' : 'Bronce'}
             </span>
           </div>
 
-          {/* Tipo de Usuario */}
-          <div className="p-5 rounded-2xl bg-slate-900 border border-slate-800 space-y-1 shadow-md">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-              Rol de Cuenta
-            </span>
-            <div className="text-2xl font-black text-white flex items-center gap-2">
-              <Crown size={22} className={profile.is_vip ? 'text-amber-400' : 'text-slate-500'} />
-              <span>{profile.is_vip ? 'Aura VIP' : 'Comprador'}</span>
+          <div className="aura-profile__stat">
+            <span className="aura-profile__stat-k">Cuenta</span>
+            <div className="aura-profile__stat-v">
+              <Crown
+                size={20}
+                style={{ color: profile.is_vip ? 'var(--aura-sun)' : 'var(--aura-ink-muted)' }}
+              />
+              <span>{profile.is_vip ? 'VIP' : 'Estándar'}</span>
             </div>
-            <span className="text-[11px] text-slate-400 block">
-              {profile.role === 'owner' ? 'Comerciante Afiliado' : 'Cumaná, Sucre'}
+            <span className="aura-profile__stat-sub">
+              {profile.role === 'owner' ? 'Comercio' : 'Comprador'}
             </span>
           </div>
         </div>
 
-        {/* FORMULARIO DE EDICIÓN DEL PERFIL */}
-        <form onSubmit={handleSave} className="space-y-6">
-          
-          {/* SECCIÓN 1: DATOS PERSONALES */}
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8 space-y-5 shadow-xl">
-            <div className="border-b border-slate-800/80 pb-3">
-              <h2 className="text-lg font-bold text-white flex items-center gap-2">
-                <User size={18} className="text-teal-400" />
-                <span>Datos Personales e Identidad Oficial</span>
+        <form onSubmit={handleSave} className="ui-mstack">
+          <section className="aura-profile__section">
+            <div className="aura-profile__sec-head">
+              <h2 className="aura-profile__sec-title">
+                <User size={16} style={{ color: 'var(--aura-sky)' }} />
+                Datos personales
               </h2>
-              <p className="text-xs text-slate-400 mt-0.5">
-                Datos requeridos por los comercios físicos para validar el retiro en caja y pagos móviles.
-              </p>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="text-xs font-bold text-slate-300 block mb-1.5">
-                  Nombre y Apellido Completo *
-                </label>
+            <div className="aura-profile__grid">
+              <div className="aura-field">
+                <label className="aura-field__label">Nombre completo</label>
                 <input
                   type="text"
                   required
                   value={profile.full_name}
                   onChange={(e) => setProfile({ ...profile, full_name: e.target.value })}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-teal-500 transition"
+                  className="ui-input"
                 />
               </div>
 
-              <div>
-                <label className="text-xs font-bold text-slate-300 block mb-1.5">
-                  Cédula de Identidad * (Obligatoria)
-                </label>
+              <div className="aura-field">
+                <label className="aura-field__label">Cédula</label>
                 <input
                   type="text"
                   required
-                  placeholder="Ej: V-18456789"
+                  placeholder="V-18456789"
                   value={profile.id_doc}
                   onChange={(e) => setProfile({ ...profile, id_doc: e.target.value })}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-teal-500 transition font-mono"
+                  className="ui-input aura-num"
                 />
               </div>
 
-              <div>
-                <label className="text-xs font-bold text-slate-300 block mb-1.5">
-                  Correo Electrónico (Solo Lectura)
-                </label>
+              <div className="aura-field">
+                <label className="aura-field__label">Correo</label>
                 <input
                   type="email"
                   disabled
                   value={user?.email || ''}
-                  className="w-full bg-slate-950/60 border border-slate-800/60 rounded-xl px-4 py-3 text-sm text-slate-400 cursor-not-allowed"
+                  className="ui-input"
+                  style={{ opacity: 0.65 }}
                 />
               </div>
 
-              <div>
-                <label className="text-xs font-bold text-slate-300 block mb-1.5">
-                  WhatsApp Móvil para Reservas *
-                </label>
+              <div className="aura-field">
+                <label className="aura-field__label">WhatsApp</label>
                 <input
                   type="tel"
                   required
-                  placeholder="Ej: 04141234567"
+                  placeholder="04141234567"
                   value={profile.phone}
                   onChange={(e) => setProfile({ ...profile, phone: e.target.value })}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-teal-500 transition"
+                  className="ui-input aura-num"
                 />
               </div>
 
-              <div className="sm:col-span-2">
-                <label className="text-xs font-bold text-slate-300 block mb-1.5">
-                  Teléfono Secundario de Respaldo (Opcional)
-                </label>
+              <div className="aura-field aura-profile__grid-full">
+                <label className="aura-field__label">Teléfono alterno (opcional)</label>
                 <input
                   type="tel"
-                  placeholder="Ej: 02934312345 o 04249876543"
+                  placeholder="04249876543"
                   value={profile.phone_alt}
                   onChange={(e) => setProfile({ ...profile, phone_alt: e.target.value })}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-teal-500 transition"
+                  className="ui-input aura-num"
                 />
               </div>
             </div>
-          </div>
+          </section>
 
-          {/* SECCIÓN 2: UBICACIÓN Y LOGÍSTICA EN CUMANÁ */}
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8 space-y-5 shadow-xl">
-            <div className="border-b border-slate-800/80 pb-3">
-              <h2 className="text-lg font-bold text-white flex items-center gap-2">
-                <MapPin size={18} className="text-teal-400" />
-                <span>Ubicación y Entregas en Cumaná</span>
+          <section className="aura-profile__section">
+            <div className="aura-profile__sec-head">
+              <h2 className="aura-profile__sec-title">
+                <MapPin size={16} style={{ color: 'var(--aura-aurora)' }} />
+                Ubicación
               </h2>
-              <p className="text-xs text-slate-400 mt-0.5">
-                Permite priorizar las vitrinas más cercanas a ti y coordinar envíos por delivery.
-              </p>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="text-xs font-bold text-slate-300 block mb-1.5">
-                  Zona Comercial Habitual en Cumaná *
-                </label>
+            <div className="aura-profile__grid">
+              <div className="aura-field">
+                <label className="aura-field__label">Zona</label>
                 <select
                   value={profile.zone}
                   onChange={(e) => setProfile({ ...profile, zone: e.target.value })}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-teal-500 transition cursor-pointer"
+                  className="ui-select"
                 >
                   {CUMANA_ZONES.map((zone) => (
-                    <option key={zone} value={zone} className="bg-slate-900 text-white">
+                    <option key={zone} value={zone}>
                       {zone}
                     </option>
                   ))}
                 </select>
               </div>
 
-              <div>
-                <label className="text-xs font-bold text-slate-300 block mb-1.5">
-                  Dirección de Residencia o Referencia Delivery *
-                </label>
+              <div className="aura-field">
+                <label className="aura-field__label">Dirección de referencia</label>
                 <input
                   type="text"
-                  placeholder="Ej: Av. Gran Mariscal, Edif. Sucre, Apto 3B"
+                  placeholder="Av. Gran Mariscal, Edif. Sucre"
                   value={profile.delivery_address}
                   onChange={(e) => setProfile({ ...profile, delivery_address: e.target.value })}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-teal-500 transition"
+                  className="ui-input"
                 />
               </div>
             </div>
-          </div>
+          </section>
 
-          {/* SECCIÓN 3: CAZADOR DE TALLAS (CALZADO Y ROPA - OPCIONAL) */}
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8 space-y-5 shadow-xl">
-            <div className="border-b border-slate-800/80 pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div>
-                <h2 className="text-lg font-bold text-white flex items-center gap-2">
-                  <Tag size={18} className="text-indigo-400" />
-                  <span>Cazador de Últimos Pares y Tallas (Opcional)</span>
-                </h2>
-                <p className="text-xs text-slate-400 mt-0.5">
-                  Si compras ropa o calzado, define tus medidas para que Aura te avise en tiempo real de remates en tu talla.
-                </p>
-              </div>
-
+          <section className="aura-profile__section">
+            <div className="aura-profile__sec-head">
+              <h2 className="aura-profile__sec-title">
+                <Tag size={16} style={{ color: 'var(--aura-sky)' }} />
+                Tallas
+              </h2>
               {(profile.shoe_size || profile.clothing_size) && (
                 <button
                   type="button"
                   onClick={() => setProfile({ ...profile, shoe_size: '', clothing_size: '' })}
-                  className="text-xs text-rose-400 hover:underline self-start sm:self-auto cursor-pointer"
+                  className="aura-link-btn"
+                  style={{ color: 'var(--aura-coral-ink)' }}
                 >
-                  Restablecer tallas
+                  Limpiar
                 </button>
               )}
             </div>
 
-            {/* Selector de Calzado */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <label className="text-xs font-bold uppercase tracking-wider text-slate-300">
-                  Talla de Calzado Habitual
-                </label>
+            <div className="aura-field">
+              <label className="aura-field__label">
+                <span>Calzado</span>
                 {profile.shoe_size && (
-                  <span className="text-[11px] font-bold text-teal-400">
-                    Talla elegida: {profile.shoe_size}
-                  </span>
+                  <strong style={{ color: 'var(--aura-aurora-ink)' }}>{profile.shoe_size}</strong>
                 )}
-              </div>
-              <div className="flex flex-wrap gap-2">
+              </label>
+              <div className="ui-mopts">
                 {SHOE_SIZES.map((sz) => (
                   <button
                     key={sz}
                     type="button"
-                    onClick={() => setProfile({ ...profile, shoe_size: profile.shoe_size === sz ? '' : sz })}
-                    className={`cursor-pointer px-3.5 py-1.5 rounded-xl text-xs font-bold transition border ${
-                      profile.shoe_size === sz
-                        ? 'bg-teal-500 text-slate-950 border-teal-400 shadow-md shadow-teal-500/20'
-                        : 'bg-slate-950 text-slate-400 border-slate-800 hover:border-slate-700'
-                    }`}
+                    onClick={() =>
+                      setProfile({ ...profile, shoe_size: profile.shoe_size === sz ? '' : sz })
+                    }
+                    className={`ui-mopt ${profile.shoe_size === sz ? 'ui-mopt--active' : ''}`}
                   >
                     {sz}
                   </button>
@@ -465,67 +407,52 @@ export default function ProfilePage() {
               </div>
             </div>
 
-            {/* Selector de Ropa */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <label className="text-xs font-bold uppercase tracking-wider text-slate-300">
-                  Talla de Ropa Habitual
-                </label>
+            <div className="aura-field">
+              <label className="aura-field__label">
+                <span>Ropa</span>
                 {profile.clothing_size && (
-                  <span className="text-[11px] font-bold text-indigo-400">
-                    Talla elegida: {profile.clothing_size}
-                  </span>
+                  <strong style={{ color: 'var(--aura-sky-ink)' }}>{profile.clothing_size}</strong>
                 )}
-              </div>
-              <div className="flex flex-wrap gap-2">
+              </label>
+              <div className="ui-mopts">
                 {CLOTHING_SIZES.map((sz) => (
                   <button
                     key={sz}
                     type="button"
-                    onClick={() => setProfile({ ...profile, clothing_size: profile.clothing_size === sz ? '' : sz })}
-                    className={`cursor-pointer px-4 py-1.5 rounded-xl text-xs font-bold transition border ${
-                      profile.clothing_size === sz
-                        ? 'bg-indigo-600 text-white border-indigo-500 shadow-md shadow-indigo-600/20'
-                        : 'bg-slate-950 text-slate-400 border-slate-800 hover:border-slate-700'
-                    }`}
+                    onClick={() =>
+                      setProfile({
+                        ...profile,
+                        clothing_size: profile.clothing_size === sz ? '' : sz,
+                      })
+                    }
+                    className={`ui-mopt ${profile.clothing_size === sz ? 'ui-mopt--active' : ''}`}
                   >
                     {sz}
                   </button>
                 ))}
               </div>
             </div>
-          </div>
+          </section>
 
-          {/* BOTÓN DE GUARDAR CAMBIOS */}
-          <div className="flex items-center justify-end gap-3 pt-2">
+          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
             <button
               type="submit"
               disabled={saving}
-              className="cursor-pointer bg-gradient-to-r from-teal-500 to-indigo-600 hover:from-teal-400 hover:to-indigo-500 text-slate-950 font-black px-8 py-4 rounded-xl text-sm transition shadow-lg shadow-teal-500/20 flex items-center gap-2 active:scale-95 disabled:opacity-50"
+              className="ui-btn ui-btn--celestial ui-btn--auto"
+              style={{ minWidth: 180 }}
             >
               {saving ? (
-                <>
-                  <Loader2 className="animate-spin" size={18} />
-                  <span>Guardando...</span>
-                </>
+                <Loader2 size={16} className="ui-spin" />
               ) : (
                 <>
-                  <Save size={18} />
-                  <span>Guardar Cambios</span>
+                  <Save size={16} />
+                  <span>Guardar</span>
                 </>
               )}
             </button>
           </div>
-
         </form>
-
       </main>
-
-      {/* FOOTER */}
-      <footer className="border-t border-slate-900 py-6 text-center text-xs text-slate-600">
-        Aura Cumaná • Plataforma de Comercio y Reservas Locales • Cumaná, Estado Sucre
-      </footer>
     </div>
   );
 }
-

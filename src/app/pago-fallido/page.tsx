@@ -2,52 +2,34 @@
 
 import React, { Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { XCircle, ArrowLeft } from 'lucide-react';
+import { XCircle, ArrowLeft, Loader2 } from 'lucide-react';
 
 function PagoFallidoContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const pin = searchParams.get('pin') || '';
-  const phase = searchParams.get('phase') || '';
 
   return (
-    <div className="min-h-screen bg-[#020508] text-white flex flex-col items-center justify-center p-4">
-      <div className="max-w-md w-full bg-[#030812] border border-slate-800 rounded-3xl p-6 sm:p-8 text-center space-y-6 shadow-2xl">
-        <div className="w-16 h-16 bg-rose-500/10 border border-rose-500/30 rounded-full flex items-center justify-center mx-auto text-rose-400">
-          <XCircle size={36} />
-        </div>
+    <div className="aura-payres aura-light">
+      <div className="aura-payres__card">
+        <span className="aura-payres__icon aura-payres__icon--coral">
+          <XCircle size={30} />
+        </span>
 
-        <div className="space-y-2">
-          <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-100">
-            No se pudo completar el pago
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-400">
-            La sesión de pago venció o fue cancelada por la entidad bancaria. No se realizó ningún cargo.
-          </p>
-        </div>
+        <h1 className="aura-payres__title">Pago no completado</h1>
+        <p className="aura-payres__sub">No se realizó ningún cargo.</p>
 
         {pin && (
-          <div className="p-3 bg-[#020508] border border-slate-800 rounded-2xl flex items-center justify-between text-xs font-mono">
-            <span className="text-slate-400">
-              {phase === 'store_payment' ? 'Pago tienda (PIN):' : 'Reserva PIN:'}
-            </span>
-            <span className="text-amber-300 font-bold">#{pin}</span>
+          <div className="aura-payres__ref">
+            <span>PIN</span>
+            <strong>#{pin}</strong>
           </div>
         )}
 
-        <div className="space-y-2 pt-2">
-          <button
-            onClick={() => router.push('/')}
-            className="w-full bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold py-3.5 rounded-2xl text-xs sm:text-sm transition flex items-center justify-center gap-2 cursor-pointer border border-slate-700"
-          >
-            <ArrowLeft size={16} />
-            <span>Regresar a Aura para reintentar</span>
-          </button>
-        </div>
-
-        <p className="text-[10px] text-slate-500 font-mono">
-          Soporte Aura • Pagos protegidos vía SPIDI
-        </p>
+        <button type="button" onClick={() => router.push('/')} className="ui-btn ui-btn--sky">
+          <ArrowLeft size={16} />
+          <span>Volver a Aura</span>
+        </button>
       </div>
     </div>
   );
@@ -57,8 +39,8 @@ export default function PagoFallidoPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-[#020508] text-white flex items-center justify-center">
-          Cargando...
+        <div className="aura-payres aura-light">
+          <Loader2 className="ui-spin" size={28} style={{ color: 'var(--aura-sky)' }} />
         </div>
       }
     >

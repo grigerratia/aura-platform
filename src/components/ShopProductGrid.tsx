@@ -20,7 +20,7 @@ export default function ShopProductGrid({ products, store, tasa }: Props) {
 
   return (
     <>
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2 sm:gap-3 lg:gap-4">
+      <div className="aura-product-grid">
         {products.map((product) => {
           const isFav = isFavorite(product.id);
           const calcDiscount =
@@ -43,13 +43,15 @@ export default function ShopProductGrid({ products, store, tasa }: Props) {
               onSelect={(p) => setSelectedProduct(p)}
               onViewDetails={(p) => setQuickViewProduct(p)}
               storeName={store.name}
-              storeRating={store.rating !== undefined && store.rating !== null ? Number(store.rating) : 5.0}
+              storeRating={
+                store.rating !== undefined && store.rating !== null ? Number(store.rating) : 5.0
+              }
               distanceFormatted={store.zone || 'Cumaná'}
               customBadge={
                 product.is_clearance
                   ? calcDiscount > 0
                     ? `-${calcDiscount}%`
-                    : 'Remate de Hoy'
+                    : 'Oferta'
                   : undefined
               }
               isFavoriteProduct={isFav}
@@ -59,7 +61,6 @@ export default function ShopProductGrid({ products, store, tasa }: Props) {
         })}
       </div>
 
-      {/* Modal de Apartado / Pago Nativo de Aura */}
       <ProductBottomSheet
         product={selectedProduct}
         onClose={() => setSelectedProduct(null)}
@@ -68,7 +69,6 @@ export default function ShopProductGrid({ products, store, tasa }: Props) {
         tasa={tasa}
       />
 
-      {/* Modal de Vista Rápida de Detalles */}
       <QuickViewModal
         product={quickViewProduct}
         isOpen={!!quickViewProduct}
@@ -83,4 +83,3 @@ export default function ShopProductGrid({ products, store, tasa }: Props) {
     </>
   );
 }
-
