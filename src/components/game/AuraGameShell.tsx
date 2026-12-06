@@ -376,16 +376,6 @@ export default function AuraGameShell({
 
   return (
     <div className="aura-shell aura-light">
-      
-      {/* 1. LUZ AMBIENTAL DE FONDO: AURORA BOREAL EN CIELO NOCTURNO */}
-      <div className="fixed inset-0 pointer-events-none overflow-hidden z-0">
-        {/* Luz Verde Esmeralda Boreal */}
-        <div className="absolute top-[-10%] right-[10%] w-[38rem] h-[38rem] rounded-full bg-emerald-500/10 blur-[130px]" />
-        {/* Luz Violeta / Índigo Cósmica */}
-        <div className="absolute top-[25%] left-[-15%] w-[42rem] h-[42rem] rounded-full bg-purple-900/12 blur-[150px]" />
-        {/* Luz Azul Glaciar */}
-        <div className="absolute bottom-[-10%] right-[-10%] w-[35rem] h-[35rem] rounded-full bg-cyan-600/8 blur-[140px]" />
-      </div>
 
       {/* 2. TOP HUD: BARRA DE ESTADO DEL USUARIO FIJA ARRIBA */}
       <TopHUD

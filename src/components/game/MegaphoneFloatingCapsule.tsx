@@ -57,13 +57,11 @@ export default function MegaphoneFloatingCapsule({ hasActiveReservation = false 
             <Megaphone size={16} />
             {quoteCount > 0 && <span className="aura-capsule__dot" />}
           </div>
-
           <div className="aura-capsule__info">
             <div className="aura-capsule__row">
               <span className="aura-capsule__query">{activeRequest.query_text}</span>
               <span className="aura-capsule__tag">{isWinner ? 'Listo' : 'Megáfono'}</span>
             </div>
-
             {isWinner ? (
               <span className="aura-capsule__status">
                 <CheckCircle2 size={12} />
@@ -82,13 +80,11 @@ export default function MegaphoneFloatingCapsule({ hasActiveReservation = false 
             )}
           </div>
         </div>
-
         <div className="aura-capsule__right">
           <span className="aura-capsule__cta">
             <span>Ver</span>
             <ChevronRight size={13} />
           </span>
-
           <button
             type="button"
             onClick={async (e) => {

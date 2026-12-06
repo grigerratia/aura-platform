@@ -222,7 +222,6 @@ export default function WaitlistNotificationListener({ onOpenRestockedProduct }:
                 </p>
               </div>
             </div>
-
             <button
               type="button"
               onClick={() => marcarComoVisto(avisoActual.id)}
@@ -233,7 +232,6 @@ export default function WaitlistNotificationListener({ onOpenRestockedProduct }:
               <X size={14} />
             </button>
           </div>
-
           <div className="aura-alert-card__actions">
             <button
               type="button"

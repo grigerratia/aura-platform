@@ -194,7 +194,6 @@ export default function ManadaUnlockedListener({
                 </p>
               </div>
             </div>
-
             <button
               type="button"
               onClick={() => setAviso(null)}
@@ -205,7 +204,6 @@ export default function ManadaUnlockedListener({
               <X size={14} />
             </button>
           </div>
-
           <button
             type="button"
             onClick={() => {

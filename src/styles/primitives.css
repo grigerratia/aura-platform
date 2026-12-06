@@ -1,9 +1,7 @@
 /* ==========================================================================
    AURA DESIGN SYSTEM — PRIMITIVAS REUTILIZABLES CENTRALIZADAS (CSS PURO)
-   Botones, inputs, chips, estados, modales, toasts y confirmaciones.
    ========================================================================== */
 
-/* Lienzo base Marfil Ayu + retícula de puntos desvanecida */
 .aura-light {
   position: relative;
   isolation: isolate;
@@ -13,31 +11,44 @@
   color-scheme: light;
 }
 
+/* Retícula arquitectónica fina */
 .aura-light::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  background-image: var(--aura-canvas-dots);
+  background-size: 24px 24px;
+  -webkit-mask-image: radial-gradient(ellipse 88% 82% at 50% 45%, #000 45%, transparent 100%);
+  mask-image: radial-gradient(ellipse 88% 82% at 50% 45%, #000 45%, transparent 100%);
+}
+
+/* Halos atmosféricos: turquesa arriba-derecha + azul celeste abajo-izquierda */
+.aura-light::after {
   content: '';
   position: fixed;
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background-image: var(--aura-canvas-dots);
-  background-size: 24px 24px;
-  -webkit-mask-image: radial-gradient(ellipse 85% 75% at 50% 18%, #000 40%, transparent 100%);
-  mask-image: radial-gradient(ellipse 85% 75% at 50% 18%, #000 40%, transparent 100%);
+  background-image: var(--aura-canvas-halos);
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
 }
 
 .aura-num {
   font-variant-numeric: tabular-nums;
 }
 
-/* ===== BOTONES ===== */
+/* ===== BOTONES (SIN PASTILLAS) ===== */
 .ui-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
   width: 100%;
-  height: 46px;
-  padding: 0 1.2rem;
+  height: 45px;
+  padding: 0 1.15rem;
   border-radius: var(--aura-radius-md);
   border: 1px solid transparent;
   font-family: var(--aura-font-display);
@@ -46,8 +57,8 @@
   letter-spacing: -0.01em;
   cursor: pointer;
   text-decoration: none;
-  transition: background 0.18s var(--aura-ease), transform 0.12s var(--aura-ease),
-    box-shadow 0.18s var(--aura-ease), filter 0.18s var(--aura-ease), border-color 0.16s ease;
+  transition: background 0.16s var(--aura-ease), transform 0.12s var(--aura-ease),
+    box-shadow 0.16s var(--aura-ease), filter 0.16s var(--aura-ease), border-color 0.16s ease;
 }
 
 .ui-btn:active {
@@ -60,8 +71,8 @@
 }
 
 .ui-btn--sm {
-  height: 38px;
-  padding: 0 0.9rem;
+  height: 36px;
+  padding: 0 0.85rem;
   font-size: 0.8rem;
   border-radius: var(--aura-radius-sm);
 }
@@ -73,7 +84,7 @@
 .ui-btn--sky {
   background: var(--aura-sky);
   color: #ffffff;
-  box-shadow: 0 6px 18px rgba(57, 158, 230, 0.22);
+  box-shadow: 0 5px 16px rgba(57, 158, 230, 0.22);
 }
 
 .ui-btn--sky:hover:not(:disabled) {
@@ -83,7 +94,7 @@
 .ui-btn--aurora {
   background: var(--aura-aurora);
   color: #ffffff;
-  box-shadow: 0 6px 18px rgba(47, 168, 155, 0.22);
+  box-shadow: 0 5px 16px rgba(47, 168, 155, 0.22);
 }
 
 .ui-btn--aurora:hover:not(:disabled) {
@@ -93,7 +104,7 @@
 .ui-btn--celestial {
   background: var(--aura-gradient);
   color: #ffffff;
-  box-shadow: 0 8px 22px rgba(57, 158, 230, 0.22);
+  box-shadow: 0 6px 18px rgba(57, 158, 230, 0.22);
 }
 
 .ui-btn--celestial:hover:not(:disabled) {
@@ -103,7 +114,7 @@
 .ui-btn--sun {
   background: var(--aura-sun);
   color: #ffffff;
-  box-shadow: 0 6px 18px rgba(242, 151, 24, 0.22);
+  box-shadow: 0 5px 16px rgba(242, 151, 24, 0.22);
 }
 
 .ui-btn--sun:hover:not(:disabled) {
@@ -139,14 +150,14 @@
   background: var(--aura-bg-subtle);
 }
 
-/* ===== BOTÓN ICONO ===== */
+/* ===== BOTÓN ICONO (CUADRADO REDONDEADO, NO PASTILLA) ===== */
 .ui-icon-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 36px;
   height: 36px;
-  border-radius: var(--aura-radius-pill);
+  border-radius: var(--aura-radius-sm);
   border: 1px solid var(--aura-line);
   background: var(--aura-surface);
   color: var(--aura-ink-secondary);
@@ -208,9 +219,9 @@
   display: inline-flex;
   align-items: center;
   gap: 0.42rem;
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   font-weight: 500;
-  color: var(--aura-ink-muted);
+  color: var(--aura-ink-secondary);
 }
 
 .ui-status__dot {
@@ -235,18 +246,17 @@
   box-shadow: 0 0 0 3px rgba(224, 108, 117, 0.16);
 }
 
-/* ===== CHIPS Y SEGMENTOS ===== */
+/* ===== OPCIONES Y SEGMENTOS (GEOMETRÍA LIMPIA, CERO PASTILLAS) ===== */
 .ui-chip {
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  padding: 0.38rem 0.8rem;
-  border-radius: var(--aura-radius-pill);
+  padding: 0.36rem 0.72rem;
+  border-radius: var(--aura-radius-xs);
   background: var(--aura-bg-soft);
-  color: var(--aura-ink-secondary);
+  color: var(--aura-ink);
   font-size: 0.78rem;
   font-weight: 500;
-  border: 1px solid transparent;
 }
 
 .ui-segment {
@@ -264,7 +274,7 @@
   align-items: flex-start;
   gap: 0.1rem;
   padding: 0.6rem 0.85rem;
-  border-radius: 11px;
+  border-radius: var(--aura-radius-sm);
   border: none;
   background: transparent;
   color: var(--aura-ink-muted);
@@ -306,7 +316,7 @@
   margin: 0;
 }
 
-/* ===== MODALES CENTRALIZADOS (PORTAL + CABECERA FIJA + SCROLL INTERNO) ===== */
+/* ===== MODALES CENTRALIZADOS ===== */
 .ui-modal-backdrop {
   position: fixed;
   inset: 0;
@@ -360,7 +370,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 1.1rem 1.25rem;
+  padding: 1.05rem 1.25rem;
   border-bottom: 1px solid var(--aura-line);
   background: var(--aura-surface);
 }
@@ -382,7 +392,7 @@
   padding: 1.25rem;
 }
 
-/* ===== TOASTS Y CONFIRMACIONES (FeedbackProvider CENTRALIZADO) ===== */
+/* ===== TOASTS Y CONFIRMACIONES ===== */
 .aura-toast-container {
   position: fixed;
   top: 1rem;
@@ -444,7 +454,6 @@
   line-height: 1;
   padding: 0.1rem 0.25rem;
   border-radius: 6px;
-  transition: color 0.15s ease, background 0.15s ease;
 }
 
 .aura-toast__close:hover {
@@ -506,11 +515,6 @@
   font-weight: 600;
   cursor: pointer;
   border: 1px solid transparent;
-  transition: transform 0.12s ease, background 0.15s ease;
-}
-
-.aura-confirm-btn:active {
-  transform: scale(0.97);
 }
 
 .aura-confirm-btn--cancel {
