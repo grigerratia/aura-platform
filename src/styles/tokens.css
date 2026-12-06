@@ -1,20 +1,20 @@
 /* ==========================================================================
-   AURA DESIGN SYSTEM — AYU LIGHT CELESTIAL (CSS PURO CENTRALIZADO)
+   AURA DESIGN SYSTEM — AYU LIGHT · AURORA SUPERIOR (CSS PURO CENTRALIZADO)
    ========================================================================== */
 :root {
-  /* Lienzo celeste suave + superficies elevadas (sin blanco plano) */
-  --aura-bg: #f3f6fa;
-  --aura-bg-soft: #e9eff6;
-  --aura-bg-subtle: #dfe7f0;
+  /* Lienzo marfil frío + superficies elevadas */
+  --aura-bg: #f5f7fa;
+  --aura-bg-soft: #ebf0f6;
+  --aura-bg-subtle: #e1e8f0;
   --aura-surface: #ffffff;
-  --aura-bar-bg: rgba(243, 246, 250, 0.82);
+  --aura-bar-bg: rgba(245, 247, 250, 0.68);
 
-  /* Atmósfera sutil + micro-textura editorial */
+  /* Aurora Superior: velo luminoso limpio (sin grano) que se funde hacia abajo */
   --aura-canvas-wash:
-    radial-gradient(62% 48% at 12% 0%, rgba(57, 158, 230, 0.085) 0%, transparent 70%),
-    radial-gradient(54% 46% at 92% 14%, rgba(47, 168, 155, 0.075) 0%, transparent 70%),
-    radial-gradient(50% 42% at 50% 100%, rgba(242, 151, 24, 0.04) 0%, transparent 72%);
-  --aura-canvas-grain: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.032'/%3E%3C/svg%3E");
+    radial-gradient(56% 420px at 16% 0%, rgba(57, 158, 230, 0.22) 0%, rgba(57, 158, 230, 0.08) 46%, transparent 78%),
+    radial-gradient(54% 400px at 84% 0%, rgba(47, 168, 155, 0.20) 0%, rgba(47, 168, 155, 0.07) 48%, transparent 78%),
+    radial-gradient(36% 240px at 52% 0%, rgba(242, 151, 24, 0.09) 0%, transparent 72%),
+    linear-gradient(180deg, rgba(232, 244, 252, 0.75) 0%, rgba(245, 247, 250, 0) 440px);
 
   /* Tinta suave (cero negros puros) */
   --aura-ink: #3f4852;
@@ -23,8 +23,8 @@
   --aura-ink-faint: #a6afb8;
 
   /* Líneas hairline */
-  --aura-line: rgba(63, 72, 82, 0.09);
-  --aura-line-strong: rgba(63, 72, 82, 0.16);
+  --aura-line: rgba(63, 72, 82, 0.08);
+  --aura-line-strong: rgba(63, 72, 82, 0.15);
 
   /* Paleta Celestial & Aurora (cero morado) */
   --aura-sky: #399ee6;
@@ -49,8 +49,8 @@
   --aura-gradient: linear-gradient(135deg, #399ee6 0%, #2fa89b 100%);
   --aura-gradient-soft: linear-gradient(
     135deg,
-    rgba(57, 158, 230, 0.1) 0%,
-    rgba(47, 168, 155, 0.1) 100%
+    rgba(57, 158, 230, 0.11) 0%,
+    rgba(47, 168, 155, 0.11) 100%
   );
 
   /* Alias semánticos */
@@ -73,7 +73,7 @@
   --aura-radius-lg: 20px;
   --aura-radius-pill: 999px;
 
-  --aura-shadow-sm: 0 2px 8px rgba(63, 72, 82, 0.05);
+  --aura-shadow-sm: 0 2px 10px rgba(63, 72, 82, 0.05);
   --aura-shadow-md: 0 10px 28px rgba(63, 72, 82, 0.07);
   --aura-shadow-float: 0 18px 44px rgba(63, 72, 82, 0.11);
 
