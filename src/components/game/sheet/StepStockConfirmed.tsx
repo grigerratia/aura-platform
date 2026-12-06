@@ -81,7 +81,7 @@ export default function StepStockConfirmed({
             <span className="aura-badge-pill aura-badge-pill--indigo">1 solo pago · 7 días</span>
             <h4 className="aura-option-card__title">Apartar o comprar ahora</h4>
             <p className="aura-option-card__desc">
-              Paga el 35% de inicial o el 100% en una sola transacción segura por SPIDI. Sin recargos extra.
+              Reserva por 7 días con una inicial o paga el total en una sola transacción segura por SPIDI.
             </p>
           </div>
           <div className="aura-option-card__price">

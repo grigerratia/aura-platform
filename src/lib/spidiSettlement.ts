@@ -137,15 +137,21 @@ export async function settleSession(
     const auraFeeUsd = Number(
       fullTx?.aura_fee_usd || tx.aura_fee_usd || meta.auraFeeUsd || resRow?.unlock_fee_usd || 0
     );
+    const storeAmountPaidUsd = Number(
+      fullTx?.store_amount_usd ||
+        tx.store_amount_usd ||
+        meta.storeAmountUsd ||
+        Math.max(0, Number((paidTotalUsd - auraFeeUsd).toFixed(2)))
+    );
     const mode = String(resRow?.store_payment_mode || meta.storeMode || 'deposit_35');
     const isFull =
       mode === 'full_100' ||
       mode === 'full_95' ||
-      (totalPriceUsd > 0 && paidTotalUsd >= totalPriceUsd - 0.05);
+      (totalPriceUsd > 0 && storeAmountPaidUsd >= totalPriceUsd - 0.05);
 
     const remainingBalanceUsd = isFull
       ? 0
-      : Math.max(0, Number((totalPriceUsd - paidTotalUsd).toFixed(2)));
+      : Math.max(0, Number((totalPriceUsd - storeAmountPaidUsd).toFixed(2)));
 
     const expiresAt7d = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
 

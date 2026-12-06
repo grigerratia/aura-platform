@@ -66,13 +66,19 @@ function readSplitSession(pin: string, mode: SplitMode): LayawayPhaseSession | n
   }
 }
 
-function computeSplitPreview(priceUsd: number, mode: SplitMode) {
-  const priceCents = Math.max(100, Math.round(priceUsd * 100));
-  const rawTotalCents = mode === 'full_100' ? priceCents : Math.round(priceCents * 0.35);
-  const totalCents = Math.max(100, Math.min(priceCents, rawTotalCents));
-  const remainingCents = mode === 'full_100' ? 0 : Math.max(0, priceCents - totalCents);
+function computeSplitPreview(basePriceUsd: number, mode: SplitMode) {
+  const baseCents = Math.max(100, Math.round(basePriceUsd * 100));
+  const auraCents = Math.min(2500, Math.max(50, Math.round(baseCents * 0.04)));
+  const storeCents =
+    mode === 'full_100'
+      ? baseCents
+      : Math.min(baseCents, Math.max(50, Math.round(baseCents * 0.3)));
+  const totalCents = storeCents + auraCents;
+  const remainingCents = mode === 'full_100' ? 0 : Math.max(0, baseCents - storeCents);
   return {
     payNowUSD: Number((totalCents / 100).toFixed(2)),
+    storeAmountUSD: Number((storeCents / 100).toFixed(2)),
+    auraFeeUSD: Number((auraCents / 100).toFixed(2)),
     remainingBalanceUSD: Number((remainingCents / 100).toFixed(2)),
   };
 }
@@ -112,6 +118,7 @@ export default function ProductBottomSheet({
   const [spidiBankRef, setSpidiBankRef] = useState<string>('');
   const [spidiTransactionUrl, setSpidiTransactionUrl] = useState<string>('');
   const [paidAmountOverride, setPaidAmountOverride] = useState<number | null>(null);
+  const [remainingBalanceOverride, setRemainingBalanceOverride] = useState<number | null>(null);
 
   const pinRef = useRef<string>('');
   const activeResRef = useRef<Reservation | null>(null);
@@ -129,6 +136,7 @@ export default function ProductBottomSheet({
     setSpidiBankRef('');
     setSpidiTransactionUrl('');
     setPaidAmountOverride(null);
+    setRemainingBalanceOverride(null);
   }, []);
 
   // Cálculos de precio
@@ -138,13 +146,14 @@ export default function ProductBottomSheet({
   const totalVES = Math.round(auraPrice * effectiveTasa);
 
   const depositPreview = computeSplitPreview(auraPrice, 'deposit_35');
+  const fullPreview = computeSplitPreview(auraPrice, 'full_100');
   const activePreview = computeSplitPreview(auraPrice, splitMode);
   const payNowUSD = paidAmountOverride ?? activePreview.payNowUSD;
   const payNowVES = Math.round(payNowUSD * effectiveTasa);
   const remainingBalanceUSD =
     splitMode === 'full_100'
       ? 0
-      : Math.max(0, Number((auraPrice - payNowUSD).toFixed(2)));
+      : remainingBalanceOverride ?? activePreview.remainingBalanceUSD;
   const remainingBalanceVES = Math.round(remainingBalanceUSD * effectiveTasa);
 
   // Tienda asociada
@@ -227,6 +236,9 @@ export default function ProductBottomSheet({
         setSpidiTransactionUrl(activeReservation.spidi_transaction_url || '');
         if (activeReservation.initial_deposit) {
           setPaidAmountOverride(Number(activeReservation.initial_deposit));
+        }
+        if (activeReservation.store_pay_balance_usd !== undefined && activeReservation.store_pay_balance_usd !== null) {
+          setRemainingBalanceOverride(Number(activeReservation.store_pay_balance_usd));
         }
         setStep('OPTION_B_CONFIRMED');
       } else if (isApartadoFlow) {
@@ -332,6 +344,7 @@ export default function ProductBottomSheet({
     setSplitMode(nextMode);
     setSpidiSession(null);
     setPaidAmountOverride(null);
+    setRemainingBalanceOverride(null);
   };
 
   // PASO 1 -> VERIFICACIÓN AUTOMÁTICA INSTANTÁNEA (sin pantalla de espera)
@@ -603,6 +616,9 @@ export default function ProductBottomSheet({
       writeSplitSession(pin, splitMode, session);
       setSpidiSession(session);
       if (data.amountUsd) setPaidAmountOverride(Number(data.amountUsd));
+      if (data.remainingBalanceUsd !== undefined && data.remainingBalanceUsd !== null) {
+        setRemainingBalanceOverride(Number(data.remainingBalanceUsd));
+      }
     } catch (err: any) {
       toast.error(err.message || 'Error al conectar con SPIDI.');
     } finally {
@@ -635,15 +651,21 @@ export default function ProductBottomSheet({
         const confirmedRef: string =
           splitTx.bankReferenceId || `SPIDI-${String(splitTx.sessionId).slice(-6).toUpperCase()}`;
         const paidUsd = Number(splitTx.amountUsd || payNowUSD);
+        const storePaidUsd = Number(
+          splitTx.storeAmountUsd ?? Math.max(0, Number((paidUsd - Number(splitTx.auraFeeUsd || 0)).toFixed(2)))
+        );
         const txUrl: string = splitTx.transactionUrl || '';
-        const isFullPaid = paidUsd >= auraPrice - 0.05;
+        const isFullPaid = storePaidUsd >= auraPrice - 0.05;
         const finalMode: SplitMode = isFullPaid ? 'full_100' : 'deposit_35';
-        const finalBalance = isFullPaid ? 0 : Math.max(0, Number((auraPrice - paidUsd).toFixed(2)));
+        const finalBalance = isFullPaid
+          ? 0
+          : Math.max(0, Number((auraPrice - storePaidUsd).toFixed(2)));
 
         setSpidiPaid(true);
         setSpidiBankRef(confirmedRef);
         setSpidiTransactionUrl(txUrl);
         setPaidAmountOverride(paidUsd);
+        setRemainingBalanceOverride(finalBalance);
         setSplitMode(finalMode);
         writeSplitSession(pin, 'deposit_35', null);
         writeSplitSession(pin, 'full_100', null);
@@ -982,7 +1004,7 @@ export default function ProductBottomSheet({
                   <StepLayawayPayment
                     storeName={storeName}
                     productName={product.name}
-                    auraPrice={auraPrice}
+                    fullTotalUSD={fullPreview.payNowUSD}
                     splitMode={splitMode}
                     setSplitMode={handleChangeSplitMode}
                     depositTotalUSD={depositPreview.payNowUSD}

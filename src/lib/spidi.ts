@@ -42,10 +42,11 @@ export type SpidiPhase = 'split_payment' | 'aura_fee' | 'store_payment';
 export type StorePaymentMode = 'deposit_30' | 'full_95';
 export type SplitPaymentMode = 'deposit_35' | 'full_100';
 
-export const AURA_FEE_RATE = 0.05;
+export const AURA_FEE_RATE = 0.04;
+export const AURA_FEE_MIN_USD = 0.5;
+export const AURA_FEE_MAX_USD = 25.0;
 export const STORE_DEPOSIT_RATE = 0.3;
 export const STORE_FULL_RATE = 0.95;
-export const SPLIT_DEPOSIT_TOTAL_RATE = 0.35;
 export const MANADA_AURA_FEE_RATE = 0.03;
 
 export function computeManadaAuraFeeUsd(subtotalUsd: number): number {
@@ -83,31 +84,31 @@ export interface SplitBreakdownUsd {
 }
 
 /**
- * Calcula en centavos el reparto exacto para 1 solo pago con Split:
- * - deposit_35: comprador paga 35% (30% tienda + 5% Aura), queda 65% al retirar
- * - full_100:   comprador paga 100% (95% tienda + 5% Aura), queda $0 al retirar
- * Garantiza siempre storeAmountUsd > 0 y storeAmountUsd < totalUsd (regla SPIDI).
+ * Opción 1 (margen Aura sumado sobre el precio base del comercio):
+ * - Tarifa Aura: 4% del precio base (piso $0.50, tope $25.00).
+ * - deposit_35 (Apartado 7d): 30% del precio base a tienda + tarifa Aura en SPIDI; 70% al retirar.
+ * - full_100   (Pago total): 100% del precio base a tienda + tarifa Aura en SPIDI; $0 al retirar.
+ * La tienda siempre recibe el 100% exacto de su precio base y storeAmountUsd < totalUsd.
  */
 export function computeSplitBreakdownUsd(
-  priceUsd: number,
+  basePriceUsd: number,
   mode: SplitPaymentMode | StorePaymentMode = 'deposit_35'
 ): SplitBreakdownUsd {
   const normalizedMode: SplitPaymentMode =
     mode === 'full_100' || mode === 'full_95' ? 'full_100' : 'deposit_35';
 
-  const priceCents = Math.max(100, Math.round(priceUsd * 100));
-  const rawTotalCents =
-    normalizedMode === 'full_100'
-      ? priceCents
-      : Math.round(priceCents * SPLIT_DEPOSIT_TOTAL_RATE);
+  const baseCents = Math.max(100, Math.round(basePriceUsd * 100));
+  const minAuraCents = Math.round(AURA_FEE_MIN_USD * 100);
+  const maxAuraCents = Math.round(AURA_FEE_MAX_USD * 100);
+  const auraCents = Math.min(maxAuraCents, Math.max(minAuraCents, Math.round(baseCents * AURA_FEE_RATE)));
 
-  // Mínimo $1.00 para permitir split válido (>= $0.50 tienda y >= $0.50 Aura)
-  const totalCents = Math.max(100, Math.min(priceCents, rawTotalCents));
-  const rawAuraCents = Math.max(50, Math.round(priceCents * AURA_FEE_RATE));
-  const auraCents = Math.max(1, Math.min(rawAuraCents, totalCents - 50));
-  const storeCents = totalCents - auraCents;
-  const remainingCents =
-    normalizedMode === 'full_100' ? 0 : Math.max(0, priceCents - totalCents);
+  const storeCents =
+    normalizedMode === 'full_100'
+      ? baseCents
+      : Math.min(baseCents, Math.max(50, Math.round(baseCents * STORE_DEPOSIT_RATE)));
+
+  const totalCents = storeCents + auraCents;
+  const remainingCents = normalizedMode === 'full_100' ? 0 : Math.max(0, baseCents - storeCents);
 
   return {
     mode: normalizedMode,

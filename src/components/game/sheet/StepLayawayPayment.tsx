@@ -21,7 +21,7 @@ export interface LayawayPhaseSession {
 interface Props {
   storeName: string;
   productName: string;
-  auraPrice: number;
+  fullTotalUSD: number;
   splitMode: 'deposit_35' | 'full_100';
   setSplitMode: (mode: 'deposit_35' | 'full_100') => void;
   depositTotalUSD: number;
@@ -43,7 +43,7 @@ interface Props {
 export default function StepLayawayPayment({
   storeName,
   productName,
-  auraPrice,
+  fullTotalUSD,
   splitMode,
   setSplitMode,
   depositTotalUSD,
@@ -91,7 +91,7 @@ export default function StepLayawayPayment({
           style={{ flex: 1, padding: '12px' }}
         >
           <span className="aura-option-card__title" style={{ fontSize: '0.88rem' }}>
-            Apartado 35%
+            Apartado 7 días
           </span>
           <span className="aura-option-card__price-main" style={{ fontSize: '1rem', marginTop: 4 }}>
             ${depositTotalUSD.toFixed(2)}
@@ -114,10 +114,10 @@ export default function StepLayawayPayment({
           style={{ flex: 1, padding: '12px' }}
         >
           <span className="aura-option-card__title" style={{ fontSize: '0.88rem' }}>
-            Pago total 100%
+            Pago total
           </span>
           <span className="aura-option-card__price-main" style={{ fontSize: '1rem', marginTop: 4 }}>
-            ${auraPrice.toFixed(2)}
+            ${fullTotalUSD.toFixed(2)}
           </span>
           <span className="aura-option-card__price-sub">$0 al retirar en tienda</span>
         </button>
