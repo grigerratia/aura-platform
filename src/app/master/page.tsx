@@ -283,10 +283,12 @@ export default function MasterDashboard() {
 
   if (authChecking) {
     return (
-      <div className="min-h-screen bg-slate-950 flex items-center justify-center text-slate-400">
-        <div className="flex flex-col items-center gap-3">
-          <div className="w-10 h-10 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin" />
-          <span className="text-xs font-mono tracking-widest uppercase">Verificando Credenciales de Bóveda...</span>
+      <div className="aura-payres aura-light">
+        <div className="aura-payres__card" style={{ maxWidth: 320 }}>
+          <span className="aura-payres__icon aura-payres__icon--sky">
+            <Shield size={24} />
+          </span>
+          <p className="aura-payres__sub">Verificando bóveda...</p>
         </div>
       </div>
     );
@@ -294,69 +296,63 @@ export default function MasterDashboard() {
 
   if (!isAuthenticated) {
     return (
-      <div className="min-h-screen bg-gradient-to-b from-slate-950 via-[#030812] to-slate-950 flex items-center justify-center p-4 relative overflow-hidden">
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-10 right-10 w-80 h-80 bg-blue-500/10 rounded-full blur-3xl pointer-events-none" />
-
-        <div className="max-w-md w-full bg-slate-900/90 backdrop-blur-xl border border-slate-800 rounded-3xl p-8 shadow-2xl relative z-10 space-y-6">
-          <div className="text-center space-y-2">
-            <div className="w-16 h-16 rounded-2xl bg-emerald-950/80 border border-emerald-500/40 text-[#00ffb2] mx-auto flex items-center justify-center shadow-[0_0_30px_rgba(0,255,178,0.25)]">
-              <Shield size={32} />
+      <div className="aura-payres aura-light">
+        <div className="aura-auth__card" style={{ width: '100%', maxWidth: 420 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+            <span className="aura-master-side__mark" style={{ width: 42, height: 42 }}>
+              <Shield size={20} />
+            </span>
+            <div>
+              <h1 className="aura-auth__title" style={{ fontSize: '1.25rem' }}>
+                Aura Master
+              </h1>
+              <span style={{ fontSize: '0.76rem', color: 'var(--aura-ink-muted)' }}>
+                Acceso administrativo
+              </span>
             </div>
-            <h1 className="text-xl font-black text-white tracking-tight">
-              Aura Central Operations
-            </h1>
-            <p className="text-xs text-slate-400">
-              Terminal de Control Ejecutivo y Bóveda de Liquidación
-            </p>
           </div>
 
-          <div className="p-3 bg-slate-950/70 border border-slate-800 rounded-2xl text-[11px] text-slate-400 space-y-1">
-            <div className="flex items-center gap-1.5 text-emerald-400 font-bold">
+          <div className="aura-master-vault-note">
+            <span className="aura-master-vault-note__head">
               <KeyRound size={13} />
-              <span>Acceso de Alta Seguridad (Verificación en Servidor)</span>
-            </div>
-            <p className="text-slate-400 leading-relaxed">
-              Las credenciales se verifican exclusivamente en el servidor mediante cookie HttpOnly firmada.
-            </p>
+              Verificación en servidor
+            </span>
+            <span>Sesión firmada con cierre automático por inactividad.</span>
           </div>
 
-          <form onSubmit={handleVaultUnlock} className="space-y-4">
+          <form onSubmit={handleVaultUnlock} className="aura-auth__form">
             {authError && (
-              <div className="p-3 bg-red-950/80 border border-red-500/40 rounded-xl text-xs text-red-200 flex items-center gap-2 animate-shake">
-                <AlertTriangle size={16} className="text-red-400 shrink-0" />
+              <div className="ui-merror">
+                <AlertTriangle size={15} style={{ flexShrink: 0 }} />
                 <span>{authError}</span>
               </div>
             )}
 
-            <div className="space-y-1.5">
-              <label className="text-[11px] font-bold text-slate-300 uppercase tracking-wider block">
-                Llave Criptográfica HQ (Master Vault Key)
-              </label>
-              <div className="relative">
+            <div className="aura-field">
+              <label className="aura-field__label">Llave HQ</label>
+              <div className="aura-field__wrap">
                 <input
                   type={showKey ? 'text' : 'password'}
                   disabled={isLockedOut || submittingAuth}
                   required
                   placeholder="AURA-HQ-2026-..."
                   value={vaultKeyInput}
-                  onChange={e => setVaultKeyInput(e.target.value)}
-                  className="w-full p-3 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white placeholder-slate-600 outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 font-mono disabled:opacity-50"
+                  onChange={(e) => setVaultKeyInput(e.target.value)}
+                  className="ui-input aura-field__input-pass"
                 />
                 <button
                   type="button"
                   onClick={() => setShowKey(!showKey)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300"
+                  className="aura-field__eye"
+                  aria-label={showKey ? 'Ocultar' : 'Mostrar'}
                 >
                   {showKey ? <EyeOff size={15} /> : <Eye size={15} />}
                 </button>
               </div>
             </div>
 
-            <div className="space-y-1.5">
-              <label className="text-[11px] font-bold text-slate-300 uppercase tracking-wider block">
-                PIN de Bóveda de 6 Dígitos (Executive PIN)
-              </label>
+            <div className="aura-field">
+              <label className="aura-field__label">PIN (6 dígitos)</label>
               <input
                 type="password"
                 maxLength={6}
@@ -364,15 +360,15 @@ export default function MasterDashboard() {
                 required
                 placeholder="••••••"
                 value={vaultPinInput}
-                onChange={e => setVaultPinInput(e.target.value.replace(/\D/g, ''))}
-                className="w-full p-3 bg-slate-950 border border-slate-800 rounded-xl text-center text-lg tracking-[0.5em] text-white placeholder-slate-600 outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 font-mono disabled:opacity-50"
+                onChange={(e) => setVaultPinInput(e.target.value.replace(/\D/g, ''))}
+                className="ui-input aura-master-pin"
               />
             </div>
 
             <button
               type="submit"
               disabled={isLockedOut || submittingAuth || !vaultKeyInput || vaultPinInput.length !== 6}
-              className="w-full cursor-pointer py-3.5 px-4 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black text-xs uppercase tracking-wider transition shadow-lg shadow-emerald-500/20 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+              className="ui-btn ui-btn--celestial"
             >
               {isLockedOut ? (
                 <>
@@ -381,25 +377,19 @@ export default function MasterDashboard() {
                 </>
               ) : (
                 <>
-                  <Lock size={16} />
-                  <span>{submittingAuth ? 'Verificando...' : 'Desbloquear Bóveda Central'}</span>
+                  <Lock size={15} />
+                  <span>{submittingAuth ? 'Verificando...' : 'Desbloquear'}</span>
                 </>
               )}
             </button>
           </form>
-
-          <div className="text-center pt-2 border-t border-slate-800/80">
-            <span className="text-[10px] text-slate-500">
-              Protección anti-intrusión activa • Cierre automático tras 20m de inactividad
-            </span>
-          </div>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-slate-100 flex">
+    <div className="aura-master aura-light">
       <MasterSidebar
         activeTab={activeTab}
         setActiveTab={setActiveTab}
@@ -407,22 +397,18 @@ export default function MasterDashboard() {
         pendingPaymentsCount={stats.pendingPaymentsCount}
       />
 
-      <main className="flex-1 p-6 lg:p-8 w-full overflow-y-auto">
+      <main className="aura-master__main">
         {activeTab === 'dashboard' && (
           <TabDashboard stats={stats} onNavigateTab={setActiveTab} />
         )}
 
-        {activeTab === 'payments' && (
-          <TabPayments />
-        )}
+        {activeTab === 'payments' && <TabPayments />}
 
         {activeTab === 'users' && (
           <TabUsers profilesList={profilesList} onRefresh={fetchDashboardData} />
         )}
 
-        {activeTab === 'lost-demand' && (
-          <TabLostDemand />
-        )}
+        {activeTab === 'lost-demand' && <TabLostDemand />}
 
         {activeTab === 'create' && (
           <TabCreate

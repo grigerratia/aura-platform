@@ -5,9 +5,13 @@ import { supabase } from '@/lib/supabase';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
-  Lock, Mail, Loader2, Store, Sparkles,
-  ArrowRight, CheckCircle2, AlertCircle, HelpCircle,
-  TrendingUp, ShieldCheck, Clock
+  Lock,
+  Mail,
+  Loader2,
+  Store,
+  ArrowRight,
+  AlertCircle,
+  HelpCircle,
 } from 'lucide-react';
 
 export default function OwnerLogin() {
@@ -18,11 +22,12 @@ export default function OwnerLogin() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [emailConfirmHelp, setEmailConfirmHelp] = useState(false);
 
-  // Detección automática si el usuario ya tiene sesión iniciada en el navegador
   useEffect(() => {
     const checkMerchantSession = async () => {
       try {
-        const { data: { session } } = await supabase.auth.getSession();
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
         let user: any = session?.user;
         if (!user) {
           const { data: userData } = await supabase.auth.getUser();
@@ -73,7 +78,7 @@ export default function OwnerLogin() {
           authError.message.toLowerCase().includes('confirm')
         ) {
           setEmailConfirmHelp(true);
-          throw new Error('Tu correo aún no ha sido confirmado en Supabase.');
+          throw new Error('Tu correo aún no ha sido confirmado.');
         }
         throw authError;
       }
@@ -81,14 +86,12 @@ export default function OwnerLogin() {
       const user = authData.user;
       if (!user) throw new Error('No se pudo autenticar el usuario.');
 
-      // 1. Consultar rol en profiles
       const { data: profile } = await supabase
         .from('profiles')
         .select('role, store_id')
         .eq('id', user.id)
         .maybeSingle();
 
-      // 2. Si no tiene store_id, consultar en stores por owner_id
       let userStoreId = profile?.store_id;
 
       if (!userStoreId) {
@@ -105,24 +108,20 @@ export default function OwnerLogin() {
             id: user.id,
             role: 'owner',
             store_id: userStore.id,
-            full_name: user.user_metadata?.full_name || 'Comerciante Aura'
+            full_name: user.user_metadata?.full_name || 'Comerciante Aura',
           });
         }
       }
 
-      // 3. Si es admin directo, mandarlo al master
       if (profile?.role === 'admin') {
         return router.push('/master');
       }
 
-      // 4. Si tiene tienda vinculada o es owner, entrar al dashboard
       if (userStoreId || profile?.role === 'owner') {
         return router.push('/negocios/dashboard');
       }
 
-      // 5. Si el usuario existe pero no tiene tienda, enviarlo a registrar su nueva tienda
       router.push('/negocios/registro');
-
     } catch (error: any) {
       setErrorMessage(error.message || 'Error al iniciar sesión.');
     } finally {
@@ -131,131 +130,77 @@ export default function OwnerLogin() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-white font-sans flex flex-col justify-between">
-      
-      {/* HEADER SIMPLE */}
-      <header className="border-b border-slate-800/80 bg-slate-950/80 backdrop-blur-md">
-        <div className="max-w-5xl mx-auto px-6 py-4 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-2 group">
-            <div className="w-9 h-9 rounded-2xl bg-gradient-to-tr from-teal-500 to-indigo-600 flex items-center justify-center text-slate-950 font-black text-lg shadow-md">
-              A
-            </div>
-            <div>
-              <span className="font-black tracking-tight text-white text-lg">AURA</span>
-              <span className="ml-1.5 text-[10px] font-bold text-teal-400 uppercase bg-teal-950 border border-teal-800 px-2 py-0.5 rounded-full">
-                Business Cumaná
-              </span>
-            </div>
+    <div className="aura-auth aura-light">
+      <header className="aura-page-header">
+        <div className="aura-page-header__inner aura-page-header__inner--sm">
+          <Link href="/" className="aura-page-brand">
+            <span className="aura-page-brand__mark">A</span>
+            <span className="aura-page-brand__name">AURA</span>
+            <span className="aura-page-brand__city">Comercios</span>
           </Link>
 
-          <Link
-            href="/negocios/registro"
-            className="text-xs font-bold bg-teal-500 hover:bg-teal-400 text-slate-950 px-4 py-2 rounded-xl transition shadow-md shadow-teal-500/20 flex items-center gap-1.5"
-          >
-            <span>Afiliar mi Comercio</span>
+          <Link href="/negocios/registro" className="aura-page-link-btn">
+            <span>Afiliar tienda</span>
             <ArrowRight size={14} />
           </Link>
         </div>
       </header>
 
-      {/* CONTENIDO PRINCIPAL */}
-      <main className="max-w-5xl mx-auto w-full px-4 py-8 md:py-16 flex flex-col lg:flex-row items-center gap-10 lg:gap-16 flex-1">
-        
-        {/* COLUMNA IZQUIERDA: PROPUESTA DE VALOR AURA BUSINESS */}
-        <div className="flex-1 space-y-6 text-center lg:text-left">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-indigo-950/80 border border-indigo-700/50 text-indigo-300 text-xs font-bold uppercase tracking-wider">
-            <Sparkles size={14} className="text-teal-400" />
-            Vitrinas Físicas &amp; Reservas Inmediatas
-          </div>
-
-          <h1 className="text-3xl sm:text-5xl font-black text-white tracking-tight leading-tight">
-            Control de Reservas y Ventas para Comerciantes de Cumaná
-          </h1>
-
-          <p className="text-slate-400 text-sm sm:text-base leading-relaxed max-w-xl mx-auto lg:mx-0">
-            Gestiona tu inventario con arquetipos dinámicos (Retail, Comida, Electrodomésticos, Ferretería y Vehículos), valida reservas en 3 horas en caja y conoce la demanda insatisfecha de tu tienda.
-          </p>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 text-left">
-            <div className="bg-slate-900 border border-slate-800 p-4 rounded-2xl flex items-start gap-3">
-              <Clock className="text-teal-400 shrink-0 mt-0.5" size={18} />
-              <div>
-                <h4 className="font-bold text-xs text-white">Semáforo de 3 Horas</h4>
-                <p className="text-[11px] text-slate-400 mt-0.5">El cliente asiste con boleto oficial y QR validable en mostrador.</p>
-              </div>
-            </div>
-
-            <div className="bg-slate-900 border border-slate-800 p-4 rounded-2xl flex items-start gap-3">
-              <ShieldCheck className="text-teal-400 shrink-0 mt-0.5" size={18} />
-              <div>
-                <h4 className="font-bold text-xs text-white">Cobro Directo en Caja</h4>
-                <p className="text-[11px] text-slate-400 mt-0.5">Acepta Cashea, Punto de Venta, Efectivo $ o Pago Móvil.</p>
-              </div>
+      <main className="aura-auth__main">
+        <div className="aura-auth__card">
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem' }}>
+            <span className="ui-mhead-icon ui-mhead-icon--sky">
+              <Store size={18} />
+            </span>
+            <div>
+              <h1 className="aura-auth__title" style={{ fontSize: '1.3rem' }}>
+                Panel de comercios
+              </h1>
             </div>
           </div>
-        </div>
 
-        {/* COLUMNA DERECHA: TARJETA DE INICIO DE SESIÓN */}
-        <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-3xl p-8 shadow-2xl relative">
-          
-          <div className="text-center mb-6">
-            <div className="bg-slate-800 border border-slate-700 w-14 h-14 rounded-2xl flex items-center justify-center mx-auto mb-3 shadow-inner">
-              <Store className="text-teal-400" size={28} />
-            </div>
-            <h2 className="text-xl font-black text-white">Panel de Comercios</h2>
-            <p className="text-slate-400 text-xs mt-1">Ingresa con tu correo y contraseña asignados</p>
-          </div>
-
-          {/* ALERTA DE ERROR */}
           {errorMessage && (
-            <div className="mb-4 p-4 bg-red-950/60 border border-red-800 rounded-2xl flex items-start gap-3 text-red-200 text-xs">
-              <AlertCircle size={18} className="text-red-400 shrink-0 mt-0.5" />
-              <div className="space-y-1">
-                <span className="font-bold block">{errorMessage}</span>
-                {emailConfirmHelp && (
-                  <div className="text-[11px] text-amber-300 mt-2 p-2 bg-amber-950/50 rounded-xl border border-amber-800/60">
-                    <p className="font-bold flex items-center gap-1">
-                      <HelpCircle size={13} /> ¿Cómo activar tu cuenta?
-                    </p>
-                    <p className="mt-1 text-slate-200 leading-relaxed">
-                      Revisa tu bandeja de entrada o carpeta de spam y haz clic en el enlace de confirmación que enviamos a tu correo. Si necesitas ayuda, contacta al soporte de Aura.
-                    </p>
-                  </div>
-                )}
+            <div className="ui-mstack ui-mstack--sm">
+              <div className="ui-merror">
+                <AlertCircle size={15} style={{ flexShrink: 0 }} />
+                <span>{errorMessage}</span>
               </div>
+              {emailConfirmHelp && (
+                <div className="aura-master-vault-note">
+                  <span className="aura-master-vault-note__head">
+                    <HelpCircle size={13} />
+                    Activa tu cuenta
+                  </span>
+                  <span>Revisa tu correo (o spam) y abre el enlace de confirmación.</span>
+                </div>
+              )}
             </div>
           )}
 
-          <form onSubmit={handleLogin} className="space-y-4">
-            <div className="space-y-1.5">
-              <label className="text-xs font-bold text-slate-400 uppercase tracking-wider ml-1">
-                Correo Electrónico
-              </label>
-              <div className="relative">
-                <Mail className="absolute left-3.5 top-3.5 text-slate-500" size={18} />
+          <form onSubmit={handleLogin} className="aura-auth__form">
+            <div className="aura-field">
+              <label className="aura-field__label">Correo</label>
+              <div className="aura-field__wrap">
+                <Mail className="aura-field__icon" size={16} />
                 <input
                   type="email"
                   required
-                  className="w-full pl-10 p-3.5 bg-slate-950 border border-slate-800 rounded-xl focus:ring-2 focus:ring-teal-500 outline-none text-white text-sm font-medium"
-                  placeholder="dueño@tu-tienda.com"
+                  className="ui-input aura-field__input-icon"
+                  placeholder="tienda@correo.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                 />
               </div>
             </div>
 
-            <div className="space-y-1.5">
-              <div className="flex justify-between items-center ml-1">
-                <label className="text-xs font-bold text-slate-400 uppercase tracking-wider">
-                  Contraseña
-                </label>
-              </div>
-              <div className="relative">
-                <Lock className="absolute left-3.5 top-3.5 text-slate-500" size={18} />
+            <div className="aura-field">
+              <label className="aura-field__label">Contraseña</label>
+              <div className="aura-field__wrap">
+                <Lock className="aura-field__icon" size={16} />
                 <input
                   type="password"
                   required
-                  className="w-full pl-10 p-3.5 bg-slate-950 border border-slate-800 rounded-xl focus:ring-2 focus:ring-teal-500 outline-none text-white text-sm font-medium"
+                  className="ui-input aura-field__input-icon"
                   placeholder="••••••••"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -263,46 +208,26 @@ export default function OwnerLogin() {
               </div>
             </div>
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="cursor-pointer w-full bg-teal-500 hover:bg-teal-400 text-slate-950 py-4 rounded-xl font-black transition flex justify-center items-center gap-2 shadow-lg shadow-teal-500/20 active:scale-98 disabled:opacity-50"
-            >
+            <button type="submit" disabled={loading} className="ui-btn ui-btn--celestial">
               {loading ? (
-                <>
-                  <Loader2 className="animate-spin" size={18} />
-                  <span>Verificando Credenciales...</span>
-                </>
+                <Loader2 size={17} className="ui-spin" />
               ) : (
                 <>
-                  <Store size={18} />
-                  <span>Entrar a mi Tienda</span>
+                  <Store size={16} />
+                  <span>Entrar a mi tienda</span>
                 </>
               )}
             </button>
           </form>
 
-          {/* ENLACE DESTACADO PARA AFILIAR COMERCIO */}
-          <div className="mt-6 pt-5 border-t border-slate-800/80 text-center space-y-2">
-            <p className="text-xs text-slate-400">¿Todavía no has registrado tu tienda física?</p>
-            <Link
-              href="/negocios/registro"
-              className="inline-flex items-center gap-1.5 text-xs font-black text-teal-400 hover:text-teal-300 underline underline-offset-4 transition"
-            >
-              <span>Afiliar mi comercio con 15 días gratis</span>
-              <ArrowRight size={13} />
-            </Link>
+          <div className="aura-auth__foot">
+            <div className="aura-auth__signup">
+              ¿Aún no registras tu tienda?
+              <Link href="/negocios/registro">Afiliar comercio</Link>
+            </div>
           </div>
-
         </div>
-
       </main>
-
-      {/* FOOTER */}
-      <footer className="border-t border-slate-900 py-6 text-center text-xs text-slate-600">
-        Aura Cumaná • Panel de Comercios Aliados • Cumaná, Estado Sucre
-      </footer>
-
     </div>
   );
 }
