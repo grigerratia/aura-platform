@@ -8,6 +8,7 @@ import '@/styles/shell.css';
 import '@/styles/catalog.css';
 import '@/styles/modals.css';
 import '@/styles/pages.css';
+import '@/styles/merchant.css';
 
 const inter = Inter({
   subsets: ['latin'],
