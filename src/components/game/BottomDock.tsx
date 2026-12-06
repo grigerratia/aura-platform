@@ -27,8 +27,8 @@ export default function BottomDock({
   ];
 
   return (
-    <nav className="fixed bottom-0 inset-x-0 z-40 bg-[#020508]/92 backdrop-blur-2xl border-t border-emerald-950/80 px-2 sm:px-6 py-2 select-none">
-      <div className="max-w-md mx-auto flex items-center justify-around gap-1">
+    <nav className="aura-dock" aria-label="Navegación principal">
+      <div className="aura-dock__inner">
         {MODES.map((mode) => {
           const Icon = mode.icon;
           const isActive = activeMode === mode.id;
@@ -36,46 +36,31 @@ export default function BottomDock({
           return (
             <button
               key={mode.id}
+              type="button"
               onClick={() => {
                 if (!isActive) {
                   playSweep();
                   onChangeMode(mode.id);
                 }
               }}
-              className="relative cursor-pointer flex-1 py-1.5 flex flex-col items-center justify-center gap-1 transition-all group"
+              className={`aura-dock__btn aura-dock__btn--${mode.id} ${
+                isActive ? 'aura-dock__btn--active' : ''
+              }`}
             >
-              {/* Contenedor del Icono con Resplandor Aurora */}
-              <div className="relative">
-                <Icon
-                  size={20}
-                  className={`transition-all duration-300 ${
-                    isActive
-                      ? 'text-[#00ffb2] scale-110 drop-shadow-[0_0_8px_rgba(0,255,178,0.7)]'
-                      : 'text-slate-500 group-hover:text-slate-300'
-                  }`}
-                />
-
-                {/* Badge parpadeante si hay un ticket QR activo */}
+              <span className="aura-dock__icon-wrap">
+                <Icon size={20} strokeWidth={isActive ? 2.2 : 1.85} className="aura-dock__icon" />
                 {mode.id === 'pases' && hasActiveTicket && (
-                  <span className="absolute -top-1 -right-1.5 w-2 h-2 rounded-full bg-[#00ffb2] animate-ping" />
+                  <span className="aura-dock__dot" aria-hidden="true" />
                 )}
-              </div>
-
-              {/* Etiqueta limpia (sin píldoras) */}
-              <span
-                className={`text-[10px] sm:text-[11px] font-black tracking-tight transition-colors ${
-                  isActive ? 'text-white' : 'text-slate-500 group-hover:text-slate-400'
-                }`}
-              >
-                {mode.label}
               </span>
 
-              {/* Indicador de Resplandor Aurora en Modo Activo */}
+              <span className="aura-dock__label">{mode.label}</span>
+
               {isActive && (
                 <motion.div
                   layoutId="activeDockIndicator"
-                  className="absolute -bottom-1 w-6 h-0.5 rounded-full bg-gradient-to-r from-transparent via-[#00ffb2] to-transparent shadow-[0_0_8px_#00ffb2]"
-                  transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+                  className="aura-dock__indicator"
+                  transition={{ type: 'spring', stiffness: 420, damping: 32 }}
                 />
               )}
             </button>
@@ -85,4 +70,3 @@ export default function BottomDock({
     </nav>
   );
 }
-

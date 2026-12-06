@@ -375,7 +375,7 @@ export default function AuraGameShell({
   }, [activeReservation?.id, activeReservation?.pin_code, activeReservation?.pin, currentTrustScore, playUnlockSuccess, playAlertChime, clearActiveReservation, setActiveReservation]);
 
   return (
-    <div className="min-h-screen bg-[#020508] text-white flex flex-col font-sans relative selection:bg-[#00ffb2] selection:text-black">
+    <div className="aura-shell aura-light">
       
       {/* 1. LUZ AMBIENTAL DE FONDO: AURORA BOREAL EN CIELO NOCTURNO */}
       <div className="fixed inset-0 pointer-events-none overflow-hidden z-0">
@@ -398,7 +398,7 @@ export default function AuraGameShell({
       />
 
       {/* 3. ÁREA CENTRAL CON TRANSICIÓN DE HUMO / MATERIALIZACIÓN */}
-      <main className="relative z-10 flex-1 pt-18 sm:pt-20 max-w-6xl mx-auto w-full">
+      <main className="aura-shell__main">
         <SmokeTransition modeKey={activeMode}>
           {activeMode === 'portal' ? (
             <WelcomePortal onSelectMode={(mode) => setActiveMode(mode)} />

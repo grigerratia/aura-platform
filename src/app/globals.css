@@ -1,122 +1,36 @@
 @import "tailwindcss";
 
-@theme {
-  --color-brand-primary: hsl(var(--brand-primary));
-  --color-brand-secondary: hsl(var(--brand-secondary));
-  --radius-aura: var(--radius-aura-val);
-}
-
 @layer base {
-  :root {
-    --brand-primary: 160 100% 45%; /* Verde Aurora */
-    --brand-secondary: 260 84% 65%; /* Violeta Aurora */
-    --radius-aura-val: 1rem;
-    
-    --background: 222 47% 2%; /* Negro cielo profundo #020508 */
-    --foreground: 0 0% 98%;
-  }
-
   body {
-    background-color: #020508;
-    color: #f8fafc;
+    background-color: var(--aura-bg, #f7f6f2);
+    color: var(--aura-ink, #3f4852);
     font-family: var(--font-inter), system-ui, -apple-system, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     overflow-x: hidden;
   }
-}
 
-/* Efecto de Barrido de Luz Luminoso (Game Sweep / Shimmer) */
-@keyframes game-sweep-anim {
-  0% {
-    transform: translateX(-150%) skewX(-20deg);
-  }
-  100% {
-    transform: translateX(250%) skewX(-20deg);
+  ::selection {
+    background: var(--aura-sky-soft, #eaf4fc);
+    color: var(--aura-sky-ink, #1e6fa8);
   }
 }
 
-.game-sweep {
-  position: relative;
-  overflow: hidden;
-}
-
-.game-sweep::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 60%;
-  height: 100%;
-  background: linear-gradient(
-    110deg,
-    transparent 20%,
-    rgba(255, 255, 255, 0.35) 50%,
-    transparent 80%
-  );
-  animation: game-sweep-anim 3.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-  pointer-events: none;
-}
-
-/* Resplandores y Estilos Aurora */
-.aurora-glow-green {
-  box-shadow: 0 0 25px -4px rgba(0, 255, 178, 0.35);
-}
-
-.aurora-glow-red {
-  box-shadow: 0 0 25px -4px rgba(244, 63, 94, 0.4);
-}
-
-.aurora-glow-cosmic {
-  box-shadow: 0 0 30px -4px rgba(168, 85, 247, 0.45);
-}
-
-/* Utilidades Cinematográficas de Aura (Efectos Monolíticos & Thanos) */
-.aura-cinema-card {
-  position: relative;
-  overflow: hidden;
-  border-radius: 1.25rem;
-  background-color: rgba(5, 11, 22, 0.85);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
-}
-
-.aura-cinema-mask {
-  -webkit-mask-image: linear-gradient(135deg, #000 0%, #000 45%, transparent 70%);
-  mask-image: linear-gradient(135deg, #000 0%, #000 45%, transparent 70%);
-  -webkit-mask-size: 280% 280%;
-  mask-size: 280% 280%;
-  -webkit-mask-position: 0% 0%;
-  mask-position: 0% 0%;
-  transition: -webkit-mask-position 0.34s cubic-bezier(0.2, 0.9, 0.3, 1),
-    mask-position 0.34s cubic-bezier(0.2, 0.9, 0.3, 1);
-}
-
-.aura-cinema-mask-exit {
-  -webkit-mask-position: 100% 100% !important;
-  mask-position: 100% 100% !important;
-}
-
-.aura-text-gradient-aurora {
-  background: linear-gradient(to right, #a7f3d0, #00ffb2, #67e8f9);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
-/* Scrollbar ultra sutil para móviles y escritorio */
+/* Scrollbar sutil claro */
 ::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
+  width: 6px;
+  height: 6px;
 }
+
 ::-webkit-scrollbar-track {
-  background: #020508;
+  background: transparent;
 }
+
 ::-webkit-scrollbar-thumb {
-  background: #064e3b;
-  border-radius: 9999px;
+  background: rgba(63, 72, 82, 0.18);
+  border-radius: 999px;
 }
+
 ::-webkit-scrollbar-thumb:hover {
-  background: #10b981;
+  background: rgba(57, 158, 230, 0.45);
 }

@@ -4,6 +4,7 @@ import { Inter, Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
 import '@/styles/tokens.css';
 import '@/styles/primitives.css';
+import '@/styles/shell.css';
 
 const inter = Inter({
   subsets: ['latin'],

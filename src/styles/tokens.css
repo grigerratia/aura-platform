@@ -1,13 +1,15 @@
 /* ==========================================================================
-   AURA DESIGN SYSTEM — AYU LIGHT · MARFIL + RETÍCULA (CSS PURO CENTRALIZADO)
+   AURA DESIGN SYSTEM — TOKENS CENTRALIZADOS (AYU LIGHT CELESTIAL)
+   Única fuente de verdad para toda la aplicación.
    ========================================================================== */
 :root {
-  /* Lienzo marfil cálido (Ayu Light) + superficies elevadas */
+  /* Lienzo marfil cálido (Ayu Light) + superficies */
   --aura-bg: #f7f6f2;
   --aura-bg-soft: #efede7;
   --aura-bg-subtle: #e6e3db;
   --aura-surface: #ffffff;
   --aura-bar-bg: rgba(247, 246, 242, 0.84);
+  --aura-overlay: rgba(63, 72, 82, 0.36);
 
   /* Retícula arquitectónica de puntos finos */
   --aura-canvas-dots: radial-gradient(circle, rgba(63, 72, 82, 0.16) 1px, transparent 1px);
@@ -39,14 +41,16 @@
   --aura-sun-ink: #b86c08;
 
   --aura-coral: #e06c75;
+  --aura-coral-hover: #cf5761;
   --aura-coral-soft: #fcecee;
+  --aura-coral-ink: #a83c45;
 
   /* Degradado celeste → aurora */
   --aura-gradient: linear-gradient(135deg, #399ee6 0%, #2fa89b 100%);
   --aura-gradient-soft: linear-gradient(
     135deg,
-    rgba(57, 158, 230, 0.11) 0%,
-    rgba(47, 168, 155, 0.11) 100%
+    rgba(57, 158, 230, 0.12) 0%,
+    rgba(47, 168, 155, 0.12) 100%
   );
 
   /* Alias semánticos */
@@ -58,20 +62,24 @@
   --aura-manada-soft: var(--aura-aurora-soft);
   --aura-flash: var(--aura-sun);
   --aura-flash-soft: var(--aura-sun-soft);
+  --aura-danger: var(--aura-coral);
+  --aura-danger-soft: var(--aura-coral-soft);
 
   /* Tipografía */
   --aura-font-sans: var(--font-inter), system-ui, -apple-system, sans-serif;
   --aura-font-display: var(--font-jakarta), var(--font-inter), system-ui, sans-serif;
 
   /* Geometría y sombras aéreas */
+  --aura-radius-xs: 8px;
   --aura-radius-sm: 10px;
   --aura-radius-md: 14px;
   --aura-radius-lg: 20px;
+  --aura-radius-xl: 24px;
   --aura-radius-pill: 999px;
 
   --aura-shadow-sm: 0 2px 10px rgba(63, 72, 82, 0.05);
-  --aura-shadow-md: 0 10px 28px rgba(63, 72, 82, 0.07);
-  --aura-shadow-float: 0 18px 44px rgba(63, 72, 82, 0.11);
+  --aura-shadow-md: 0 10px 28px rgba(63, 72, 82, 0.08);
+  --aura-shadow-float: 0 20px 48px rgba(63, 72, 82, 0.14);
 
   --aura-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
