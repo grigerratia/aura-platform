@@ -4,19 +4,18 @@
   color: var(--aura-ink);
 }
 
-/* Barra superior limpia y translúcida */
 .pdp-bar {
   position: sticky;
   top: 0;
   z-index: 40;
-  height: 60px;
-  background: rgba(255, 255, 255, 0.88);
+  height: 58px;
+  background: rgba(250, 250, 250, 0.86);
   backdrop-filter: blur(14px);
   border-bottom: 1px solid var(--aura-line);
 }
 
 .pdp-bar__inner {
-  max-width: 1120px;
+  max-width: 1080px;
   height: 100%;
   margin: 0 auto;
   padding: 0 1.25rem;
@@ -30,7 +29,6 @@
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  min-width: 0;
 }
 
 .pdp-bar__brand {
@@ -39,19 +37,20 @@
   gap: 0.45rem;
   text-decoration: none;
   color: var(--aura-ink);
-  font-weight: 900;
-  font-size: 0.95rem;
-  letter-spacing: 0.06em;
+  font-family: var(--aura-font-display);
+  font-weight: 800;
+  font-size: 0.92rem;
+  letter-spacing: 0.08em;
 }
 
 .pdp-bar__logo {
-  width: 28px;
-  height: 28px;
-  border-radius: 9px;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
   background: var(--aura-gradient);
   color: #ffffff;
-  font-size: 0.8rem;
-  font-weight: 900;
+  font-size: 0.76rem;
+  font-weight: 800;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -59,54 +58,29 @@
 
 .pdp-bar__bcv {
   font-size: 0.74rem;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--aura-ink-muted);
-  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
-/* Contenedor editorial */
+/* Contenido */
 .pdp-main {
-  max-width: 1120px;
+  max-width: 1080px;
   margin: 0 auto;
-  padding: 1.5rem 1.25rem 4.5rem;
+  padding: 2rem 1.25rem 4.5rem;
 }
 
-.pdp-crumb {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  font-size: 0.76rem;
-  color: var(--aura-ink-faint);
-  margin-bottom: 1.5rem;
-}
-
-.pdp-crumb a {
-  color: var(--aura-ink-muted);
-  text-decoration: none;
-}
-
-.pdp-crumb a:hover {
-  color: var(--aura-primary);
-}
-
-.pdp-crumb__current {
-  color: var(--aura-ink-secondary);
-  font-weight: 600;
-}
-
-/* Layout de 2 columnas */
 .pdp-grid {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 2rem;
+  gap: 2.25rem;
   align-items: start;
 }
 
 @media (min-width: 860px) {
   .pdp-grid {
-    grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
-    gap: 3.5rem;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+    gap: 3.75rem;
   }
 
   .pdp-gallery {
@@ -115,17 +89,17 @@
   }
 }
 
-/* Galería minimalista sin bordes pesados */
+/* Galería aérea */
 .pdp-gallery {
   display: flex;
   flex-direction: column;
-  gap: 0.85rem;
+  gap: 0.75rem;
 }
 
 .pdp-gallery__stage {
   position: relative;
-  aspect-ratio: 4 / 4;
-  max-height: 540px;
+  aspect-ratio: 1 / 1;
+  max-height: 520px;
   width: 100%;
   border-radius: var(--aura-radius-lg);
   background: var(--aura-bg-soft);
@@ -133,7 +107,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 1.5rem;
+  padding: 1.25rem;
 }
 
 .pdp-gallery__img {
@@ -144,48 +118,48 @@
 }
 
 .pdp-gallery__placeholder {
-  font-size: 0.9rem;
-  font-weight: 700;
+  font-size: 0.85rem;
   color: var(--aura-ink-faint);
 }
 
 .pdp-gallery__badge {
   position: absolute;
-  top: 1rem;
-  left: 1rem;
+  top: 0.9rem;
+  left: 0.9rem;
   display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
-  padding: 0.32rem 0.72rem;
+  gap: 0.28rem;
+  padding: 0.28rem 0.65rem;
   border-radius: var(--aura-radius-pill);
-  background: var(--aura-flash);
+  background: var(--aura-sun);
   color: #ffffff;
-  font-size: 0.72rem;
-  font-weight: 800;
+  font-size: 0.7rem;
+  font-weight: 700;
 }
 
 .pdp-gallery__count {
   position: absolute;
   bottom: 0.85rem;
   right: 0.85rem;
-  padding: 0.25rem 0.6rem;
+  padding: 0.2rem 0.55rem;
   border-radius: var(--aura-radius-pill);
-  background: rgba(15, 23, 42, 0.65);
+  background: rgba(63, 72, 82, 0.62);
   color: #ffffff;
-  font-size: 0.7rem;
-  font-weight: 700;
+  font-size: 0.68rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .pdp-gallery__thumbs {
   display: flex;
-  gap: 0.6rem;
+  gap: 0.55rem;
   overflow-x: auto;
-  padding-bottom: 0.2rem;
+  padding-bottom: 0.15rem;
 }
 
 .pdp-gallery__thumb {
-  width: 68px;
-  height: 68px;
+  width: 64px;
+  height: 64px;
   flex-shrink: 0;
   padding: 0;
   border-radius: var(--aura-radius-sm);
@@ -193,7 +167,7 @@
   background: var(--aura-bg-soft);
   border: 2px solid transparent;
   cursor: pointer;
-  opacity: 0.7;
+  opacity: 0.65;
   transition: opacity 0.15s ease, border-color 0.15s ease;
 }
 
@@ -204,16 +178,16 @@
   display: block;
 }
 
-.pdp-gallery__thumb:hover {
+.pdp-gallery__thumb:hover,
+.pdp-gallery__thumb--active {
   opacity: 1;
 }
 
 .pdp-gallery__thumb--active {
-  opacity: 1;
-  border-color: var(--aura-primary);
+  border-color: var(--aura-sky);
 }
 
-/* Columna derecha: pura tipografía, aire y líneas finas */
+/* Columna derecha */
 .pdp-info {
   display: flex;
   flex-direction: column;
@@ -223,7 +197,7 @@
 .pdp-head {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 0.45rem;
 }
 
 .pdp-head__meta {
@@ -235,11 +209,8 @@
 }
 
 .pdp-head__store {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  color: var(--aura-primary);
-  font-weight: 700;
+  color: var(--aura-sky-ink);
+  font-weight: 600;
   text-decoration: none;
 }
 
@@ -257,20 +228,21 @@
 
 .pdp-title {
   margin: 0;
+  font-family: var(--aura-font-display);
   font-size: 1.85rem;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.15;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.025em;
   color: var(--aura-ink);
 }
 
 @media (min-width: 640px) {
   .pdp-title {
-    font-size: 2.2rem;
+    font-size: 2.15rem;
   }
 }
 
-/* Panel de compra unificado (sin cajas anidadas) */
+/* Bloque compra */
 .pdp-buy {
   display: flex;
   flex-direction: column;
@@ -280,111 +252,113 @@
 .pdp-price {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  gap: 0.22rem;
 }
 
 .pdp-price__row {
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
-  gap: 0.55rem;
+  gap: 0.5rem;
 }
 
 .pdp-price__main {
-  font-size: 2.35rem;
-  font-weight: 900;
-  letter-spacing: -0.035em;
+  font-family: var(--aura-font-display);
+  font-size: 2.3rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
   line-height: 1;
   color: var(--aura-ink);
+  font-variant-numeric: tabular-nums;
 }
 
-.pdp-price__main--manada {
-  color: var(--aura-manada);
+.pdp-price__main--aurora {
+  color: var(--aura-aurora-ink);
 }
 
 .pdp-price__unit {
-  font-size: 0.86rem;
-  font-weight: 700;
-  color: var(--aura-ink-muted);
-}
-
-.pdp-price__old {
-  font-size: 1rem;
-  color: var(--aura-ink-faint);
-  text-decoration: line-through;
-}
-
-.pdp-price__pill {
-  padding: 0.2rem 0.55rem;
-  border-radius: var(--aura-radius-pill);
-  font-size: 0.72rem;
-  font-weight: 800;
-}
-
-.pdp-price__pill--manada {
-  background: var(--aura-manada-soft);
-  color: var(--aura-manada);
-}
-
-.pdp-price__pill--flash {
-  background: var(--aura-flash-soft);
-  color: var(--aura-flash);
-}
-
-.pdp-price__ves {
-  font-size: 0.9rem;
+  font-size: 0.84rem;
   font-weight: 600;
   color: var(--aura-ink-muted);
 }
 
-/* Progreso de Manada limpio (sin borde duro) */
-.pdp-manada-live {
-  background: var(--aura-manada-soft);
-  border-radius: var(--aura-radius-md);
-  padding: 0.95rem 1rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
+.pdp-price__old {
+  font-size: 0.96rem;
+  color: var(--aura-ink-faint);
+  text-decoration: line-through;
+  font-variant-numeric: tabular-nums;
 }
 
-.pdp-manada-live__top {
+.pdp-price__pill {
+  padding: 0.18rem 0.52rem;
+  border-radius: var(--aura-radius-pill);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.pdp-price__pill--aurora {
+  background: var(--aura-aurora-soft);
+  color: var(--aura-aurora-ink);
+}
+
+.pdp-price__pill--sun {
+  background: var(--aura-sun-soft);
+  color: var(--aura-sun-ink);
+}
+
+.pdp-price__ves {
+  font-size: 0.86rem;
+  font-weight: 500;
+  color: var(--aura-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Progreso Manada ultra limpio */
+.pdp-manada {
+  background: var(--aura-aurora-soft);
+  border-radius: var(--aura-radius-md);
+  padding: 0.8rem 0.95rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.pdp-manada__row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
+}
+
+.pdp-manada__left {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
   font-size: 0.8rem;
   font-weight: 700;
-  color: var(--aura-manada-ink);
+  color: var(--aura-aurora-ink);
+  font-variant-numeric: tabular-nums;
 }
 
-.pdp-manada-live__state {
-  font-size: 0.74rem;
-  font-weight: 700;
-  color: var(--aura-primary);
+.pdp-manada__state {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--aura-sky-ink);
 }
 
-.pdp-manada-bar {
+.pdp-manada__bar {
   width: 100%;
-  height: 7px;
+  height: 5px;
   border-radius: var(--aura-radius-pill);
-  background: rgba(109, 40, 217, 0.14);
+  background: rgba(47, 168, 155, 0.16);
   overflow: hidden;
 }
 
-.pdp-manada-bar__fill {
+.pdp-manada__fill {
   height: 100%;
   border-radius: var(--aura-radius-pill);
   background: var(--aura-gradient);
   transition: width 0.3s var(--aura-ease);
-}
-
-.pdp-manada-live__foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  font-size: 0.74rem;
-  color: var(--aura-ink-secondary);
 }
 
 .pdp-avatars {
@@ -393,17 +367,17 @@
 }
 
 .pdp-avatar {
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
-  background: var(--aura-manada);
+  background: var(--aura-sky);
   color: #ffffff;
-  font-size: 0.62rem;
-  font-weight: 800;
+  font-size: 0.6rem;
+  font-weight: 700;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 2px solid var(--aura-manada-soft);
+  border: 2px solid var(--aura-aurora-soft);
   margin-left: -6px;
 }
 
@@ -411,33 +385,18 @@
   margin-left: 0;
 }
 
-.pdp-trust-note {
-  margin: 0;
-  display: flex;
-  align-items: flex-start;
-  gap: 0.45rem;
-  font-size: 0.78rem;
-  line-height: 1.45;
-  color: var(--aura-ink-muted);
-}
-
-.pdp-trust-note svg {
-  color: var(--aura-primary);
-  flex-shrink: 0;
-  margin-top: 2px;
-}
-
-/* Secciones editoriales */
+/* Detalles y specs */
 .pdp-section {
   display: flex;
   flex-direction: column;
-  gap: 0.7rem;
+  gap: 0.55rem;
 }
 
 .pdp-section__title {
   margin: 0;
-  font-size: 0.76rem;
-  font-weight: 800;
+  font-family: var(--aura-font-display);
+  font-size: 0.74rem;
+  font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--aura-ink-muted);
@@ -451,17 +410,16 @@
 
 .pdp-desc {
   margin: 0;
-  font-size: 0.94rem;
-  line-height: 1.68;
+  font-size: 0.92rem;
+  line-height: 1.62;
   color: var(--aura-ink-secondary);
   white-space: pre-wrap;
 }
 
-/* Ficha técnica minimalista (2 columnas sin bordes) */
 .pdp-specs {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.85rem 1.25rem;
+  gap: 0.75rem 1.25rem;
 }
 
 .pdp-spec__k {
@@ -472,90 +430,31 @@
 
 .pdp-spec__v {
   display: block;
-  margin-top: 0.12rem;
+  margin-top: 0.1rem;
   font-size: 0.88rem;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--aura-ink);
 }
 
-/* Tienda al pie (una fila limpia, no otra caja pesada) */
-.pdp-store {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-.pdp-store__row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.85rem;
-}
-
-.pdp-store__id {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  min-width: 0;
-}
-
-.pdp-store__avatar {
-  width: 42px;
-  height: 42px;
-  border-radius: 12px;
-  background: var(--aura-gradient-soft);
-  color: var(--aura-primary-ink);
-  font-weight: 800;
-  font-size: 0.95rem;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.pdp-store__name {
-  margin: 0;
-  font-size: 0.92rem;
-  font-weight: 700;
-  color: var(--aura-ink);
-}
-
-.pdp-store__loc {
-  margin: 0.1rem 0 0;
-  font-size: 0.78rem;
-  color: var(--aura-ink-muted);
-}
-
-.pdp-store__link {
-  font-size: 0.8rem;
-  font-weight: 700;
-  color: var(--aura-primary);
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-.pdp-store__link:hover {
-  text-decoration: underline;
-}
-
-.pdp-store__badges {
+/* Badges de tienda minimalistas */
+.pdp-badges {
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem;
 }
 
-.pdp-store__badge {
+.pdp-badge {
   display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
+  gap: 0.28rem;
   font-size: 0.72rem;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--aura-ink-secondary);
   background: var(--aura-bg-soft);
-  padding: 0.28rem 0.65rem;
+  padding: 0.26rem 0.62rem;
   border-radius: var(--aura-radius-pill);
 }
 
-.pdp-store__badge svg {
-  color: var(--aura-primary);
+.pdp-badge svg {
+  color: var(--aura-aurora);
 }

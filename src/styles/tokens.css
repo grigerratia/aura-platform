@@ -1,59 +1,73 @@
 /* ==========================================================================
-   AURA DESIGN SYSTEM — TOKENS CENTRALIZADOS (AURORA CLARO)
-   Una sola fuente de verdad para paleta, tipografía, radios y elevación.
+   AURA DESIGN SYSTEM — AYU LIGHT CELESTIAL (CSS PURO CENTRALIZADO)
    ========================================================================== */
 :root {
-  /* Lienzo y superficies (claro editorial, cero ruido visual) */
-  --aura-bg: #ffffff;
-  --aura-bg-soft: #f6f8fa;
-  --aura-bg-subtle: #eef2f6;
+  /* Lienzo y superficies (Ayu Light) */
+  --aura-bg: #fafafa;
+  --aura-bg-soft: #f3f5f7;
+  --aura-bg-subtle: #eaeff3;
   --aura-surface: #ffffff;
 
-  /* Tinta y jerarquía tipográfica */
-  --aura-ink: #0f172a;
-  --aura-ink-secondary: #334155;
-  --aura-ink-muted: #64748b;
-  --aura-ink-faint: #94a3b8;
+  /* Tinta suave (cero negros puros) */
+  --aura-ink: #3f4852;
+  --aura-ink-secondary: #5c6166;
+  --aura-ink-muted: #8a9199;
+  --aura-ink-faint: #abb0b6;
 
-  /* Divisores sutiles (líneas finas en lugar de cajas) */
-  --aura-line: rgba(15, 23, 42, 0.08);
-  --aura-line-strong: rgba(15, 23, 42, 0.14);
+  /* Líneas hairline */
+  --aura-line: rgba(92, 97, 102, 0.1);
+  --aura-line-strong: rgba(92, 97, 102, 0.18);
 
-  /* Firma Aurora Boreal */
-  --aura-primary: #0d9488;
-  --aura-primary-hover: #0f766e;
-  --aura-primary-soft: #ecfdf5;
-  --aura-primary-ink: #065f46;
-  --aura-gradient: linear-gradient(135deg, #0d9488 0%, #06b6d4 52%, #7c3aed 100%);
+  /* Paleta Celestial & Aurora (cero morado) */
+  --aura-sky: #399ee6;
+  --aura-sky-hover: #278cd4;
+  --aura-sky-soft: #eff7fd;
+  --aura-sky-ink: #1e6fa8;
+
+  --aura-aurora: #2fa89b;
+  --aura-aurora-hover: #259185;
+  --aura-aurora-soft: #edf8f6;
+  --aura-aurora-ink: #1e786e;
+
+  --aura-sun: #f29718;
+  --aura-sun-hover: #df860b;
+  --aura-sun-soft: #fff7ec;
+  --aura-sun-ink: #b86c08;
+
+  --aura-coral: #e06c75;
+  --aura-coral-soft: #fdf2f3;
+
+  /* Degradado celeste → aurora */
+  --aura-gradient: linear-gradient(135deg, #399ee6 0%, #2fa89b 100%);
   --aura-gradient-soft: linear-gradient(
     135deg,
-    rgba(13, 148, 136, 0.08) 0%,
-    rgba(6, 182, 212, 0.06) 52%,
-    rgba(124, 58, 237, 0.08) 100%
+    rgba(57, 158, 230, 0.1) 0%,
+    rgba(47, 168, 155, 0.1) 100%
   );
 
-  /* Acentos por modo */
-  --aura-manada: #6d28d9;
-  --aura-manada-hover: #5b21b6;
-  --aura-manada-soft: #f5f3ff;
-  --aura-manada-ink: #4c1d95;
+  /* Alias semánticos */
+  --aura-primary: var(--aura-sky);
+  --aura-primary-hover: var(--aura-sky-hover);
+  --aura-primary-soft: var(--aura-sky-soft);
+  --aura-manada: var(--aura-aurora);
+  --aura-manada-hover: var(--aura-aurora-hover);
+  --aura-manada-soft: var(--aura-aurora-soft);
+  --aura-flash: var(--aura-sun);
+  --aura-flash-soft: var(--aura-sun-soft);
 
-  --aura-flash: #ea580c;
-  --aura-flash-soft: #fff7ed;
-  --aura-danger: #e11d48;
-  --aura-danger-soft: #fff1f2;
-  --aura-amber: #d97706;
-  --aura-amber-soft: #fffbeb;
+  /* Tipografía */
+  --aura-font-sans: var(--font-inter), system-ui, -apple-system, sans-serif;
+  --aura-font-display: var(--font-jakarta), var(--font-inter), system-ui, sans-serif;
 
-  /* Geometría y sombras suaves */
+  /* Geometría y sombras aéreas */
   --aura-radius-sm: 10px;
   --aura-radius-md: 14px;
   --aura-radius-lg: 20px;
   --aura-radius-pill: 999px;
 
-  --aura-shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.05);
-  --aura-shadow-md: 0 10px 28px rgba(15, 23, 42, 0.08);
-  --aura-shadow-float: 0 20px 50px rgba(15, 23, 42, 0.12);
+  --aura-shadow-sm: 0 1px 2px rgba(63, 72, 82, 0.05);
+  --aura-shadow-md: 0 8px 24px rgba(63, 72, 82, 0.07);
+  --aura-shadow-float: 0 18px 44px rgba(63, 72, 82, 0.1);
 
   --aura-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }

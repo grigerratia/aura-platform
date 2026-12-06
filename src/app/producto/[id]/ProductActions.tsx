@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { Product, Store } from '@/types';
-import { Clock, Users, Lock, CheckCircle2, ShieldCheck } from 'lucide-react';
+import { Clock, Users, Lock, CheckCircle2 } from 'lucide-react';
 import ProductBottomSheet from '@/components/game/ProductBottomSheet';
 import ManadaJoinModal from '@/components/game/ManadaJoinModal';
 import WaitlistModal from '@/components/WaitlistModal';
@@ -99,43 +99,42 @@ export default function ProductActions({
   });
 
   const manadaBtnText = pendientePagoAura
-    ? 'Liberar mi PIN'
+    ? 'Liberar PIN'
     : desbloqueadaParaMi
-    ? `Ver mi PIN #${miembroManada?.pin_code}`
+    ? `Ver PIN #${miembroManada?.pin_code}`
     : miembroManada
-    ? `Gestionar mi cupo (${miembroManada.units_requested} ud)`
+    ? `Mi cupo (${miembroManada.units_requested})`
     : joinedUnits > 0
-    ? `Unirme a esta Manada (${joinedUnits}/${minUnits})`
-    : `Abrir Manada (meta ${minUnits} uds)`;
+    ? 'Unirme a la manada'
+    : 'Abrir manada';
 
   const manadaStateLabel = pendientePagoAura
-    ? 'Meta lista · falta liberar PIN'
+    ? 'Meta lista'
     : desbloqueadaParaMi
     ? 'PIN activo'
     : joinedUnits === 0
-    ? 'Sala nueva'
+    ? 'Nueva'
     : remaining === 1
-    ? 'Falta 1 unidad'
+    ? 'Falta 1'
     : grupoManada?.expires_at
     ? formatearTiempoRestanteManada(grupoManada.expires_at)
-    : `Faltan ${remaining} uds`;
+    : `Faltan ${remaining}`;
 
   return (
     <div className="pdp-buy">
-      {/* Selector limpio cuando el producto tiene Manada */}
       {hasWholesale && !isOutOfStock && (
-        <div className="ui-segment" role="tablist" aria-label="Modalidad de compra">
+        <div className="ui-segment" role="tablist" aria-label="Modalidad">
           <button
             type="button"
             role="tab"
             aria-selected={buyMode === 'manada'}
             onClick={() => setBuyMode('manada')}
-            className={`ui-segment__btn ui-segment__btn--manada ${
+            className={`ui-segment__btn ui-segment__btn--aurora ${
               buyMode === 'manada' ? 'ui-segment__btn--active' : ''
             }`}
           >
-            <span className="ui-segment__label">En Manada · {minUnits} uds</span>
-            <span className="ui-segment__price">${wholesalePrice.toFixed(2)} /ud</span>
+            <span className="ui-segment__label">Manada · {minUnits} uds</span>
+            <span className="ui-segment__price">${wholesalePrice.toFixed(2)}</span>
           </button>
 
           <button
@@ -147,84 +146,70 @@ export default function ProductActions({
               buyMode === 'individual' ? 'ui-segment__btn--active' : ''
             }`}
           >
-            <span className="ui-segment__label">Compra individual</span>
+            <span className="ui-segment__label">Individual</span>
             <span className="ui-segment__price">${currentUSD.toFixed(2)}</span>
           </button>
         </div>
       )}
 
-      {/* Precio activo según pestaña */}
       {buyMode === 'manada' && hasWholesale && !isOutOfStock ? (
         <>
           <div className="pdp-price">
             <div className="pdp-price__row">
-              <span className="pdp-price__main pdp-price__main--manada">
+              <span className="pdp-price__main pdp-price__main--aurora">
                 ${wholesalePrice.toFixed(2)}
               </span>
-              <span className="pdp-price__unit">USD / ud</span>
+              <span className="pdp-price__unit">/ud</span>
               {originalPriceUSD > wholesalePrice && (
                 <span className="pdp-price__old">${originalPriceUSD.toFixed(2)}</span>
               )}
               {savingsUsd > 0 && (
-                <span className="pdp-price__pill pdp-price__pill--manada">
-                  Ahorras ${savingsUsd.toFixed(2)}/ud
+                <span className="pdp-price__pill pdp-price__pill--aurora">
+                  -${savingsUsd.toFixed(2)}
                 </span>
               )}
             </div>
-            <span className="pdp-price__ves">Bs. {wholesaleVes} por unidad</span>
+            <span className="pdp-price__ves">Bs. {wholesaleVes}</span>
           </div>
 
-          {/* Progreso real en vivo */}
-          <div className="pdp-manada-live">
-            <div className="pdp-manada-live__top">
-              <span>
-                {joinedUnits} / {minUnits} unidades en sala
+          <div className="pdp-manada">
+            <div className="pdp-manada__row">
+              <span className="pdp-manada__left">
+                <span>
+                  {joinedUnits}/{minUnits}
+                </span>
+                {grupoManada?.participantes && grupoManada.participantes.length > 0 && (
+                  <span className="pdp-avatars">
+                    {grupoManada.participantes.slice(0, 4).map((part) => (
+                      <span key={part.id} className="pdp-avatar" title={part.iniciales}>
+                        {part.iniciales}
+                      </span>
+                    ))}
+                  </span>
+                )}
               </span>
-              <span className="pdp-manada-live__state">{manadaStateLabel}</span>
+              <span className="pdp-manada__state">{manadaStateLabel}</span>
             </div>
 
-            <div className="pdp-manada-bar">
-              <div className="pdp-manada-bar__fill" style={{ width: `${progressPct}%` }} />
-            </div>
-
-            <div className="pdp-manada-live__foot">
-              {grupoManada?.participantes && grupoManada.participantes.length > 0 ? (
-                <div className="pdp-avatars">
-                  {grupoManada.participantes.slice(0, 5).map((part) => (
-                    <span key={part.id} className="pdp-avatar" title={part.iniciales}>
-                      {part.iniciales}
-                    </span>
-                  ))}
-                </div>
-              ) : (
-                <span>Sé el primero en abrir esta sala</span>
-              )}
-              <span>Retiro directo en {store.name}</span>
+            <div className="pdp-manada__bar">
+              <div className="pdp-manada__fill" style={{ width: `${progressPct}%` }} />
             </div>
           </div>
 
           <button
             type="button"
             onClick={() => setIsManadaModalOpen(true)}
-            className={`ui-btn ${pendientePagoAura ? 'ui-btn--unlock' : 'ui-btn--manada'}`}
+            className={`ui-btn ${pendientePagoAura ? 'ui-btn--celestial' : 'ui-btn--aurora'}`}
           >
             {pendientePagoAura ? (
-              <Lock size={17} />
+              <Lock size={16} />
             ) : desbloqueadaParaMi ? (
-              <CheckCircle2 size={17} />
+              <CheckCircle2 size={16} />
             ) : (
-              <Users size={17} />
+              <Users size={16} />
             )}
             <span>{manadaBtnText}</span>
           </button>
-
-          <p className="pdp-trust-note">
-            <ShieldCheck size={15} />
-            <span>
-              Unirte es gratis. Al completar las {minUnits} uds pagas 3% de servicio Aura (mín.
-              $0.50) para liberar tu PIN y liquidas el 100% mayorista en tienda.
-            </span>
-          </p>
         </>
       ) : (
         <>
@@ -235,7 +220,7 @@ export default function ProductActions({
               {hasDiscount && originalPriceUSD > currentUSD && (
                 <>
                   <span className="pdp-price__old">${originalPriceUSD.toFixed(2)}</span>
-                  <span className="pdp-price__pill pdp-price__pill--flash">
+                  <span className="pdp-price__pill pdp-price__pill--sun">
                     -{displayDiscount}%
                   </span>
                 </>
@@ -248,28 +233,21 @@ export default function ProductActions({
             <button
               type="button"
               onClick={() => setIsWaitlistModalOpen(true)}
-              className="ui-btn ui-btn--amber"
+              className="ui-btn ui-btn--sun"
             >
-              <Users size={17} />
-              <span>Anotarme en la fila de espera</span>
+              <Users size={16} />
+              <span>Fila de espera</span>
             </button>
           ) : (
             <button
               type="button"
               onClick={() => setIsReserveModalOpen(true)}
-              className="ui-btn ui-btn--aurora"
+              className="ui-btn ui-btn--sky"
             >
-              <Clock size={17} />
-              <span>Apartar en tienda</span>
+              <Clock size={16} />
+              <span>Apartar</span>
             </button>
           )}
-
-          <p className="pdp-trust-note">
-            <ShieldCheck size={15} />
-            <span>
-              Reserva gratuita por 3h o apartado hasta 7 días con stock verificado en {store.name}.
-            </span>
-          </p>
         </>
       )}
 

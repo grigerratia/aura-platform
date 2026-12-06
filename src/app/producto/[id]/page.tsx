@@ -91,22 +91,21 @@ export default async function ProductPage({
     specs: rawSpecs,
     sizes: Array.isArray(rawProduct.sizes) ? rawProduct.sizes : [],
     is_clearance: Boolean(sp.discount_percent && sp.discount_percent >= 20),
-    clearance_badge: sp.discount_percent ? `${sp.discount_percent}% OFF` : undefined,
+    clearance_badge: sp.discount_percent ? `-${sp.discount_percent}%` : undefined,
   };
 
   const store: Store = {
     id: rawStore.id || sp.store_id,
-    name: rawStore.name || 'Tienda Oficial',
+    name: rawStore.name || 'Tienda',
     slug: rawStore.slug || '',
     whatsapp: rawStore.whatsapp || rawStore.owner_whatsapp,
     owner_whatsapp: rawStore.owner_whatsapp || rawStore.whatsapp,
-    address: rawStore.address || rawStore.zone || 'Cumaná, Sucre',
-    zone: rawStore.zone || 'Cumaná Centro',
-    badges: rawStore.badges || ['Punto de Venta', 'Delivery Local', 'Garantía en Local'],
+    address: rawStore.address || rawStore.zone || 'Cumaná',
+    zone: rawStore.zone || 'Cumaná',
+    badges: rawStore.badges || [],
     logo_url: rawStore.logo_url,
   };
 
-  // Galería completa (portada + fotos adicionales en specs.gallery / images)
   const rawGallery: string[] = [];
   const pushImg = (v: unknown) => {
     if (typeof v === 'string' && v.trim() && !rawGallery.includes(v.trim())) {
@@ -146,14 +145,6 @@ export default async function ProductPage({
       <ProductTopBar tasa={tasa} />
 
       <main className="pdp-main">
-        <nav className="pdp-crumb" aria-label="Ruta">
-          <Link href="/">Inicio</Link>
-          <span>/</span>
-          {store.slug ? <Link href={`/${store.slug}`}>{store.name}</Link> : <span>{store.name}</span>}
-          <span>/</span>
-          <span className="pdp-crumb__current">{product.name}</span>
-        </nav>
-
         <div className="pdp-grid">
           <ProductGallery
             images={rawGallery}
@@ -186,10 +177,10 @@ export default async function ProductPage({
               >
                 <span className="ui-status__dot" />
                 {isOutOfStock
-                  ? 'Agotado temporalmente'
+                  ? 'Agotado'
                   : isLowStock
-                  ? `Últimas ${product.stock} unidades en tienda`
-                  : 'Disponible en tienda física'}
+                  ? `Quedan ${product.stock}`
+                  : 'Disponible'}
               </span>
             </div>
 
@@ -204,7 +195,6 @@ export default async function ProductPage({
               initialMode={modoParam === 'manada' ? 'manada' : 'individual'}
             />
 
-            {/* Variantes o tallas */}
             {product.variants && product.variants.length > 0 ? (
               <>
                 <hr className="ui-divider" />
@@ -227,7 +217,7 @@ export default async function ProductPage({
               <>
                 <hr className="ui-divider" />
                 <section className="pdp-section">
-                  <h2 className="pdp-section__title">Tallas disponibles</h2>
+                  <h2 className="pdp-section__title">Tallas</h2>
                   <div className="pdp-chips">
                     {product.sizes.map((sz) => (
                       <span key={sz} className="ui-chip">
@@ -239,18 +229,16 @@ export default async function ProductPage({
               </>
             ) : null}
 
-            {/* Descripción */}
             {product.description && (
               <>
                 <hr className="ui-divider" />
                 <section className="pdp-section">
-                  <h2 className="pdp-section__title">Acerca de este producto</h2>
+                  <h2 className="pdp-section__title">Detalles</h2>
                   <p className="pdp-desc">{product.description}</p>
                 </section>
               </>
             )}
 
-            {/* Especificaciones */}
             {specEntries.length > 0 && (
               <>
                 <hr className="ui-divider" />
@@ -268,36 +256,19 @@ export default async function ProductPage({
               </>
             )}
 
-            {/* Tienda al pie */}
-            <hr className="ui-divider" />
-            <section className="pdp-store">
-              <div className="pdp-store__row">
-                <div className="pdp-store__id">
-                  <span className="pdp-store__avatar">{store.name.charAt(0)}</span>
-                  <div>
-                    <h3 className="pdp-store__name">{store.name}</h3>
-                    <p className="pdp-store__loc">{store.address || store.zone}</p>
-                  </div>
-                </div>
-
-                {store.slug && (
-                  <Link href={`/${store.slug}`} className="pdp-store__link">
-                    Ver tienda
-                  </Link>
-                )}
-              </div>
-
-              {store.badges && store.badges.length > 0 && (
-                <div className="pdp-store__badges">
+            {store.badges && store.badges.length > 0 && (
+              <>
+                <hr className="ui-divider" />
+                <div className="pdp-badges">
                   {store.badges.map((b) => (
-                    <span key={b} className="pdp-store__badge">
+                    <span key={b} className="pdp-badge">
                       <CheckCircle size={11} />
                       <span>{b}</span>
                     </span>
                   ))}
                 </div>
-              )}
-            </section>
+              </>
+            )}
           </div>
         </div>
       </main>
