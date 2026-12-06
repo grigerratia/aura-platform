@@ -32,7 +32,7 @@ interface Props {
 
 export default function PasesMode({ onOpenWallet, onExploreRadar, tasa = 0 }: Props) {
   const { toast, confirm } = useFeedback();
-  const { removeActiveReservation } = useReservations();
+  const { removeActiveReservation, activeReservations: storeActiveReservations } = useReservations();
   const { playTap } = useGameSound();
 
   const [activeList, setActiveList] = useState<any[]>([]);
@@ -122,60 +122,147 @@ export default function PasesMode({ onOpenWallet, onExploreRadar, tasa = 0 }: Pr
           localStorage.setItem('aura_completed_tickets', JSON.stringify(cleanCompleted.slice(0, 25)));
         }
 
-        // 2. Pases activos estrictamente por user_id (nunca por teléfono)
-        const { data: dbActive, error: actError } = await supabase
+        // 2. Pases activos del usuario (con datos de producto y tienda, más fallback limpio)
+        const ACTIVE_STATUSES = [
+          'pending',
+          'pendiente',
+          'confirmed',
+          'confirmada',
+          'ultimo_par',
+          'PENDING_STOCK_CHECK',
+          'STOCK_VERIFIED',
+          'QR_ACTIVE',
+        ];
+        const CLOSED_STATUSES = new Set([
+          'completed',
+          'completada',
+          'COMPLETED_IN_STORE',
+          'cancelled',
+          'cancelada',
+          'ATTENDED_NO_SALE',
+          'REJECTED_OUT_OF_STOCK',
+          'expired',
+        ]);
+
+        let dbActive: any[] | null = null;
+        let actError: any = null;
+        const enrichedRes = await supabase
           .from('reservations')
-          .select('*')
+          .select('*, products(name, image_url), stores(name, address, zone, whatsapp, owner_whatsapp)')
           .eq('user_id', user.id)
-          .in('status', [
-            'pending',
-            'pendiente',
-            'confirmed',
-            'confirmada',
-            'ultimo_par',
-            'PENDING_STOCK_CHECK',
-            'STOCK_VERIFIED',
-            'QR_ACTIVE',
-          ])
+          .in('status', ACTIVE_STATUSES)
           .order('created_at', { ascending: false })
           .limit(20);
+
+        if (!enrichedRes.error) {
+          dbActive = enrichedRes.data || [];
+        } else {
+          const plainRes = await supabase
+            .from('reservations')
+            .select('*')
+            .eq('user_id', user.id)
+            .in('status', ACTIVE_STATUSES)
+            .order('created_at', { ascending: false })
+            .limit(20);
+          dbActive = plainRes.data || [];
+          actError = plainRes.error;
+        }
 
         const dbActiveIds = new Set((dbActive || []).map((r: any) => String(r.id)));
         const dbActivePins = new Set(
           (dbActive || []).map((r: any) => String(r.pin_code || r.pin || '')).filter(Boolean)
         );
 
-        const mergedMap = new Map<string, any>();
+        // Verificar en BD las reservas locales cuyo UUID no apareció (p. ej. creadas antes con user_id NULL)
+        const localCandidates = localActive.filter((r) => {
+          const isOtherUser = Boolean(r.user_id && r.user_id !== user.id);
+          if (isOtherUser) return false;
+          const pinKey = String(r.pin_code || r.pin || '');
+          const inDb = (r.id && dbActiveIds.has(String(r.id))) || (pinKey && dbActivePins.has(pinKey));
+          return !inDb && Boolean(r.id && UUID_RE.test(String(r.id)));
+        });
 
-        // Solo conservar caché local que pertenezca explícitamente a este user_id y siga vigente
+        const legacyById = new Map<string, any>();
+        if (localCandidates.length > 0) {
+          try {
+            const { data: legacyRows } = await supabase
+              .from('reservations')
+              .select('*, products(name, image_url), stores(name, address, zone, whatsapp, owner_whatsapp)')
+              .in('id', localCandidates.map((r) => r.id));
+            (legacyRows || []).forEach((row: any) => legacyById.set(String(row.id), row));
+          } catch {}
+        }
+
+        const mergedMap = new Map<string, any>();
+        const nowMs = Date.now();
+
         for (const r of localActive) {
           const pinKey = String(r.pin_code || r.pin || r.id || '');
           const ticketKey = getCleanTicketKey(r);
 
-          const isForeign = !r.user_id || r.user_id !== user.id;
+          const isOtherUser = Boolean(r.user_id && r.user_id !== user.id);
           const isAlreadyCompleted =
             completedKeys.has(ticketKey) ||
             (r.id && completedKeys.has(String(r.id))) ||
             (pinKey && completedKeys.has(pinKey));
-          const isStaleDbRow =
-            !actError &&
-            Boolean(r.id && UUID_RE.test(String(r.id))) &&
-            !dbActiveIds.has(String(r.id)) &&
-            (!pinKey || !dbActivePins.has(pinKey));
 
-          if (isForeign || isAlreadyCompleted || isStaleDbRow) {
+          const legacyRow = r.id ? legacyById.get(String(r.id)) : null;
+          const isClosedInDb = Boolean(legacyRow && CLOSED_STATUSES.has(String(legacyRow.status)));
+          const isExpiredLocal = Boolean(r.expires_at && new Date(r.expires_at).getTime() <= nowMs);
+
+          if (isOtherUser || isAlreadyCompleted || isClosedInDb || isExpiredLocal) {
             if (r.id || r.pin_code || r.pin) {
               useReservations.getState().removeActiveReservation(String(r.id || r.pin_code || r.pin));
             }
             continue;
           }
 
-          if (pinKey) mergedMap.set(pinKey, r);
+          if (legacyRow && !legacyRow.user_id) {
+            // Reconciliar reserva huérfana reciente con el usuario actual en segundo plano
+            supabase.from('reservations').update({ user_id: user.id }).eq('id', legacyRow.id).then(() => {});
+          }
+
+          if (pinKey) {
+            mergedMap.set(pinKey, {
+              ...r,
+              ...(legacyRow || {}),
+              id: legacyRow?.id || r.id,
+              user_id: user.id,
+              pin: legacyRow?.pin_code || r.pin_code || r.pin || '0000',
+              pin_code: legacyRow?.pin_code || r.pin_code || r.pin || '0000',
+              product_name:
+                legacyRow?.product_name ||
+                legacyRow?.products?.name ||
+                r.product_name ||
+                'Producto Apartado',
+              product_image:
+                r.product_image ||
+                legacyRow?.image_url ||
+                legacyRow?.products?.image_url ||
+                undefined,
+              store_name:
+                r.store_name ||
+                legacyRow?.store_name ||
+                legacyRow?.stores?.name ||
+                'Tienda Aura',
+              store_address:
+                r.store_address ||
+                legacyRow?.stores?.address ||
+                legacyRow?.stores?.zone ||
+                undefined,
+              store_whatsapp:
+                r.store_whatsapp ||
+                legacyRow?.stores?.whatsapp ||
+                legacyRow?.stores?.owner_whatsapp ||
+                undefined,
+            });
+          }
         }
 
         if (dbActive) {
           dbActive.forEach((r: any) => {
             if (r.aura_fee_mode === 'manadas' && Number(r.unlock_fee_usd || 0) > 0 && r.aura_fee_status !== 'paid') return;
+            if (r.expires_at && new Date(r.expires_at).getTime() <= nowMs) return;
             const pinKey = String(r.pin_code || r.pin || r.id || '');
             if (!pinKey) return;
             const existing = mergedMap.get(pinKey);
@@ -187,13 +274,39 @@ export default function PasesMode({ onOpenWallet, onExploreRadar, tasa = 0 }: Pr
               id: r.id || existing?.id,
               user_id: user.id,
               pin: r.pin_code || r.pin || existing?.pin || '0000',
-              product_name: r.product_name || existing?.product_name || 'Producto Apartado',
+              pin_code: r.pin_code || r.pin || existing?.pin_code || '0000',
+              product_name:
+                r.product_name ||
+                r.products?.name ||
+                existing?.product_name ||
+                'Producto Apartado',
+              product_image:
+                existing?.product_image ||
+                r.image_url ||
+                r.products?.image_url ||
+                undefined,
+              store_name:
+                r.store_name ||
+                r.stores?.name ||
+                existing?.store_name ||
+                'Tienda Aura',
+              store_address:
+                existing?.store_address ||
+                r.stores?.address ||
+                r.stores?.zone ||
+                undefined,
+              store_whatsapp:
+                existing?.store_whatsapp ||
+                r.stores?.whatsapp ||
+                r.stores?.owner_whatsapp ||
+                undefined,
               price_usd: precioUsd,
               price_ves: tasaAplicada > 0 ? Number((precioUsd * tasaAplicada).toFixed(2)) : 0,
             });
           });
         }
 
+        void actError;
         setActiveList(Array.from(mergedMap.values()));
         return;
       }
@@ -275,12 +388,14 @@ export default function PasesMode({ onOpenWallet, onExploreRadar, tasa = 0 }: Pr
 
     window.addEventListener('aura_trust_score_updated', handleScoreUpdated);
     window.addEventListener('aura_ticket_completed', handleTicketCompleted);
+    window.addEventListener('aura_reservation_updated', handleTicketCompleted);
 
     return () => {
       window.removeEventListener('aura_trust_score_updated', handleScoreUpdated);
       window.removeEventListener('aura_ticket_completed', handleTicketCompleted);
+      window.removeEventListener('aura_reservation_updated', handleTicketCompleted);
     };
-  }, [loadUserData]);
+  }, [loadUserData, storeActiveReservations.length]);
 
   // Suscripción Realtime filtrada estrictamente al usuario autenticado
   useEffect(() => {
@@ -538,11 +653,15 @@ export default function PasesMode({ onOpenWallet, onExploreRadar, tasa = 0 }: Pr
                 : 0;
 
             const isManada = pass.aura_fee_mode === 'manadas';
+            const isStorePaidViaSpidi =
+              pass.spidi_store_status === 'paid' ||
+              pass.spidi_store_status === 'accredited' ||
+              Boolean(pass.payment_reference);
             const isTrueReadyTicket =
               pass.payment_type === 'reserva_3h' ||
               pass.current_step === 'OPTION_A_TICKET' ||
-              ((pass.payment_type === 'apartado_7d' || pass.payment_type === 'apartado_15d') &&
-                (pass.payment_reference || pass.current_step === 'OPTION_B_CONFIRMED'));
+              pass.current_step === 'OPTION_B_CONFIRMED' ||
+              isStorePaidViaSpidi;
 
             const isApartadoPendingPayment =
               (pass.payment_type === 'apartado_7d' ||

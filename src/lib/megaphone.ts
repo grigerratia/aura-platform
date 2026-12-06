@@ -352,16 +352,23 @@ export async function acceptMegaphoneQuote(params: AcceptMegaphoneQuoteParams): 
 
     // Si el producto auto-sembrado no existe, mantener product_id en null (nunca enlazar un producto al azar)
 
-    // 5. Registrar reserva activa de 3 horas en la tabla reservations
+    // 5. Registrar reserva activa de 3 horas en la tabla reservations con user_id
+    let authUserId: string | null = null;
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      authUserId = session?.user?.id || null;
+    } catch {}
+
     let resData: any = null;
     let rInsertErr: any = null;
 
     // Intento A: Inserción completa con campos extendidos
-    const extendedPayload = {
+    const extendedPayload: Record<string, any> = {
       pin_code: pin,
       store_id: isValidUUID(targetStore.id) ? targetStore.id : null,
       product_id: validProductId,
       product_name: queryText,
+      store_name: targetStore.name || null,
       image_url: quote.photo_url || null,
       customer_name: (params.customerName || 'Comprador Radar (Megáfono)').trim(),
       customer_phone: (params.customerPhone || '04120000000').trim(),
@@ -371,9 +378,12 @@ export async function acceptMegaphoneQuote(params: AcceptMegaphoneQuoteParams): 
       store_pay_balance_usd: priceUsd,
       bcv_rate: params.bcvRate || 1,
       status: 'confirmed',
+      payment_type: 'reserva_3h',
+      current_step: 'OPTION_A_TICKET',
       category_archetype: 'RETAIL_STANDARD',
       expires_at: expiresAt,
     };
+    if (authUserId) extendedPayload.user_id = authUserId;
 
     const res1 = await supabase
       .from('reservations')
@@ -385,7 +395,7 @@ export async function acceptMegaphoneQuote(params: AcceptMegaphoneQuoteParams): 
       resData = res1.data;
     } else {
       // Intento B: Si falla por columnas que no existen en reservations, usar payload central limpio
-      const corePayload = {
+      const corePayload: Record<string, any> = {
         pin_code: pin,
         store_id: isValidUUID(targetStore.id) ? targetStore.id : null,
         product_id: validProductId,
@@ -397,6 +407,7 @@ export async function acceptMegaphoneQuote(params: AcceptMegaphoneQuoteParams): 
         status: 'confirmed',
         expires_at: expiresAt,
       };
+      if (authUserId) corePayload.user_id = authUserId;
 
       const res2 = await supabase
         .from('reservations')

@@ -105,14 +105,18 @@ export async function settleSession(
         ? 0
         : Math.max(0, +(totalUsd - auraFeeUsd - paidInPhase2).toFixed(2));
 
+    const expiresAt7d = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
     const updatePayload: Record<string, unknown> = {
       spidi_store_session_id: tx.session_id,
       status: 'confirmed',
       payment_method: 'pago_movil',
+      payment_type: 'apartado_7d',
+      current_step: 'OPTION_B_CONFIRMED',
       payment_reference: ref,
       spidi_store_status: status,
       spidi_store_bank_reference: ref,
       store_pay_balance_usd: remainingStoreBalance,
+      expires_at: expiresAt7d,
       updated_at: ahora,
     };
 

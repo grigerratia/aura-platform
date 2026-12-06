@@ -387,9 +387,18 @@ export default function ProductBottomSheet({
     const resolvedCedula = (customerCedula || 'Registrado').trim();
     const fullCustomerName = `${resolvedName} [CI: ${resolvedCedula}]`;
 
+    let resolvedUserId: string | null = currentUserId;
+    if (!resolvedUserId) {
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        resolvedUserId = session?.user?.id || null;
+        if (resolvedUserId) setCurrentUserId(resolvedUserId);
+      } catch {}
+    }
+
     const newReservation: Reservation = {
       id: `res-${Date.now()}`,
-      user_id: currentUserId || undefined,
+      user_id: resolvedUserId || undefined,
       pin: trackingPin,
       pin_code: trackingPin,
       store_id: effectiveStoreId || 'store-cumana',
@@ -417,33 +426,56 @@ export default function ProductBottomSheet({
     setActiveRes(newReservation);
     setActiveReservation(newReservation);
 
-    // 1. Guardar la solicitud en Supabase para que llegue a Mostrador y Dashboard
+    // 1. Guardar la solicitud en Supabase con user_id para que aparezca en Mis Pases y Mostrador
     try {
-      const { data: dbRes, error: insertError } = await supabase
+      const baseInsert: Record<string, any> = {
+        pin_code: trackingPin,
+        store_id: effectiveStoreId,
+        product_id: effectiveProductId,
+        customer_name: fullCustomerName,
+        customer_phone: customerPhone.trim(),
+        selected_size: selectedVariant || 'Estándar',
+        total_price: auraPrice,
+        bcv_rate: tasa,
+        status: 'pending',
+        expires_at: expiresAt,
+      };
+      if (resolvedUserId) baseInsert.user_id = resolvedUserId;
+
+      const extendedInsert: Record<string, any> = {
+        ...baseInsert,
+        product_name: product.name,
+        store_name: storeName,
+        image_url: product.imageUrl || product.image_url || null,
+      };
+
+      let dbRes: any = null;
+      const firstTry = await supabase
         .from('reservations')
-        .insert([{
-          pin_code: trackingPin,
-          store_id: effectiveStoreId,
-          product_id: effectiveProductId,
-          customer_name: fullCustomerName,
-          customer_phone: customerPhone.trim(),
-          selected_size: selectedVariant || 'Estándar',
-          total_price: auraPrice,
-          bcv_rate: tasa,
-          status: 'pending',
-          expires_at: expiresAt,
-        }])
+        .insert([extendedInsert])
         .select()
         .single();
 
-      if (insertError) {
-        console.error('Error insertando reserva en Supabase:', insertError);
+      if (!firstTry.error && firstTry.data) {
+        dbRes = firstTry.data;
+      } else {
+        const fallbackTry = await supabase
+          .from('reservations')
+          .insert([baseInsert])
+          .select()
+          .single();
+        if (fallbackTry.error) {
+          console.error('Error insertando reserva en Supabase:', fallbackTry.error);
+        } else {
+          dbRes = fallbackTry.data;
+        }
       }
 
       if (dbRes) {
         const finalReservation: Reservation = {
           ...newReservation,
           id: dbRes.id,
+          user_id: dbRes.user_id || resolvedUserId || undefined,
           pin: dbRes.pin_code || trackingPin,
           pin_code: dbRes.pin_code || trackingPin,
           status: dbRes.status || 'pending',
@@ -451,6 +483,9 @@ export default function ProductBottomSheet({
         };
         setActiveRes(finalReservation);
         setActiveReservation(finalReservation);
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('aura_reservation_updated'));
+        }
       }
     } catch (err) {
       console.warn('Registro local de reserva activo:', err);
@@ -720,10 +755,14 @@ export default function ProductBottomSheet({
               mode === 'full_95'
                 ? 0
                 : Math.max(0, Number((auraPrice - auraUnlockFeeUSD - (Number(store.amountUsd) || 0)).toFixed(2))),
+            expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
             current_step: 'OPTION_B_CONFIRMED',
           };
           setActiveRes(confirmedRes);
           setActiveReservation(confirmedRes);
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('aura_reservation_updated'));
+          }
         }
         setGeneratedPin(pin);
         playUnlockSuccess();
@@ -859,28 +898,42 @@ export default function ProductBottomSheet({
     const resId = activeRes.id;
     const isValidUUID = Boolean(resId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(resId));
 
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('aura_reservation_updated'));
+    }
+
     try {
-      const guaranteedUpdate = {
+      const uid = currentUserId || activeRes.user_id || undefined;
+      const fullUpdate: Record<string, any> = {
         status: 'confirmed',
         pin_code: officialPin,
         unlock_fee_usd: 0,
         store_pay_balance_usd: auraPrice,
+        payment_method: 'en_tienda',
+        payment_type: 'reserva_3h',
+        current_step: 'OPTION_A_TICKET',
       };
+      if (uid) fullUpdate.user_id = uid;
 
       const query = isValidUUID
-        ? supabase.from('reservations').update(guaranteedUpdate).eq('id', resId)
-        : supabase.from('reservations').update(guaranteedUpdate).eq('pin_code', officialPin);
+        ? supabase.from('reservations').update(fullUpdate).eq('id', resId)
+        : supabase.from('reservations').update(fullUpdate).eq('pin_code', officialPin);
 
       const { error: gErr } = await query;
 
       if (gErr) {
         console.warn('Fallback a actualizacion core de status confirmed:', gErr.message);
-        const coreUpdate = {
+        const coreUpdate: Record<string, any> = {
           status: 'confirmed',
           pin_code: officialPin,
+          unlock_fee_usd: 0,
+          store_pay_balance_usd: auraPrice,
         };
+        if (uid) coreUpdate.user_id = uid;
         if (isValidUUID) {
           await supabase.from('reservations').update(coreUpdate).eq('id', resId);
+        } else {
+          await supabase.from('reservations').update(coreUpdate).eq('pin_code', officialPin);
         }
       }
     } catch (err) {
@@ -1053,11 +1106,15 @@ export default function ProductBottomSheet({
       spidi_bank_reference: spidiBankRef || undefined,
       initial_deposit: storeAmountUSD,
       store_pay_balance_usd: storeBalanceUSD,
+      expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
       current_step: 'OPTION_B_CONFIRMED',
     };
 
     setActiveRes(updatedRes);
     setActiveReservation(updatedRes);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('aura_reservation_updated'));
+    }
     playUnlockSuccess();
     setStep('OPTION_B_CONFIRMED');
 
@@ -1076,19 +1133,43 @@ export default function ProductBottomSheet({
       const targetPin = activeRes.pin_code || activeRes.pin || officialPin;
       const isValidUUID = Boolean(resId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(resId));
 
+      const expiresAt7d = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+      const uid = currentUserId || activeRes.user_id || undefined;
+      const extendedUpdate: Record<string, any> = {
+        status: 'confirmed',
+        pin_code: officialPin,
+        customer_phone: `${customerPhone.trim()} [REF: #${finalStoreRef}]`,
+        unlock_fee_usd: auraUnlockFeeUSD,
+        store_pay_balance_usd: storeBalanceUSD,
+        payment_method: 'pago_movil',
+        payment_type: 'apartado_7d',
+        payment_reference: finalStoreRef,
+        initial_deposit: storeAmountUSD,
+        aura_fee_reference: pagoMovilAuraRef.trim() || (payAuraWithWallet ? 'BILLETERA' : null),
+        aura_fee_status: spidiPaid || payAuraWithWallet ? 'paid' : 'pending',
+        current_step: 'OPTION_B_CONFIRMED',
+        expires_at: expiresAt7d,
+      };
+      if (uid) extendedUpdate.user_id = uid;
+
       const guaranteedUpdate: Record<string, any> = {
         status: 'confirmed',
         pin_code: officialPin,
         customer_phone: `${customerPhone.trim()} [REF: #${finalStoreRef}]`,
         unlock_fee_usd: auraUnlockFeeUSD,
         store_pay_balance_usd: storeBalanceUSD,
+        expires_at: expiresAt7d,
       };
+      if (uid) guaranteedUpdate.user_id = uid;
 
       if (isValidUUID) {
-        const { error: gErr } = await supabase.from('reservations').update(guaranteedUpdate).eq('id', resId);
-        if (gErr) {
-          console.warn('Fallback a actualizacion minima por id en handleConfirmApartadoPagoMovil:', gErr.message);
-          await supabase.from('reservations').update({ status: 'confirmed', pin_code: officialPin }).eq('id', resId);
+        const { error: eErr } = await supabase.from('reservations').update(extendedUpdate).eq('id', resId);
+        if (eErr) {
+          const { error: gErr } = await supabase.from('reservations').update(guaranteedUpdate).eq('id', resId);
+          if (gErr) {
+            console.warn('Fallback a actualizacion minima por id en handleConfirmApartadoPagoMovil:', gErr.message);
+            await supabase.from('reservations').update({ status: 'confirmed', pin_code: officialPin }).eq('id', resId);
+          }
         }
       }
 
