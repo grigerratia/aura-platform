@@ -3,13 +3,24 @@
    ========================================================================== */
 
 .aura-light {
+  position: relative;
+  isolation: isolate;
   background-color: var(--aura-bg);
-  background-image: var(--aura-canvas-wash);
-  background-repeat: no-repeat;
-  background-size: 100% 100%;
   color: var(--aura-ink);
   font-family: var(--aura-font-sans);
   color-scheme: light;
+}
+
+.aura-light::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: var(--aura-canvas-dots);
+  background-size: 24px 24px;
+  -webkit-mask-image: radial-gradient(ellipse 85% 75% at 50% 18%, #000 40%, transparent 100%);
+  mask-image: radial-gradient(ellipse 85% 75% at 50% 18%, #000 40%, transparent 100%);
 }
 
 .aura-num {

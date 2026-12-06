@@ -1,20 +1,16 @@
 /* ==========================================================================
-   AURA DESIGN SYSTEM — AYU LIGHT · AURORA SUPERIOR (CSS PURO CENTRALIZADO)
+   AURA DESIGN SYSTEM — AYU LIGHT · MARFIL + RETÍCULA (CSS PURO CENTRALIZADO)
    ========================================================================== */
 :root {
-  /* Lienzo marfil frío + superficies elevadas */
-  --aura-bg: #f5f7fa;
-  --aura-bg-soft: #ebf0f6;
-  --aura-bg-subtle: #e1e8f0;
+  /* Lienzo marfil cálido (Ayu Light) + superficies elevadas */
+  --aura-bg: #f7f6f2;
+  --aura-bg-soft: #efede7;
+  --aura-bg-subtle: #e6e3db;
   --aura-surface: #ffffff;
-  --aura-bar-bg: rgba(245, 247, 250, 0.68);
+  --aura-bar-bg: rgba(247, 246, 242, 0.84);
 
-  /* Aurora Superior: velo luminoso limpio (sin grano) que se funde hacia abajo */
-  --aura-canvas-wash:
-    radial-gradient(56% 420px at 16% 0%, rgba(57, 158, 230, 0.22) 0%, rgba(57, 158, 230, 0.08) 46%, transparent 78%),
-    radial-gradient(54% 400px at 84% 0%, rgba(47, 168, 155, 0.20) 0%, rgba(47, 168, 155, 0.07) 48%, transparent 78%),
-    radial-gradient(36% 240px at 52% 0%, rgba(242, 151, 24, 0.09) 0%, transparent 72%),
-    linear-gradient(180deg, rgba(232, 244, 252, 0.75) 0%, rgba(245, 247, 250, 0) 440px);
+  /* Retícula arquitectónica de puntos finos */
+  --aura-canvas-dots: radial-gradient(circle, rgba(63, 72, 82, 0.16) 1px, transparent 1px);
 
   /* Tinta suave (cero negros puros) */
   --aura-ink: #3f4852;
@@ -23,23 +19,23 @@
   --aura-ink-faint: #a6afb8;
 
   /* Líneas hairline */
-  --aura-line: rgba(63, 72, 82, 0.08);
-  --aura-line-strong: rgba(63, 72, 82, 0.15);
+  --aura-line: rgba(63, 72, 82, 0.09);
+  --aura-line-strong: rgba(63, 72, 82, 0.16);
 
   /* Paleta Celestial & Aurora (cero morado) */
   --aura-sky: #399ee6;
   --aura-sky-hover: #278cd4;
-  --aura-sky-soft: #e7f3fc;
+  --aura-sky-soft: #eaf4fc;
   --aura-sky-ink: #1e6fa8;
 
   --aura-aurora: #2fa89b;
   --aura-aurora-hover: #259185;
-  --aura-aurora-soft: #e5f5f2;
+  --aura-aurora-soft: #e8f6f4;
   --aura-aurora-ink: #1e786e;
 
   --aura-sun: #f29718;
   --aura-sun-hover: #df860b;
-  --aura-sun-soft: #fef3e2;
+  --aura-sun-soft: #fef4e4;
   --aura-sun-ink: #b86c08;
 
   --aura-coral: #e06c75;
