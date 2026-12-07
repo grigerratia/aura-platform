@@ -16,7 +16,6 @@ import {
   CheckCircle2,
   AlertCircle,
   Loader2,
-  Crown,
 } from 'lucide-react';
 import Header from '@/components/Header';
 
@@ -249,15 +248,10 @@ export default function ProfilePage() {
           <div className="aura-profile__stat">
             <span className="aura-profile__stat-k">Cuenta</span>
             <div className="aura-profile__stat-v">
-              <Crown
-                size={20}
-                style={{ color: profile.is_vip ? 'var(--aura-sun)' : 'var(--aura-ink-muted)' }}
-              />
-              <span>{profile.is_vip ? 'VIP' : 'Estándar'}</span>
+              <User size={20} style={{ color: 'var(--aura-ink-muted)' }} />
+              <span>{profile.role === 'owner' ? 'Comercio' : 'Comprador'}</span>
             </div>
-            <span className="aura-profile__stat-sub">
-              {profile.role === 'owner' ? 'Comercio' : 'Comprador'}
-            </span>
+            <span className="aura-profile__stat-sub">Perfil activo</span>
           </div>
         </div>
 

@@ -16,23 +16,26 @@ interface Props {
 export default function WalletModal({ isOpen, onClose }: Props) {
   const { playTap } = useGameSound();
   const [credit, setCredit] = useState(0);
-  const [trustScore, setTrustScore] = useState(100);
-  const [isVip, setIsVip] = useState(false);
+  const [trustScore, setTrustScore] = useState(0);
 
   useEffect(() => {
     if (!isOpen) return;
+    let active = true;
     const loadData = async () => {
       const {
         data: { user },
       } = await supabase.auth.getUser();
-      if (user) {
+      if (user && active) {
         const info = await getProfileWalletCredit(user.id);
+        if (!active) return;
         setCredit(info.credit);
         setTrustScore(info.trustScore);
-        setIsVip(info.isVip);
       }
     };
     loadData();
+    return () => {
+      active = false;
+    };
   }, [isOpen]);
 
   if (!isOpen || typeof document === 'undefined') return null;
@@ -41,7 +44,7 @@ export default function WalletModal({ isOpen, onClose }: Props) {
     <div className="ui-modal-backdrop" onClick={onClose}>
       <div
         className="ui-modal-panel"
-        style={{ maxWidth: 540 }}
+        style={{ maxWidth: 480 }}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="ui-modal-head">
@@ -65,7 +68,7 @@ export default function WalletModal({ isOpen, onClose }: Props) {
         </div>
 
         <div className="ui-modal-body ui-mstack">
-          <WalletWidget walletCreditUSD={credit} trustScore={trustScore} isVip={isVip} />
+          <WalletWidget walletCreditUSD={credit} trustScore={trustScore} />
           <button
             type="button"
             onClick={() => {
