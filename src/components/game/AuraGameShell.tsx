@@ -299,6 +299,9 @@ export default function AuraGameShell({
       else if (status === 'ATTENDED_NO_SALE') {
         isHandled = true;
         playAlertChime();
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('aura_wallet_updated'));
+        }
         toast.info('Visita confirmada. Tu abono se acreditó a tu Billetera Aura.');
         clearActiveReservation(resId || targetPin);
       }

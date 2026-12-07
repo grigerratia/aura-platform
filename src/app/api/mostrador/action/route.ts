@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/server';
-import { supabaseAdmin } from '@/lib/supabaseAdmin';
+import { supabaseAdmin, supabaseAdminStatus } from '@/lib/supabaseAdmin';
 import { COOKIE_MASTER, verificarTokenSesion } from '@/lib/sessionToken';
 import { AURA_POINT_RULES, getReservationPointsDelta } from '@/lib/auraPoints';
 
@@ -82,14 +82,20 @@ async function recordPointsIdempotent(params: {
   const { userId, reservationId, eventType, delta, description, referenceKey, skipIfAlreadyAwarded } =
     params;
 
-  const { data: prof } = await supabaseAdmin
+  const { data: prof, error: readErr } = await supabaseAdmin
     .from('profiles')
-    .select('trust_score')
+    .select('id, trust_score')
     .eq('id', userId)
     .maybeSingle();
 
-  const currentPoints = Math.max(0, Number(prof?.trust_score ?? 0));
+  if (readErr) {
+    throw new Error(`No se pudo leer el perfil del cliente: ${readErr.message}`);
+  }
+  if (!prof) {
+    throw new Error(`El perfil ${userId} no existe o está bloqueado por permisos de servidor.`);
+  }
 
+  const currentPoints = Math.max(0, Number(prof.trust_score ?? 0));
   if (skipIfAlreadyAwarded) {
     return { applied: false, newPoints: currentPoints };
   }
@@ -106,30 +112,50 @@ async function recordPointsIdempotent(params: {
 
   const newPoints = Math.max(0, currentPoints + delta);
 
-  await supabaseAdmin
+  const { data: updatedProf, error: updErr } = await supabaseAdmin
     .from('profiles')
     .update({ trust_score: newPoints })
-    .eq('id', userId);
+    .eq('id', userId)
+    .select('id, trust_score')
+    .maybeSingle();
 
-  try {
-    await supabaseAdmin.from('aura_point_events').insert({
-      user_id: userId,
-      reservation_id: reservationId,
-      event_type: eventType,
-      points_delta: delta,
-      balance_after: newPoints,
-      description,
-      reference_key: referenceKey,
-    });
-  } catch (err) {
-    console.warn('[Mostrador Action] No se pudo escribir aura_point_events:', err);
+  if (updErr || !updatedProf) {
+    throw new Error(
+      `No se pudo guardar trust_score en profiles (${updErr?.message || '0 filas actualizadas — revisa SUPABASE_SERVICE_ROLE_KEY en Vercel'}).`
+    );
   }
 
-  return { applied: true, newPoints };
+  const { error: evErr } = await supabaseAdmin.from('aura_point_events').insert({
+    user_id: userId,
+    reservation_id: reservationId,
+    event_type: eventType,
+    points_delta: delta,
+    balance_after: Number(updatedProf.trust_score ?? newPoints),
+    description,
+    reference_key: referenceKey,
+  });
+
+  if (evErr) {
+    console.warn('[Mostrador Action] Error insertando aura_point_events:', evErr.message);
+  }
+
+  return { applied: true, newPoints: Number(updatedProf.trust_score ?? newPoints) };
 }
 
 export async function POST(req: NextRequest) {
   try {
+    if (!supabaseAdminStatus.ok) {
+      return NextResponse.json(
+        {
+          error:
+            supabaseAdminStatus.reason ||
+            'Configuración de servidor incompleta (SUPABASE_SERVICE_ROLE_KEY).',
+          code: 'MISSING_SERVICE_ROLE_KEY',
+        },
+        { status: 500 }
+      );
+    }
+
     const body = await req.json();
     const action = body?.action as MostradorAction;
     const storeId = String(body?.storeId || '').trim();
@@ -179,7 +205,7 @@ export async function POST(req: NextRequest) {
     const nowIso = new Date().toISOString();
     const customerUserId = await resolveCustomerUserId(reservation);
 
-    // 1. ENTREGA COMPLETADA: sumar Puntos Aura ANTES de marcar completed (evita carrera con Realtime)
+    // 1. ENTREGA COMPLETADA: sumar Puntos Aura ANTES de marcar completed
     if (action === 'complete_sale') {
       const wasAlreadyCompleted = COMPLETED_STATUSES.has(String(reservation.status || ''));
       const delta = getReservationPointsDelta(reservation);
@@ -208,11 +234,15 @@ export async function POST(req: NextRequest) {
       }
 
       if (!wasAlreadyCompleted) {
-        await supabaseAdmin
+        const { error: resUpdErr } = await supabaseAdmin
           .from('reservations')
           .update({ status: 'completed', updated_at: nowIso })
           .eq('id', reservation.id)
           .eq('store_id', storeId);
+
+        if (resUpdErr) {
+          throw new Error(`No se pudo marcar la reserva como completada: ${resUpdErr.message}`);
+        }
       }
 
       return NextResponse.json({
@@ -223,7 +253,7 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // 2. ASISTIÓ PERO NO LLEVÓ: acreditar Billetera Aura solo si hubo tarifa pagada (y antes de marcar el estado)
+    // 2. ASISTIÓ PERO NO LLEVÓ: acreditar Billetera Aura en servidor y confirmar actualización real
     if (action === 'attended_no_sale') {
       const wasFeePaid =
         reservation.aura_fee_status === 'paid' ||
@@ -248,22 +278,38 @@ export async function POST(req: NextRequest) {
           .limit(1)
           .maybeSingle();
 
-        const { data: prof } = await supabaseAdmin
+        const { data: prof, error: profReadErr } = await supabaseAdmin
           .from('profiles')
-          .select('wallet_credit_usd')
+          .select('id, wallet_credit_usd')
           .eq('id', customerUserId)
           .maybeSingle();
 
-        const currentWallet = Number(prof?.wallet_credit_usd || 0);
+        if (profReadErr || !prof) {
+          throw new Error(
+            `No se pudo leer la billetera del cliente (${profReadErr?.message || 'perfil no encontrado'}).`
+          );
+        }
+
+        const currentWallet = Number(prof.wallet_credit_usd || 0);
 
         if (!alreadyRefunded && reservation.status !== 'ATTENDED_NO_SALE') {
-          newWalletBalance = Number((currentWallet + creditToApply).toFixed(2));
-          await supabaseAdmin
+          const targetWallet = Number((currentWallet + creditToApply).toFixed(2));
+          const { data: updatedProf, error: walletUpdErr } = await supabaseAdmin
             .from('profiles')
-            .update({ wallet_credit_usd: newWalletBalance })
-            .eq('id', customerUserId);
+            .update({ wallet_credit_usd: targetWallet })
+            .eq('id', customerUserId)
+            .select('id, wallet_credit_usd')
+            .maybeSingle();
 
-          await supabaseAdmin.from('wallet_transactions').insert({
+          if (walletUpdErr || !updatedProf) {
+            throw new Error(
+              `No se pudo acreditar la billetera en profiles (${walletUpdErr?.message || '0 filas actualizadas — revisa SUPABASE_SERVICE_ROLE_KEY en Vercel'}).`
+            );
+          }
+
+          newWalletBalance = Number(updatedProf.wallet_credit_usd ?? targetWallet);
+
+          const { error: wtErr } = await supabaseAdmin.from('wallet_transactions').insert({
             user_id: customerUserId,
             reservation_id: reservation.id,
             amount_usd: creditToApply,
@@ -271,13 +317,17 @@ export async function POST(req: NextRequest) {
             description: `Garantía de asistencia — saldo a favor (PIN #${reservation.pin_code || ''})`,
           });
 
+          if (wtErr) {
+            console.warn('[Mostrador Action] Error insertando wallet_transactions:', wtErr.message);
+          }
+
           creditedUsd = creditToApply;
         } else {
           newWalletBalance = currentWallet;
         }
       }
 
-      await supabaseAdmin
+      const { error: resUpdErr } = await supabaseAdmin
         .from('reservations')
         .update({
           status: 'ATTENDED_NO_SALE',
@@ -285,6 +335,10 @@ export async function POST(req: NextRequest) {
         })
         .eq('id', reservation.id)
         .eq('store_id', storeId);
+
+      if (resUpdErr) {
+        throw new Error(`No se pudo actualizar la reserva: ${resUpdErr.message}`);
+      }
 
       return NextResponse.json({
         success: true,
