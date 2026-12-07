@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { CategoryArchetype } from '@/types';
 import { AURA_OFFICIAL_CATEGORIES } from '@/lib/categories';
+import { FLASH_DURATION_OPTIONS, FlashDurationKey, isFlashOfferExpired } from '@/lib/flashDeals';
 import './ProductFormModal.css';
 
 export interface DashboardProductFormData {
@@ -43,6 +44,8 @@ export interface DashboardProductFormData {
   is_sponsored: boolean;
   is_active: boolean;
   has_discount: boolean;
+  discount_duration: FlashDurationKey;
+  discount_ends_at?: string | null;
   is_wholesale: boolean;
   wholesale_min_units: number;
   wholesale_price: string;
@@ -360,19 +363,50 @@ export default function ProductFormModal({
 
               {formData.has_discount && (
                 <>
-                  <div className="aura-pform__field">
-                    <label className="aura-pform__label">Precio oferta ($ USD)</label>
-                    <input
-                      type="number"
-                      step="0.01"
-                      placeholder="28.00"
-                      value={formData.sale_price}
-                      onChange={(e) => setFormData({ ...formData, sale_price: e.target.value })}
-                      className="aura-pform__input"
-                    />
+                  <div className="aura-pform__grid-2-fixed">
+                    <div className="aura-pform__field">
+                      <label className="aura-pform__label">Precio oferta ($ USD)</label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        placeholder="28.00"
+                        value={formData.sale_price}
+                        onChange={(e) => setFormData({ ...formData, sale_price: e.target.value })}
+                        className="aura-pform__input"
+                      />
+                    </div>
+                    <div className="aura-pform__field">
+                      <label className="aura-pform__label">Duración de oferta</label>
+                      <select
+                        value={formData.discount_duration}
+                        onChange={(e) =>
+                          setFormData({
+                            ...formData,
+                            discount_duration: e.target.value as FlashDurationKey,
+                          })
+                        }
+                        className="aura-pform__input"
+                      >
+                        {formData.discount_ends_at && !isFlashOfferExpired(formData.discount_ends_at) && (
+                          <option value="keep">
+                            Mantener cierre ({new Date(formData.discount_ends_at).toLocaleString('es-VE', {
+                              day: '2-digit',
+                              month: '2-digit',
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })})
+                          </option>
+                        )}
+                        {FLASH_DURATION_OPTIONS.map((opt) => (
+                          <option key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
                   </div>
                   <p className="aura-pform__note">
-                    Aparecerá en Relámpago en lugar del catálogo estándar de Radar.
+                    Aparecerá en Relámpago. Si eliges duración, mostrará cuenta regresiva y volverá a su precio normal al vencer.
                   </p>
                 </>
               )}

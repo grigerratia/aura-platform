@@ -31,6 +31,7 @@ import {
 import { useFavoriteStores } from '@/store/useFavoriteStores';
 import { useFavoriteProducts } from '@/store/useFavoriteProducts';
 import { matchProductFuzzy } from '@/lib/fuzzySearch';
+import { getEffectiveProduct, hasActiveFlashDiscount } from '@/lib/flashDeals';
 
 interface Props {
   products: Product[];
@@ -179,21 +180,10 @@ export default function RadarMode({
 
     let list = deduplicatedList;
 
-    // DISTINCIÓN OFICIAL: Radar es exclusivamente un buscador de productos a precio regular.
-    // Los productos con descuento pertenecen a Relámpago (y Manadas) y no aparecen en Radar.
-    list = list.filter((p) => {
-      const isDiscounted = Boolean(
-        p.has_discount ||
-        (p.discount_percent && p.discount_percent > 0) ||
-        (p.discount_percentage && p.discount_percentage > 0) ||
-        p.is_clearance ||
-        p.isOffer ||
-        (p.regular_price_usd && p.aura_price_usd && p.aura_price_usd < p.regular_price_usd) ||
-        (p.regular_price_usd && p.price && p.price < p.regular_price_usd) ||
-        (p.sale_price && p.regular_price_usd && p.sale_price < p.regular_price_usd)
-      );
-      return !isDiscounted;
-    });
+    // DISTINCIÓN OFICIAL: Radar muestra productos a precio regular (y ofertas cuya vigencia ya expiró).
+    list = list
+      .filter((p) => !hasActiveFlashDiscount(p))
+      .map((p) => getEffectiveProduct(p));
 
     // Filtro por Vitrina Comercial Activa (si el usuario seleccionó una tienda específica)
     if (selectedStoreId) {

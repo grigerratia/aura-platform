@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { storeMatchesCity } from '@/lib/flashDeals';
 import { Product, Store, Reservation } from '@/types';
 import TopHUD from './TopHUD';
 import BottomDock, { GameMode } from './BottomDock';
@@ -133,6 +134,17 @@ export default function AuraGameShell({
 
   // Ciudad seleccionada
   const [selectedCity, setSelectedCity] = useState('Cumaná');
+
+  // Filtrado por ciudad/área activa para escalar a múltiples ciudades sin mezclar catálogos
+  const cityStores = useMemo(
+    () => storesList.filter((s) => storeMatchesCity(s, selectedCity)),
+    [storesList, selectedCity]
+  );
+
+  const cityProducts = useMemo(() => {
+    const allowedStoreIds = new Set(cityStores.map((s) => s.id));
+    return productsList.filter((p) => !p.store_id || allowedStoreIds.has(p.store_id));
+  }, [productsList, cityStores]);
 
   // Trigger para ráfaga de partículas de celebración en canvas
   const [burstTrigger, setBurstTrigger] = useState(0);
@@ -420,22 +432,23 @@ export default function AuraGameShell({
             <WelcomePortal onSelectMode={(mode) => setActiveMode(mode)} />
           ) : activeMode === 'radar' ? (
             <RadarMode
-              products={productsList}
-              stores={storesList}
+              products={cityProducts}
+              stores={cityStores}
               onSelectProduct={(p) => setSelectedProduct(p)}
               tasa={initialTasa}
             />
           ) : activeMode === 'relampago' ? (
             <RelampagoMode
-              products={productsList}
-              stores={storesList}
+              products={cityProducts}
+              stores={cityStores}
               onSelectProduct={(p) => setSelectedProduct(p)}
               tasa={initialTasa}
+              selectedCity={selectedCity}
             />
           ) : activeMode === 'manadas' ? (
             <ManadasMode
-              products={productsList}
-              stores={storesList}
+              products={cityProducts}
+              stores={cityStores}
               onSelectProduct={(p) => setSelectedProduct(p)}
               tasa={initialTasa}
               initialManadaGroupId={manadaDeepLinkId}

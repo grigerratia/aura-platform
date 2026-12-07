@@ -73,14 +73,32 @@ export default async function HomePage() {
       rawCat.includes('ferretería') || rawCat.includes('farmacia') || rawCat.includes('repuesto') ? 'URGENT_SEARCH' : 'RETAIL_STANDARD'
     );
 
-    const price = Number(sp.price || sp.products?.price || 10);
-    const regularPrice = Number(sp.products?.regular_price_usd || price);
-    const discountPercent = Number(sp.discount_percent || sp.products?.discount_percent || sp.products?.discount_percentage || 0);
+    const rawDiscountEndsAt: string | null =
+      sp.discount_ends_at ||
+      sp.metadata?.discount_ends_at ||
+      sp.products?.specs?.discount_ends_at ||
+      null;
+    const isDiscountExpired = Boolean(
+      rawDiscountEndsAt &&
+        !Number.isNaN(Date.parse(rawDiscountEndsAt)) &&
+        Date.parse(rawDiscountEndsAt) <= Date.now()
+    );
 
-    let auraPrice = sp.products?.aura_price_usd ? Number(sp.products?.aura_price_usd) : price;
-    if (discountPercent > 0 && regularPrice <= auraPrice) {
+    const rawPrice = Number(sp.price || sp.products?.price || 10);
+    const regularPrice = Number(sp.products?.regular_price_usd || rawPrice);
+    const discountPercent = isDiscountExpired
+      ? 0
+      : Number(sp.discount_percent || sp.products?.discount_percent || sp.products?.discount_percentage || 0);
+
+    let auraPrice = isDiscountExpired
+      ? regularPrice
+      : sp.products?.aura_price_usd
+      ? Number(sp.products?.aura_price_usd)
+      : rawPrice;
+    if (!isDiscountExpired && discountPercent > 0 && regularPrice <= auraPrice) {
       auraPrice = Number((regularPrice * (1 - discountPercent / 100)).toFixed(2));
     }
+    const price = isDiscountExpired ? regularPrice : rawPrice;
 
     const unlockFee = sp.products?.unlock_fee_usd !== undefined
       ? Number(sp.products?.unlock_fee_usd)
@@ -105,17 +123,19 @@ export default async function HomePage() {
       sp.products?.specs?.wholesale_price_usd ||
       null;
 
-    const hasDiscount = Boolean(
-      sp.has_discount ||
-      sp.metadata?.has_discount ||
-      sp.products?.has_discount ||
-      sp.products?.specs?.has_discount ||
-      discountPercent > 0 ||
-      (regularPrice > auraPrice) ||
-      (sp.products?.sale_price && Number(sp.products.sale_price) < regularPrice) ||
-      sp.products?.is_clearance ||
-      sp.products?.isOffer
-    );
+    const hasDiscount = isDiscountExpired
+      ? false
+      : Boolean(
+          sp.has_discount ||
+          sp.metadata?.has_discount ||
+          sp.products?.has_discount ||
+          sp.products?.specs?.has_discount ||
+          discountPercent > 0 ||
+          (regularPrice > auraPrice) ||
+          (sp.products?.sale_price && Number(sp.products.sale_price) < regularPrice) ||
+          sp.products?.is_clearance ||
+          sp.products?.isOffer
+        );
 
     return {
       ...sp.products,
@@ -135,12 +155,13 @@ export default async function HomePage() {
       stock: sp.stock ?? 5,
       discount_percent: discountPercent,
       sizes: sp.products?.sizes || [],
-      is_clearance: (discountPercent >= 15) || (sp.stock && sp.stock <= 2),
-      clearance_badge: discountPercent ? `-${discountPercent}%` : undefined,
+      is_clearance: (!isDiscountExpired && discountPercent >= 15) || Boolean(sp.stock && sp.stock <= 2),
+      clearance_badge: !isDiscountExpired && discountPercent ? `-${discountPercent}%` : undefined,
       is_wholesale: isWholesale,
       wholesale_min_units: wholesaleMinUnits,
       wholesale_price_usd: wholesalePriceUsd ? Number(wholesalePriceUsd) : undefined,
       has_discount: hasDiscount,
+      discount_ends_at: hasDiscount ? rawDiscountEndsAt : null,
     };
   });
 

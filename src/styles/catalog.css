@@ -1843,3 +1843,37 @@
   background: var(--aura-sky);
   color: #ffffff;
 }
+
+
+/* ===== CONTADOR DE CIUDAD (RELÁMPAGO) Y RELOJ INDIVIDUAL POR PRODUCTO ===== */
+.aura-city-counter {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--aura-ink-muted, #64748b);
+  white-space: nowrap;
+}
+
+.aura-city-counter strong {
+  color: var(--aura-ink, #0f172a);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.aura-card__timer {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  margin-top: 0.25rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #b45309;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+}
+
+.aura-card__timer--urgent {
+  color: #e11d48;
+}

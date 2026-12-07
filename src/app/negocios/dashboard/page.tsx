@@ -7,6 +7,7 @@ import { supabase } from '@/lib/supabase';
 import { useRouter } from 'next/navigation';
 import { Reservation, Store, CategoryArchetype } from '@/types';
 import { getArchetypeConfig, refundFeeToWallet, logLostDemand } from '@/lib/monetization';
+import { computeDiscountEndsAt, FlashDurationKey, isFlashOfferExpired } from '@/lib/flashDeals';
 import { getOrderTimeDisplay } from '@/lib/reservations';
 import { AURA_OFFICIAL_CATEGORIES } from '@/lib/categories';
 import { useGameSound } from '@/hooks/useGameSound';
@@ -93,6 +94,8 @@ export default function OwnerDashboard() {
     is_active: boolean;
     // Distinción de Canales: Radar, Relámpago y Manadas
     has_discount: boolean;
+    discount_duration: FlashDurationKey;
+    discount_ends_at?: string | null;
     is_wholesale: boolean;
     wholesale_min_units: number;
     wholesale_price: string;
@@ -123,6 +126,8 @@ export default function OwnerDashboard() {
     is_sponsored: false,
     is_active: true,
     has_discount: false,
+    discount_duration: 'none',
+    discount_ends_at: null,
     is_wholesale: false,
     wholesale_min_units: 6,
     wholesale_price: ''
@@ -871,6 +876,9 @@ export default function OwnerDashboard() {
       
       const hasDiscount = Boolean(formData.has_discount && salePriceNum && salePriceNum < regularPriceNum);
       const finalAuraPrice = hasDiscount && salePriceNum ? salePriceNum : priceNum;
+      const discountEndsAt = hasDiscount
+        ? computeDiscountEndsAt(formData.discount_duration || 'none', formData.discount_ends_at)
+        : null;
 
       const rawFee = finalAuraPrice * 0.10;
       const unlockFeeCalculated = formData.is_clearance 
@@ -890,6 +898,7 @@ export default function OwnerDashboard() {
       specsPayload.wholesale_min_units = wholesaleMinUnits;
       if (wholesalePriceNum) specsPayload.wholesale_price_usd = wholesalePriceNum;
       specsPayload.has_discount = hasDiscount;
+      specsPayload.discount_ends_at = discountEndsAt;
       const cleanGallery = Array.from(
         new Set([formData.imageUrl, ...(formData.gallery || [])].filter((u): u is string => Boolean(u && u.trim())))
       ).slice(0, 5);
@@ -944,12 +953,14 @@ export default function OwnerDashboard() {
             price: finalAuraPrice,
             stock: finalStock,
             discount_percent: discountPercent,
+            discount_ends_at: discountEndsAt,
             is_active: formData.is_active,
             metadata: {
               is_wholesale: isWholesale,
               wholesale_min_units: wholesaleMinUnits,
               wholesale_price_usd: wholesalePriceNum,
               has_discount: hasDiscount,
+              discount_ends_at: discountEndsAt,
             }
           })
           .eq('id', editingStoreProductId);
@@ -994,12 +1005,14 @@ export default function OwnerDashboard() {
             price: finalAuraPrice,
             stock: finalStock,
             discount_percent: discountPercent,
+            discount_ends_at: discountEndsAt,
             is_active: formData.is_active,
             metadata: {
               is_wholesale: isWholesale,
               wholesale_min_units: wholesaleMinUnits,
               wholesale_price_usd: wholesalePriceNum,
               has_discount: hasDiscount,
+              discount_ends_at: discountEndsAt,
             }
           }]);
 
@@ -1037,6 +1050,8 @@ export default function OwnerDashboard() {
         is_sponsored: false,
         is_active: true,
         has_discount: false,
+        discount_duration: 'none',
+        discount_ends_at: null,
         is_wholesale: false,
         wholesale_min_units: 6,
         wholesale_price: ''
@@ -1071,7 +1086,13 @@ export default function OwnerDashboard() {
 
     const regPrice = p.regular_price_usd || item.price || 0;
     const auraPrice = p.aura_price_usd || item.price || 0;
-    const hasDiscount = Boolean(item.has_discount || item.discount_percent > 0 || item.metadata?.has_discount || p.has_discount);
+    const existingEndsAt: string | null =
+      item.discount_ends_at || item.metadata?.discount_ends_at || p.specs?.discount_ends_at || null;
+    const isExistingValid = Boolean(existingEndsAt && !isFlashOfferExpired(existingEndsAt));
+    const hasDiscount = Boolean(
+      (item.has_discount || item.discount_percent > 0 || item.metadata?.has_discount || p.has_discount) &&
+        (!existingEndsAt || isExistingValid)
+    );
     const isWholesale = Boolean(item.is_wholesale || item.metadata?.is_wholesale || p.is_wholesale || p.specs?.is_wholesale);
     const wholesaleMin = item.wholesale_min_units || item.metadata?.wholesale_min_units || p.specs?.wholesale_min_units || 6;
     const wholesalePrice = item.metadata?.wholesale_price_usd || p.specs?.wholesale_price_usd || '';
@@ -1105,6 +1126,8 @@ export default function OwnerDashboard() {
       is_sponsored: Boolean(p.is_sponsored),
       is_active: Boolean(item.is_active),
       has_discount: hasDiscount,
+      discount_duration: hasDiscount && isExistingValid ? 'keep' : 'none',
+      discount_ends_at: isExistingValid ? existingEndsAt : null,
       is_wholesale: isWholesale,
       wholesale_min_units: wholesaleMin,
       wholesale_price: String(wholesalePrice || ''),

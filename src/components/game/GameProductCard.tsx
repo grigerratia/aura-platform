@@ -3,7 +3,8 @@
 import { useRouter } from 'next/navigation';
 import { Product } from '@/types';
 import { useGameSound } from '@/hooks/useGameSound';
-import { Zap, Flame, Users, Sparkles, MapPin, Star, Heart, ArrowRight } from 'lucide-react';
+import { Zap, Flame, Users, Sparkles, MapPin, Star, Heart, ArrowRight, Clock } from 'lucide-react';
+import { formatFlashCountdown } from '@/lib/flashDeals';
 import './GameProductCard.css';
 
 interface Props {
@@ -25,6 +26,7 @@ interface Props {
   onToggleFavoriteStore?: () => void;
   hideDiscounts?: boolean;
   onViewDetails?: (product: Product) => void;
+  nowMs?: number;
 }
 
 export default function GameProductCard({
@@ -45,6 +47,7 @@ export default function GameProductCard({
   onToggleFavoriteStore,
   hideDiscounts = false,
   onViewDetails,
+  nowMs,
 }: Props) {
   const router = useRouter();
   const { playTap } = useGameSound();
@@ -57,6 +60,10 @@ export default function GameProductCard({
       : Number((auraPrice * 0.05).toFixed(2));
 
   const isFav = Boolean(isFavoriteProduct ?? isFavoriteStore);
+  const flashCountdown =
+    !hideDiscounts && product.discount_ends_at
+      ? formatFlashCountdown(product.discount_ends_at, nowMs)
+      : null;
   const stockNum = typeof product.stock === 'number' ? product.stock : null;
 
   const renderBadge = () => {
@@ -224,6 +231,16 @@ export default function GameProductCard({
           </span>
           <span className="aura-card__currency">USD</span>
         </div>
+
+        {flashCountdown && (
+          <div
+            className={`aura-card__timer ${flashCountdown.urgent ? 'aura-card__timer--urgent' : ''}`}
+            title="Tiempo restante de esta oferta"
+          >
+            <Clock size={11} />
+            <span>Termina en {flashCountdown.text}</span>
+          </div>
+        )}
       </div>
 
       <button

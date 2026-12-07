@@ -45,6 +45,7 @@ export interface Product {
   discount_percentage?: number | null;
   isOffer?: boolean;
   has_discount?: boolean; // Oferta o Descuento activo (Aparece en Relámpago, no en Radar)
+  discount_ends_at?: string | null; // Fecha ISO de cierre real de la oferta Relámpago
   is_clearance?: boolean; // Flash Outlet / Remate de liquidación
   clearance_badge?: string; // ej: "Últimas Tallas", "50% OFF", "Combo Flash"
 
@@ -96,6 +97,7 @@ export interface Store {
   logo_url?: string;
   banner_url?: string;
   owner_id?: string;
+  city?: string; // Ciudad de operación de la tienda (ej: "Cumaná")
   zone?: string; // Zona en Cumaná: "Centro", "Av. Bermúdez", "Gran Mariscal", etc.
   address?: string; // Dirección física exacta para retiro
   reference_point?: string;
