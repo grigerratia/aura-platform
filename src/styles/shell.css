@@ -1069,3 +1069,9 @@
   color: var(--aura-ink-muted);
   font-variant-numeric: tabular-nums;
 }
+
+
+/* Espacio seguro inferior para BottomDock */
+.aura-shell__main {
+  padding-bottom: calc(116px + env(safe-area-inset-bottom, 0px)) !important;
+}

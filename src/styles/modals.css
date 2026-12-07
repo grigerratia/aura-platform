@@ -2556,3 +2556,16 @@
   padding-top: 0.75rem;
   border-top: 1px solid var(--aura-line);
 }
+
+
+/* ===== KICKER LIMPIO (SIN PASTILLA) EN PASOS DE CHECKOUT ===== */
+.aura-step__kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--aura-sky-ink, #0369a1);
+  letter-spacing: 0.01em;
+  margin-bottom: 0.2rem;
+}

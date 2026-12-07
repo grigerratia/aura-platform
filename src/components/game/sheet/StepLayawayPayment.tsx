@@ -27,6 +27,8 @@ interface Props {
   setSplitMode: (mode: 'deposit_35' | 'full_100') => void;
   depositTotalUSD: number;
   depositRemainingUSD: number;
+  storeSubtotalUSD: number;
+  auraFeeUSD: number;
   payNowUSD: number;
   payNowVES: number;
   remainingBalanceUSD: number;
@@ -53,6 +55,8 @@ export default function StepLayawayPayment({
   setSplitMode,
   depositTotalUSD,
   depositRemainingUSD,
+  storeSubtotalUSD,
+  auraFeeUSD,
   payNowUSD,
   payNowVES,
   remainingBalanceUSD,
@@ -78,10 +82,10 @@ export default function StepLayawayPayment({
   return (
     <div className="aura-step">
       <div className="aura-step__heading">
-        <span className="aura-badge-pill aura-badge-pill--indigo">
-          <ShieldCheck size={12} />
-          Pago único seguro · SPIDI
-        </span>
+        <div className="aura-step__kicker">
+          <ShieldCheck size={13} />
+          <span>Pago único seguro · SPIDI</span>
+        </div>
         <h3 className="aura-step__title">
           {splitMode === 'full_100' ? 'Compra total' : 'Apartado por 7 días'}
         </h3>
@@ -181,7 +185,7 @@ export default function StepLayawayPayment({
 
           {useWallet && walletDiscountUSD > 0 && (
             <span style={{ fontSize: '0.75rem', opacity: 0.78 }}>
-              Se aplican ${walletDiscountUSD.toFixed(2)} USD sobre la tarifa de esta orden
+              Se aplican ${walletDiscountUSD.toFixed(2)} USD sobre la tarifa de servicio
               {walletRemainingAfter > 0
                 ? `; conservas $${walletRemainingAfter.toFixed(2)} USD en tu billetera.`
                 : '.'}
@@ -190,8 +194,22 @@ export default function StepLayawayPayment({
         </div>
       )}
 
-      {/* Resumen limpio */}
+      {/* Resumen transparente con desglose de tienda + tarifa Aura */}
       <div className="aura-receipt">
+        <div className="aura-receipt__row">
+          <span className="aura-receipt__label">
+            {splitMode === 'full_100' ? 'Producto (100% tienda)' : 'Abono a tienda (apartado)'}
+          </span>
+          <span className="aura-receipt__val">${storeSubtotalUSD.toFixed(2)} USD</span>
+        </div>
+
+        {auraFeeUSD > 0 && (
+          <div className="aura-receipt__row">
+            <span className="aura-receipt__label">Servicio de apartado seguro Aura</span>
+            <span className="aura-receipt__val">${auraFeeUSD.toFixed(2)} USD</span>
+          </div>
+        )}
+
         {useWallet && walletDiscountUSD > 0 && (
           <div className="aura-receipt__row">
             <span className="aura-receipt__label">Descuento Billetera Aura</span>
@@ -200,12 +218,14 @@ export default function StepLayawayPayment({
             </span>
           </div>
         )}
+
         <div className="aura-receipt__row">
           <span className="aura-receipt__label">Total a pagar ahora</span>
           <span className="aura-receipt__val aura-receipt__val--indigo">
             ${payNowUSD.toFixed(2)} USD (Bs. {payNowVES.toLocaleString('es-VE')})
           </span>
         </div>
+
         <div className="aura-receipt__row aura-receipt__row--total">
           <span>Saldo al retirar (7 días)</span>
           <span>

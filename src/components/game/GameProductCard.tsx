@@ -54,10 +54,7 @@ export default function GameProductCard({
 
   const regularPrice = product.regular_price_usd || product.price;
   const auraPrice = product.aura_price_usd || product.price;
-  const unlockFee =
-    product.unlock_fee_usd !== undefined && product.unlock_fee_usd !== null
-      ? product.unlock_fee_usd
-      : Number((auraPrice * 0.05).toFixed(2));
+
 
   const isFav = Boolean(isFavoriteProduct ?? isFavoriteStore);
   const flashCountdown =
@@ -107,13 +104,12 @@ export default function GameProductCard({
     return null;
   };
 
-  const ctaLabel = hideDiscounts
-    ? 'Apartar'
-    : product.discount_percent && product.discount_percent > 0
-    ? `Apartar (-${product.discount_percent}%)`
-    : unlockFee > 0
-    ? `Apartar $${unlockFee.toFixed(2)}`
-    : 'Apartar';
+  const ctaLabel =
+    groupJoinedCount !== undefined && groupTargetCount !== undefined
+      ? 'Ver manada'
+      : !hideDiscounts && product.discount_percent && product.discount_percent > 0
+      ? `Ver oferta (-${product.discount_percent}%)`
+      : 'Ver disponibilidad';
 
   return (
     <article

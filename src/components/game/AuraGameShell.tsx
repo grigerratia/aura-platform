@@ -103,20 +103,60 @@ export default function AuraGameShell({
     };
   }, []);
 
-  // Modo de navegación activo (Portal, Radar, Relámpago, Manadas, Pases)
-  const [activeMode, setActiveMode] = useState<GameMode>('portal');
+  // Modo de navegación activo: abre directo en Radar (catálogo) y se sincroniza con ?modo=
+  const [activeMode, setActiveMode] = useState<GameMode>('radar');
 
   const [manadaDeepLinkId, setManadaDeepLinkId] = useState<string | null>(null);
 
-  // Detectar enlace compartido directo a una Manada (?manada=<uuid>)
+  const navigateMode = useCallback((nextMode: GameMode, pushHistory = true) => {
+    setActiveMode(nextMode);
+    if (typeof window === 'undefined') return;
+    try {
+      const url = new URL(window.location.href);
+      if (nextMode === 'radar') {
+        url.searchParams.delete('modo');
+      } else {
+        url.searchParams.set('modo', nextMode);
+      }
+      if (nextMode !== 'manadas') {
+        url.searchParams.delete('manada');
+      }
+      const nextUrl = url.pathname + (url.search ? url.search : '') + url.hash;
+      const currentUrl = window.location.pathname + window.location.search + window.location.hash;
+      if (nextUrl !== currentUrl) {
+        if (pushHistory) {
+          window.history.pushState({ auraMode: nextMode }, '', nextUrl);
+        } else {
+          window.history.replaceState({ auraMode: nextMode }, '', nextUrl);
+        }
+      }
+    } catch {}
+  }, []);
+
+  // Sincronizar URL inicial (?modo= / ?manada=) y botón Atrás del navegador (popstate)
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const params = new URLSearchParams(window.location.search);
-    const manadaId = params.get('manada');
-    if (manadaId) {
-      setManadaDeepLinkId(manadaId);
-      setActiveMode('manadas');
-    }
+
+    const validModes: GameMode[] = ['portal', 'radar', 'relampago', 'manadas', 'pases'];
+    const syncFromUrl = () => {
+      const params = new URLSearchParams(window.location.search);
+      const manadaId = params.get('manada');
+      if (manadaId) {
+        setManadaDeepLinkId(manadaId);
+        setActiveMode('manadas');
+        return;
+      }
+      const modoParam = params.get('modo') as GameMode | null;
+      if (modoParam && validModes.includes(modoParam)) {
+        setActiveMode(modoParam);
+      } else {
+        setActiveMode('radar');
+      }
+    };
+
+    syncFromUrl();
+    window.addEventListener('popstate', syncFromUrl);
+    return () => window.removeEventListener('popstate', syncFromUrl);
   }, []);
 
   // Estado del producto seleccionado para el Bottom Sheet
@@ -165,7 +205,7 @@ export default function AuraGameShell({
       setSelectedProduct(null);
       setCelebratedReservation(null);
       setIsWalletOpen(false);
-      setActiveMode('portal');
+      navigateMode('radar', false);
     };
 
     window.addEventListener('aura_user_signed_out', resetOnSignOut);
@@ -258,7 +298,7 @@ export default function AuraGameShell({
       (p) => p.id === activeReservation.product_id || p.name === activeReservation.product_name
     );
     if (target) {
-      setActiveMode('pases');
+      navigateMode('pases');
       setSelectedProduct(target);
     }
   }, [activeReservation, productsList]);
@@ -422,14 +462,14 @@ export default function AuraGameShell({
         selectedCity={selectedCity}
         onSelectCity={setSelectedCity}
         tasa={initialTasa}
-        onGoHome={() => setActiveMode('portal')}
+        onGoHome={() => navigateMode('radar')}
       />
 
       {/* 3. ÁREA CENTRAL CON TRANSICIÓN DE HUMO / MATERIALIZACIÓN */}
       <main className="aura-shell__main">
         <SmokeTransition modeKey={activeMode}>
           {activeMode === 'portal' ? (
-            <WelcomePortal onSelectMode={(mode) => setActiveMode(mode)} />
+            <WelcomePortal onSelectMode={(mode) => navigateMode(mode)} />
           ) : activeMode === 'radar' ? (
             <RadarMode
               products={cityProducts}
@@ -464,7 +504,7 @@ export default function AuraGameShell({
           ) : (
             <PasesMode
               onOpenWallet={() => setIsWalletOpen(true)}
-              onExploreRadar={() => setActiveMode('radar')}
+              onExploreRadar={() => navigateMode('radar')}
               tasa={initialTasa}
             />
           )}
@@ -475,7 +515,7 @@ export default function AuraGameShell({
       {activeMode !== 'portal' && (
         <BottomDock
           activeMode={activeMode}
-          onChangeMode={setActiveMode}
+          onChangeMode={(mode) => navigateMode(mode)}
           hasActiveTicket={!!activeReservation}
         />
       )}

@@ -1106,6 +1106,10 @@ export default function ProductBottomSheet({
                     setSplitMode={handleChangeSplitMode}
                     depositTotalUSD={depositPreview.payNowUSD}
                     depositRemainingUSD={depositPreview.remainingBalanceUSD}
+                    storeSubtotalUSD={Number(
+                      Math.max(0, activePreview.payNowUSD - activePreview.auraFeeUSD).toFixed(2)
+                    )}
+                    auraFeeUSD={Number(activePreview.auraFeeUSD.toFixed(2))}
                     payNowUSD={payNowUSD}
                     payNowVES={payNowVES}
                     remainingBalanceUSD={remainingBalanceUSD}
