@@ -57,6 +57,24 @@ export const AURA_POINT_RULES = {
   NO_SHOW_PENALTY: -20,
 } as const;
 
+export function getReservationPointsDelta(res?: {
+  aura_fee_mode?: string | null;
+  spidi_split_status?: string | null;
+  spidi_store_status?: string | null;
+  payment_type?: string | null;
+} | null): number {
+  if (!res) return AURA_POINT_RULES.PURCHASE_3H;
+  if (res.aura_fee_mode === 'manadas') return AURA_POINT_RULES.PURCHASE_MANADA;
+  const isSpidiPaid =
+    res.spidi_split_status === 'paid' ||
+    res.spidi_split_status === 'accredited' ||
+    res.spidi_store_status === 'paid' ||
+    res.spidi_store_status === 'accredited' ||
+    res.payment_type === 'apartado_7d' ||
+    res.payment_type === 'apartado_15d';
+  return isSpidiPaid ? AURA_POINT_RULES.PURCHASE_SPIDI : AURA_POINT_RULES.PURCHASE_3H;
+}
+
 export interface ResolvedAuraLevel extends AuraLevelSpec {
   points: number;
   nextLevelName: string | null;

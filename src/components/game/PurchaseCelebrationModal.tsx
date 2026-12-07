@@ -7,6 +7,7 @@ import { useGameSound } from '@/hooks/useGameSound';
 import { CheckCircle2, ShieldCheck, Store, Award, Star, Ticket, X } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { supabase } from '@/lib/supabase';
+import { getReservationPointsDelta, resolveAuraLevel } from '@/lib/auraPoints';
 
 interface Props {
   reservation: Reservation | null;
@@ -84,8 +85,10 @@ export default function PurchaseCelebrationModal({
     onViewPases();
   };
 
-  const rankName = trustScore >= 95 ? 'Nivel Oro' : trustScore >= 80 ? 'Nivel Plata' : 'Nivel Bronce';
-  const paidBalance = reservation.store_pay_balance_usd || reservation.price_usd || 0;
+  const levelInfo = resolveAuraLevel(trustScore);
+  const earnedPoints = getReservationPointsDelta(reservation);
+  const rankName = `Nivel ${levelInfo.name}`;
+  const paidBalance = reservation.store_pay_balance_usd ?? reservation.price_usd ?? 0;
   const pinCode = reservation.pin || reservation.pin_code;
 
   return createPortal(
@@ -114,12 +117,12 @@ export default function PurchaseCelebrationModal({
                 <Award size={17} style={{ color: 'var(--aura-aurora-ink)' }} />
                 <strong style={{ fontSize: '0.86rem' }}>{rankName}</strong>
               </div>
-              <span className="ui-mtag ui-mtag--sky aura-num">+10 pts · {trustScore}</span>
+              <span className="ui-mtag ui-mtag--sky aura-num">+{earnedPoints} pts · {levelInfo.points} pts</span>
             </div>
             <div className="aura-celebrate__bar">
               <motion.div
-                initial={{ width: `${Math.max(10, trustScore - 10)}%` }}
-                animate={{ width: `${Math.min(100, trustScore)}%` }}
+                initial={{ width: `${Math.max(4, levelInfo.progressPct - 15)}%` }}
+                animate={{ width: `${Math.max(6, levelInfo.progressPct)}%` }}
                 transition={{ duration: 0.8, ease: 'easeOut' }}
                 className="aura-celebrate__fill"
               />

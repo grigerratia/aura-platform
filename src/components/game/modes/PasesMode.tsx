@@ -9,7 +9,7 @@ import {
 } from '@/store/useReservations';
 import { useGameSound } from '@/hooks/useGameSound';
 import { supabase } from '@/lib/supabase';
-import { resolveAuraLevel } from '@/lib/auraPoints';
+import { getReservationPointsDelta, resolveAuraLevel } from '@/lib/auraPoints';
 import {
   Ticket,
   Clock,
@@ -893,7 +893,7 @@ export default function PasesMode({ onOpenWallet, onExploreRadar, tasa = 0 }: Pr
 
         <div className="aura-rep__foot">
           <span>Retiros a tiempo</span>
-          <span className="aura-rep__bonus">+10 pts por retiro</span>
+          <span className="aura-rep__bonus">+25 a +40 pts por compra</span>
         </div>
       </section>
 
@@ -918,7 +918,7 @@ export default function PasesMode({ onOpenWallet, onExploreRadar, tasa = 0 }: Pr
                   </div>
                 </div>
                 <div className="aura-history__right">
-                  <span className="aura-history__pts">+10 pts</span>
+                  <span className="aura-history__pts">+{getReservationPointsDelta(t)} pts</span>
                   <span className="aura-history__amt">
                     ${(t.store_pay_balance_usd || t.price_usd || 0).toFixed(2)} USD
                   </span>

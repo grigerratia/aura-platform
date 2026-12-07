@@ -1,5 +1,7 @@
 'use client';
 
+import { getReservationPointsDelta } from '@/lib/auraPoints';
+
 import {
   Check,
   Clock,
@@ -230,7 +232,7 @@ export function StepPurchaseCompleted({
       <div className="aura-step__heading">
         <h3 className="aura-step__title">Retiro completado</h3>
         <p className="aura-step__subtitle">
-          {storeName} confirmó tu entrega. Sumaste +10 pts de confianza.
+          {storeName} confirmó tu entrega. Sumaste +{getReservationPointsDelta(activeRes)} Puntos Aura.
         </p>
       </div>
 

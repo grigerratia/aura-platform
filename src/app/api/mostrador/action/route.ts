@@ -2,9 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/server';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { COOKIE_MASTER, verificarTokenSesion } from '@/lib/sessionToken';
-import { AURA_POINT_RULES } from '@/lib/auraPoints';
+import { AURA_POINT_RULES, getReservationPointsDelta } from '@/lib/auraPoints';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const COMPLETED_STATUSES = new Set(['completed', 'COMPLETED_IN_STORE', 'completada']);
 
 type MostradorAction = 'complete_sale' | 'attended_no_sale' | 'no_show';
 
@@ -76,8 +77,10 @@ async function recordPointsIdempotent(params: {
   delta: number;
   description: string;
   referenceKey: string;
+  skipIfAlreadyAwarded: boolean;
 }): Promise<{ applied: boolean; newPoints: number }> {
-  const { userId, reservationId, eventType, delta, description, referenceKey } = params;
+  const { userId, reservationId, eventType, delta, description, referenceKey, skipIfAlreadyAwarded } =
+    params;
 
   const { data: prof } = await supabaseAdmin
     .from('profiles')
@@ -87,7 +90,10 @@ async function recordPointsIdempotent(params: {
 
   const currentPoints = Math.max(0, Number(prof?.trust_score ?? 0));
 
-  // Idempotencia: si ya se registró este evento, no duplicar puntos
+  if (skipIfAlreadyAwarded) {
+    return { applied: false, newPoints: currentPoints };
+  }
+
   const { data: existing } = await supabaseAdmin
     .from('aura_point_events')
     .select('id')
@@ -173,27 +179,16 @@ export async function POST(req: NextRequest) {
     const nowIso = new Date().toISOString();
     const customerUserId = await resolveCustomerUserId(reservation);
 
-    // 1. ENTREGA Y COBRO COMPLETADO -> acreditar Puntos Aura reales
+    // 1. ENTREGA COMPLETADA: sumar Puntos Aura ANTES de marcar completed (evita carrera con Realtime)
     if (action === 'complete_sale') {
-      await supabaseAdmin
-        .from('reservations')
-        .update({ status: 'completed', updated_at: nowIso })
-        .eq('id', reservation.id)
-        .eq('store_id', storeId);
-
-      const isSpidiPaid =
-        reservation.spidi_split_status === 'paid' ||
-        reservation.spidi_split_status === 'accredited' ||
-        reservation.spidi_store_status === 'paid' ||
-        reservation.spidi_store_status === 'accredited' ||
-        reservation.payment_type === 'apartado_7d';
-      const isManada = reservation.aura_fee_mode === 'manadas';
-
-      const delta = isManada
-        ? AURA_POINT_RULES.PURCHASE_MANADA
-        : isSpidiPaid
-        ? AURA_POINT_RULES.PURCHASE_SPIDI
-        : AURA_POINT_RULES.PURCHASE_3H;
+      const wasAlreadyCompleted = COMPLETED_STATUSES.has(String(reservation.status || ''));
+      const delta = getReservationPointsDelta(reservation);
+      const eventType =
+        delta === AURA_POINT_RULES.PURCHASE_MANADA
+          ? 'PURCHASE_MANADA'
+          : delta === AURA_POINT_RULES.PURCHASE_SPIDI
+          ? 'PURCHASE_SPIDI'
+          : 'PURCHASE_3H';
 
       let newPoints: number | null = null;
       let pointsAwarded = 0;
@@ -202,13 +197,22 @@ export async function POST(req: NextRequest) {
         const resPts = await recordPointsIdempotent({
           userId: customerUserId,
           reservationId: reservation.id,
-          eventType: isManada ? 'PURCHASE_MANADA' : isSpidiPaid ? 'PURCHASE_SPIDI' : 'PURCHASE_3H',
+          eventType,
           delta,
           description: `Compra completada en tienda (#${reservation.pin_code || ''})`,
           referenceKey: `complete_${reservation.id}`,
+          skipIfAlreadyAwarded: wasAlreadyCompleted,
         });
         newPoints = resPts.newPoints;
         pointsAwarded = resPts.applied ? delta : 0;
+      }
+
+      if (!wasAlreadyCompleted) {
+        await supabaseAdmin
+          .from('reservations')
+          .update({ status: 'completed', updated_at: nowIso })
+          .eq('id', reservation.id)
+          .eq('store_id', storeId);
       }
 
       return NextResponse.json({
@@ -219,25 +223,17 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // 2. CLIENTE ASISTIÓ PERO NO LLEVÓ -> reembolso real a Billetera Aura (con supabaseAdmin)
+    // 2. ASISTIÓ PERO NO LLEVÓ: acreditar Billetera Aura solo si hubo tarifa pagada (y antes de marcar el estado)
     if (action === 'attended_no_sale') {
-      await supabaseAdmin
-        .from('reservations')
-        .update({
-          status: 'ATTENDED_NO_SALE',
-          updated_at: nowIso,
-        })
-        .eq('id', reservation.id)
-        .eq('store_id', storeId);
+      const wasFeePaid =
+        reservation.aura_fee_status === 'paid' ||
+        reservation.spidi_split_status === 'paid' ||
+        reservation.spidi_split_status === 'accredited' ||
+        reservation.spidi_status === 'paid' ||
+        reservation.spidi_status === 'accredited';
 
       const feeFromRes = Number(reservation.unlock_fee_usd || 0);
-      const customCredit =
-        body.creditAmountUsd !== undefined ? Number(body.creditAmountUsd) : null;
-      const maxAllowedCredit = Number(reservation.total_price || feeFromRes || 0);
-      const creditToApply =
-        customCredit !== null && Number.isFinite(customCredit) && customCredit > 0
-          ? Number(Math.min(customCredit, Math.max(feeFromRes, maxAllowedCredit)).toFixed(2))
-          : Number(feeFromRes.toFixed(2));
+      const creditToApply = wasFeePaid && feeFromRes > 0 ? Number(feeFromRes.toFixed(2)) : 0;
 
       let creditedUsd = 0;
       let newWalletBalance: number | null = null;
@@ -260,7 +256,7 @@ export async function POST(req: NextRequest) {
 
         const currentWallet = Number(prof?.wallet_credit_usd || 0);
 
-        if (!alreadyRefunded) {
+        if (!alreadyRefunded && reservation.status !== 'ATTENDED_NO_SALE') {
           newWalletBalance = Number((currentWallet + creditToApply).toFixed(2));
           await supabaseAdmin
             .from('profiles')
@@ -281,6 +277,15 @@ export async function POST(req: NextRequest) {
         }
       }
 
+      await supabaseAdmin
+        .from('reservations')
+        .update({
+          status: 'ATTENDED_NO_SALE',
+          updated_at: nowIso,
+        })
+        .eq('id', reservation.id)
+        .eq('store_id', storeId);
+
       return NextResponse.json({
         success: true,
         status: 'ATTENDED_NO_SALE',
@@ -289,13 +294,8 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // 3. NO-SHOW (no asistió) -> penalización -20 pts (piso 0)
-    await supabaseAdmin
-      .from('reservations')
-      .update({ status: 'EXPIRED_NO_SHOW', updated_at: nowIso })
-      .eq('id', reservation.id)
-      .eq('store_id', storeId);
-
+    // 3. NO-SHOW: penalizar -20 pts antes de marcar EXPIRED_NO_SHOW
+    const wasNoShow = reservation.status === 'EXPIRED_NO_SHOW';
     let newPoints: number | null = null;
     if (customerUserId) {
       const resPts = await recordPointsIdempotent({
@@ -305,8 +305,17 @@ export async function POST(req: NextRequest) {
         delta: AURA_POINT_RULES.NO_SHOW_PENALTY,
         description: `Reserva vencida sin asistencia (#${reservation.pin_code || ''})`,
         referenceKey: `noshow_${reservation.id}`,
+        skipIfAlreadyAwarded: wasNoShow,
       });
       newPoints = resPts.newPoints;
+    }
+
+    if (!wasNoShow) {
+      await supabaseAdmin
+        .from('reservations')
+        .update({ status: 'EXPIRED_NO_SHOW', updated_at: nowIso })
+        .eq('id', reservation.id)
+        .eq('store_id', storeId);
     }
 
     return NextResponse.json({

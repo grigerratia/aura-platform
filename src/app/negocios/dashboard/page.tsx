@@ -605,42 +605,47 @@ export default function OwnerDashboard() {
 
     if (target) {
       try {
-        const isValidUUID = Boolean(target.id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(target.id));
         const targetPin = target.pin || target.pin_code || cleanPin;
+        const effectiveStoreId = storeId || target.store_id;
 
-        let errorResult: any = null;
-        if (isValidUUID) {
-          let qId = supabase.from('reservations').update({ status: 'completed' }).eq('id', target.id);
-          if (storeId) qId = qId.eq('store_id', storeId);
-          const { error } = await qId;
-          if (error) errorResult = error;
-        } else if (targetPin && storeId) {
-          const { error } = await supabase
-            .from('reservations')
-            .update({ status: 'completed' })
-            .eq('pin_code', targetPin)
-            .eq('store_id', storeId);
-          if (error) errorResult = error;
+        const apiRes = await fetch('/api/mostrador/action', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'complete_sale',
+            storeId: effectiveStoreId,
+            reservationId: target.id,
+            pin: targetPin,
+          }),
+        });
+        const apiData = await apiRes.json();
+        if (!apiRes.ok || !apiData.success) {
+          throw new Error(apiData?.error || 'No se pudo completar la entrega.');
         }
 
         // Cerrar únicamente la cotización de Megáfono correspondiente a este PIN
-        if (storeId && targetPin) {
+        if (effectiveStoreId && targetPin) {
           await supabase
             .from('megaphone_quotes')
             .update({ status: 'COMPLETED' })
-            .eq('store_id', storeId)
+            .eq('store_id', effectiveStoreId)
             .eq('pin_code', targetPin)
             .eq('status', 'ACCEPTED_BY_BUYER');
         }
 
-        // Disparar evento para clientes en la misma máquina o ventana
         if (typeof window !== 'undefined') {
+          if (typeof apiData.newPoints === 'number') {
+            window.dispatchEvent(
+              new CustomEvent('aura_trust_score_updated', { detail: { score: apiData.newPoints } })
+            );
+          }
           window.dispatchEvent(new CustomEvent('aura_ticket_completed', {
             detail: { reservation: { ...target, status: 'completed' } }
           }));
         }
 
-        setPinSuccessMessage(`✓ Venta cobrada y entregada: PIN #${cleanPin} (${target.customer_name}).`);
+        const ptsTxt = apiData.pointsAwarded > 0 ? ` (+${apiData.pointsAwarded} Puntos Aura)` : '';
+        setPinSuccessMessage(`✓ Venta cobrada y entregada: PIN #${cleanPin} (${target.customer_name})${ptsTxt}.`);
         setPinInput('');
         if (storeId) fetchReservations(storeId);
       } catch (err: any) {
@@ -652,34 +657,43 @@ export default function OwnerDashboard() {
     }
   };
 
-  // Cobro directo en caja de una reserva confirmada
+  // Cobro directo en caja de una reserva confirmada (en servidor para sumar Puntos Aura)
   const handleCompleteReservation = async (reservation: Reservation) => {
     try {
-      const isValidUUID = Boolean(reservation.id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(reservation.id));
       const targetPin = reservation.pin || reservation.pin_code;
+      const effectiveStoreId = storeId || reservation.store_id;
 
-      let errorResult: any = null;
-      if (isValidUUID) {
-        let qId = supabase.from('reservations').update({ status: 'completed' }).eq('id', reservation.id);
-        if (storeId) qId = qId.eq('store_id', storeId);
-        const { error } = await qId;
-        if (error) errorResult = error;
-      } else if (targetPin && storeId) {
-        const { error } = await supabase
-          .from('reservations')
-          .update({ status: 'completed' })
-          .eq('pin_code', targetPin)
-          .eq('store_id', storeId);
-        if (error) errorResult = error;
-      }
-
-      if (errorResult) {
-        console.error('Error al completar reserva:', errorResult);
-        toast.error('Error al actualizar reserva: ' + errorResult.message);
+      const apiRes = await fetch('/api/mostrador/action', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'complete_sale',
+          storeId: effectiveStoreId,
+          reservationId: reservation.id,
+          pin: targetPin,
+        }),
+      });
+      const apiData = await apiRes.json();
+      if (!apiRes.ok || !apiData.success) {
+        toast.error(apiData?.error || 'Error al completar reserva.');
         return;
       }
 
-      setPinSuccessMessage(`Venta cobrada y entregada: PIN #${reservation.pin} (${reservation.customer_name}).`);
+      if (typeof window !== 'undefined') {
+        if (typeof apiData.newPoints === 'number') {
+          window.dispatchEvent(
+            new CustomEvent('aura_trust_score_updated', { detail: { score: apiData.newPoints } })
+          );
+        }
+        window.dispatchEvent(
+          new CustomEvent('aura_ticket_completed', {
+            detail: { reservation: { ...reservation, status: 'completed' } },
+          })
+        );
+      }
+
+      const ptsTxt = apiData.pointsAwarded > 0 ? ` (+${apiData.pointsAwarded} Puntos Aura)` : '';
+      setPinSuccessMessage(`Venta cobrada y entregada: PIN #${targetPin} (${reservation.customer_name})${ptsTxt}.`);
       if (storeId) fetchReservations(storeId);
     } catch (err: any) {
       console.error('Error completando reserva:', err);
@@ -687,29 +701,50 @@ export default function OwnerDashboard() {
     }
   };
 
-  // Candado de Confianza: liberar stock a billetera
+  // Garantía de asistencia: liberar reserva y acreditar tarifa Aura pagada a la Billetera en servidor
   const handleAttendedNoSale = async (res: Reservation) => {
-    const feeToRefund = res.unlock_fee_usd && res.unlock_fee_usd > 0 ? res.unlock_fee_usd : 3.00;
-    if (!(await confirm({ title: 'Liberar stock', message: `¿Liberar stock y acreditar ${feeToRefund.toFixed(2)} a la Billetera del cliente?`, confirmText: 'Liberar stock', danger: true }))) return;
+    const wasFeePaid =
+      res.aura_fee_status === 'paid' ||
+      res.spidi_split_status === 'paid' ||
+      res.spidi_split_status === 'accredited' ||
+      res.spidi_status === 'paid' ||
+      res.spidi_status === 'accredited';
+    const feeToRefund = wasFeePaid && Number(res.unlock_fee_usd || 0) > 0 ? Number(res.unlock_fee_usd) : 0;
+
+    const confirmMessage =
+      feeToRefund > 0
+        ? `¿Confirmar asistencia sin compra? Se liberará el producto y se acreditarán ${feeToRefund.toFixed(2)} USD a la Billetera Aura del cliente.`
+        : '¿Confirmar asistencia sin compra y liberar este pase gratuito (3h)?';
+
+    if (!(await confirm({ title: 'Liberar stock', message: confirmMessage, confirmText: 'Liberar stock', danger: true }))) return;
 
     try {
-      await supabase
-        .from('reservations')
-        .update({ status: 'ATTENDED_NO_SALE' })
-        .eq('id', res.id);
-
-      await supabase
-        .from('store_products')
-        .update({ is_active: true, stock: 10 })
-        .eq('store_id', res.store_id)
-        .eq('product_id', res.product_id);
-
-      await refundFeeToWallet({
-        reservationId: res.id,
-        amountUsd: feeToRefund
+      const effectiveStoreId = storeId || res.store_id;
+      const apiRes = await fetch('/api/mostrador/action', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'attended_no_sale',
+          storeId: effectiveStoreId,
+          reservationId: res.id,
+          pin: res.pin || res.pin_code,
+        }),
       });
+      const apiData = await apiRes.json();
+      if (!apiRes.ok || !apiData.success) {
+        throw new Error(apiData?.error || 'No se pudo liberar la reserva.');
+      }
 
-      toast.success(`Stock liberado. ${feeToRefund.toFixed(2)} acreditados al cliente.`);
+      if (typeof window !== 'undefined' && Number(apiData.creditedUsd || 0) > 0) {
+        window.dispatchEvent(new CustomEvent('aura_wallet_updated'));
+      }
+
+      if (Number(apiData.creditedUsd || 0) > 0) {
+        toast.success(`Stock liberado. ${Number(apiData.creditedUsd).toFixed(2)} USD acreditados a la Billetera del cliente.`);
+      } else {
+        toast.success('Reserva liberada (pase gratuito sin cobro previo).');
+      }
+
       if (storeId) {
         fetchReservations(storeId);
         fetchInventory(storeId);
