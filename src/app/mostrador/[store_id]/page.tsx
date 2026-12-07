@@ -1,4 +1,5 @@
 'use client';
+import { getAuthHeaders } from '@/lib/clientAuth';
 
 import { useFeedback } from '@/components/ui/FeedbackProvider';
 import { useState, useEffect, useCallback, useRef } from 'react';
@@ -224,7 +225,7 @@ export default function MostradorPage() {
     try {
       const res = await fetch('/api/mostrador/auth', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await getAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ storeId, pin: pinAttempt.trim() }),
       });
 
@@ -484,7 +485,7 @@ export default function MostradorPage() {
       const targetPin = reservation.pin_code || reservation.pin;
       const res = await fetch('/api/mostrador/action', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await getAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({
           action: 'complete_sale',
           storeId,
@@ -530,7 +531,7 @@ export default function MostradorPage() {
       const targetPin = reservation.pin_code || reservation.pin;
       const res = await fetch('/api/mostrador/action', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await getAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({
           action: 'attended_no_sale',
           storeId,

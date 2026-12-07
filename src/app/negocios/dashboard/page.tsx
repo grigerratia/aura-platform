@@ -1,4 +1,5 @@
 'use client';
+import { getAuthHeaders } from '@/lib/clientAuth';
 
 import { useFeedback } from '@/components/ui/FeedbackProvider';
 import { useState, useEffect, useCallback, useRef } from 'react';
@@ -610,7 +611,7 @@ export default function OwnerDashboard() {
 
         const apiRes = await fetch('/api/mostrador/action', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: await getAuthHeaders({ 'Content-Type': 'application/json' }),
           body: JSON.stringify({
             action: 'complete_sale',
             storeId: effectiveStoreId,
@@ -665,7 +666,7 @@ export default function OwnerDashboard() {
 
       const apiRes = await fetch('/api/mostrador/action', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await getAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({
           action: 'complete_sale',
           storeId: effectiveStoreId,
@@ -722,7 +723,7 @@ export default function OwnerDashboard() {
       const effectiveStoreId = storeId || res.store_id;
       const apiRes = await fetch('/api/mostrador/action', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await getAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({
           action: 'attended_no_sale',
           storeId: effectiveStoreId,

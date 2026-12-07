@@ -15,6 +15,8 @@ import PurchaseCelebrationModal from './PurchaseCelebrationModal';
 import WalletModal from '../WalletModal';
 import { useReservations, recordCompletedPurchase } from '@/store/useReservations';
 import { supabase } from '@/lib/supabase';
+import { purgeClientUserCache } from '@/lib/clientAuth';
+import { useMegaphoneStore } from '@/store/useMegaphoneStore';
 import { useGameSound } from '@/hooks/useGameSound';
 import MegaphoneGlobalListener from './MegaphoneGlobalListener';
 import MegaphoneFloatingCapsule from './MegaphoneFloatingCapsule';
@@ -139,6 +141,35 @@ export default function AuraGameShell({
     // Disparar ráfaga de partículas luminosas
     setBurstTrigger((prev) => prev + 1);
   };
+
+  // Limpiar todo rastro de usuario y volver a la pantalla principal al cerrar sesión
+  useEffect(() => {
+    const resetOnSignOut = () => {
+      purgeClientUserCache();
+      clearActiveReservation();
+      useMegaphoneStore.getState().clearActiveMegaphone();
+      setCurrentTrustScore(0);
+      setWalletCredit(0);
+      setSelectedProduct(null);
+      setCelebratedReservation(null);
+      setIsWalletOpen(false);
+      setActiveMode('portal');
+    };
+
+    window.addEventListener('aura_user_signed_out', resetOnSignOut);
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_OUT') {
+        resetOnSignOut();
+      }
+    });
+
+    return () => {
+      window.removeEventListener('aura_user_signed_out', resetOnSignOut);
+      subscription.unsubscribe();
+    };
+  }, [clearActiveReservation]);
 
   // Cargar puntaje de confianza y saldo real de Billetera desde Supabase
   useEffect(() => {

@@ -1,4 +1,7 @@
 'use client';
+import { getAuthHeaders } from '@/lib/clientAuth';
+
+import Link from 'next/link';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import {
@@ -22,6 +25,7 @@ import {
   CheckCircle2,
   ExternalLink,
 } from 'lucide-react';
+import { LogIn as AuraLogInIcon, UserPlus as AuraUserPlusIcon } from 'lucide-react';
 import QRCodeView from '@/components/QRCodeView';
 import { useFeedback } from '@/components/ui/FeedbackProvider';
 import './PasesMode.css';
@@ -42,6 +46,7 @@ export default function PasesMode({ onOpenWallet, onExploreRadar, tasa = 0 }: Pr
   const [trustScore, setTrustScore] = useState<number>(0);
   const [completedTickets, setCompletedTickets] = useState<any[]>([]);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
 
   const activeListRef = useRef<any[]>([]);
   useEffect(() => {
@@ -309,61 +314,11 @@ export default function PasesMode({ onOpenWallet, onExploreRadar, tasa = 0 }: Pr
         return;
       }
 
-      // Modo invitado (sin sesión): cargar solo reservas locales sin user_id ajeno
+      // Sin sesión: no exponer pases locales ni datos del usuario anterior
+      setActiveList([]);
+      setCompletedTickets([]);
       setTrustScore(0);
-      if (typeof window !== 'undefined') {
-        localStorage.removeItem('aura_trust_score');
-        setCompletedTickets(getCleanCompletedTickets());
-      }
-
-      const guestLocal = localActive.filter((r) => !r.user_id);
-      const phoneSaved =
-        typeof window !== 'undefined'
-          ? (localStorage.getItem('aura_customer_phone') || '').trim()
-          : '';
-
-      if (!phoneSaved) {
-        setActiveList(guestLocal);
-        return;
-      }
-
-      const { data: dbGuestActive } = await supabase
-        .from('reservations')
-        .select('*')
-        .is('user_id', null)
-        .ilike('customer_phone', `%${phoneSaved}%`)
-        .in('status', [
-          'pending',
-          'pendiente',
-          'confirmed',
-          'confirmada',
-          'ultimo_par',
-          'PENDING_STOCK_CHECK',
-          'STOCK_VERIFIED',
-          'QR_ACTIVE',
-        ])
-        .order('created_at', { ascending: false })
-        .limit(20);
-
-      const guestMap = new Map<string, any>();
-      guestLocal.forEach((r) => {
-        const pinKey = String(r.pin_code || r.pin || r.id || '');
-        if (pinKey) guestMap.set(pinKey, r);
-      });
-      (dbGuestActive || []).forEach((r: any) => {
-        const pinKey = String(r.pin_code || r.pin || r.id || '');
-        if (!pinKey) return;
-        const precioUsd = Number(r.total_price || r.price_usd || 0);
-        const tasaAplicada = Number(r.bcv_rate || tasa || 0);
-        guestMap.set(pinKey, {
-          ...r,
-          pin: r.pin_code || r.pin || '0000',
-          product_name: r.product_name || 'Producto Apartado',
-          price_usd: precioUsd,
-          price_ves: tasaAplicada > 0 ? Number((precioUsd * tasaAplicada).toFixed(2)) : 0,
-        });
-      });
-      setActiveList(Array.from(guestMap.values()));
+      return;
     } catch {
       setActiveList([]);
     }
@@ -384,11 +339,20 @@ export default function PasesMode({ onOpenWallet, onExploreRadar, tasa = 0 }: Pr
       loadUserData();
     };
 
+    const handleSignedOut = () => {
+      setCurrentUserId(null);
+      setActiveList([]);
+      setCompletedTickets([]);
+      setTrustScore(0);
+      setAuthChecked(true);
+    };
+    window.addEventListener('aura_user_signed_out', handleSignedOut);
     window.addEventListener('aura_trust_score_updated', handleScoreUpdated);
     window.addEventListener('aura_ticket_completed', handleTicketCompleted);
     window.addEventListener('aura_reservation_updated', handleTicketCompleted);
 
     return () => {
+      window.removeEventListener('aura_user_signed_out', handleSignedOut);
       window.removeEventListener('aura_trust_score_updated', handleScoreUpdated);
       window.removeEventListener('aura_ticket_completed', handleTicketCompleted);
       window.removeEventListener('aura_reservation_updated', handleTicketCompleted);
@@ -512,7 +476,7 @@ export default function PasesMode({ onOpenWallet, onExploreRadar, tasa = 0 }: Pr
     try {
       const response = await fetch('/api/reservations/cancel', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await getAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({
           reservationId: isValidUUID ? targetId : undefined,
           pin: targetPin,
@@ -574,6 +538,63 @@ export default function PasesMode({ onOpenWallet, onExploreRadar, tasa = 0 }: Pr
     );
   });
 
+  if (authChecked && !currentUserId) {
+    return (
+      <div className="aura-pases">
+        <header className="aura-pases__head">
+          <div className="aura-pases__heading">
+            <span className="aura-pases__icon-badge" aria-hidden="true">
+              <Ticket size={16} />
+            </span>
+            <h2 className="aura-pases__title">Mis Pases</h2>
+          </div>
+        </header>
+
+        <section
+          className="aura-pases-card"
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            textAlign: 'center',
+            gap: 14,
+            padding: '28px 20px',
+          }}
+        >
+          <span className="aura-pases__icon-badge" style={{ width: 44, height: 44 }}>
+            <Ticket size={22} />
+          </span>
+          <div>
+            <h3 style={{ margin: '0 0 6px', fontSize: '1.05rem', fontWeight: 700 }}>
+              Inicia sesión para ver tus pases
+            </h3>
+            <p style={{ margin: 0, fontSize: '0.88rem', opacity: 0.78, maxWidth: 340 }}>
+              Aquí aparecerán tus apartados activos, historial de compras, Puntos Aura y saldo de Billetera.
+            </p>
+          </div>
+          <div style={{ display: 'flex', gap: 10, width: '100%', maxWidth: 320 }}>
+            <Link
+              href="/registro"
+              className="ui-btn ui-btn--celestial"
+              style={{ flex: 1, textDecoration: 'none' }}
+            >
+              <AuraUserPlusIcon size={15} />
+              <span>Crear cuenta</span>
+            </Link>
+            <Link
+              href="/login"
+              className="ui-btn ui-btn--soft"
+              style={{ flex: 1, textDecoration: 'none' }}
+            >
+              <AuraLogInIcon size={15} />
+              <span>Entrar</span>
+            </Link>
+          </div>
+        </section>
+      </div>
+    );
+  }
+
   return (
     <div className="aura-pases">
       {/* 1. Encabezado */}
@@ -595,6 +616,7 @@ export default function PasesMode({ onOpenWallet, onExploreRadar, tasa = 0 }: Pr
             setIsRefreshing(true);
             await loadUserData();
             setIsRefreshing(false);
+      setAuthChecked(true);
           }}
           disabled={isRefreshing}
           className="aura-pases__sync"

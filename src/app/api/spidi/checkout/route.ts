@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@/lib/server';
+import { getServerAuthUser } from '@/lib/serverAuth';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import {
   buildSpidiIdentifier,
@@ -77,10 +77,7 @@ export async function POST(req: NextRequest) {
     let availableWalletCents = 0;
     if (useWallet) {
       try {
-        const supabase = await createClient();
-        const {
-          data: { user },
-        } = await supabase.auth.getUser();
+        const user = await getServerAuthUser(req);
         if (user && (!reservation.user_id || reservation.user_id === user.id)) {
           walletUserId = user.id;
           const { data: prof } = await supabaseAdmin

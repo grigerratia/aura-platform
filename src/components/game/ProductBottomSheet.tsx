@@ -1,4 +1,5 @@
 'use client';
+import { getAuthHeaders } from '@/lib/clientAuth';
 import { createPortal } from 'react-dom';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
@@ -671,7 +672,7 @@ export default function ProductBottomSheet({
     try {
       const res = await fetch('/api/spidi/checkout', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await getAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({
           reservationId: activeRes?.id,
           pin,
@@ -986,7 +987,7 @@ export default function ProductBottomSheet({
 
       const response = await fetch('/api/reservations/cancel', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await getAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({
           reservationId: isValidUUID ? resId : undefined,
           pin: targetPin,

@@ -5,6 +5,9 @@ import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
+import { purgeClientUserCache } from '@/lib/clientAuth';
+import { useMegaphoneStore } from '@/store/useMegaphoneStore';
+import { useReservations } from '@/store/useReservations';
 import { AURA_LEVELS, resolveAuraLevel } from '@/lib/auraPoints';
 import { useGameSound } from '@/hooks/useGameSound';
 import {
@@ -194,10 +197,21 @@ export default function TopHUD({
     setUser(null);
     setProfile(null);
     setHasStore(false);
+    setTrustScore(0);
+    setSaldoBilletera(0);
+    purgeClientUserCache();
+    useReservations.getState().clearActiveReservation();
+    useMegaphoneStore.getState().clearActiveMegaphone();
     try {
       await supabase.auth.signOut();
     } catch (err) {
       console.error('Error al cerrar sesión:', err);
+    }
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('aura_user_signed_out'));
+    }
+    if (onGoHome) {
+      onGoHome();
     }
     router.push('/');
     router.refresh();

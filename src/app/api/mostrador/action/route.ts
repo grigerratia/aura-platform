@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@/lib/server';
+import { getServerAuthUser } from '@/lib/serverAuth';
 import { supabaseAdmin, supabaseAdminStatus } from '@/lib/supabaseAdmin';
 import { COOKIE_MASTER, verificarTokenSesion } from '@/lib/sessionToken';
 import { AURA_POINT_RULES, getReservationPointsDelta } from '@/lib/auraPoints';
@@ -31,10 +31,7 @@ async function authorizeStoreOperator(req: NextRequest, storeId: string): Promis
   }
 
   try {
-    const supabase = await createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const user = await getServerAuthUser(req);
     if (!user) return false;
 
     const [{ data: store }, { data: prof }] = await Promise.all([
