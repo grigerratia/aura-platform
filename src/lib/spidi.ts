@@ -14,6 +14,8 @@ export interface SpidiConfig {
   apiUrl: string;
   accountId: string;
   apiToken: string;
+  shortName: string;
+  password: string;
   webhookSecret: string;
   agreementId: string;
 }
@@ -22,32 +24,106 @@ export function getSpidiConfig(): SpidiConfig {
   const apiUrl = (process.env.SPIDI_API_URL || '').replace(/\/+$/, '');
   const accountId = process.env.SPIDI_ACCOUNT_ID || '';
   const apiToken = process.env.SPIDI_API_TOKEN || '';
+  const shortName = process.env.SPIDI_SHORT_NAME || '';
+  const password = process.env.SPIDI_PASSWORD || '';
   const webhookSecret = process.env.SPIDI_WEBHOOK_SECRET || '';
   const agreementId = process.env.SPIDI_AGREEMENT_ID || '';
 
-  const missing = Object.entries({
-    SPIDI_API_URL: apiUrl,
-    SPIDI_ACCOUNT_ID: accountId,
-    SPIDI_API_TOKEN: apiToken,
-    SPIDI_WEBHOOK_SECRET: webhookSecret,
-    SPIDI_AGREEMENT_ID: agreementId,
-  })
-    .filter(([, value]) => !value)
-    .map(([key]) => key);
+  const missing: string[] = [];
+  if (!apiUrl) missing.push('SPIDI_API_URL');
+  if (!accountId) missing.push('SPIDI_ACCOUNT_ID');
+  if (!webhookSecret) missing.push('SPIDI_WEBHOOK_SECRET');
+  if (!agreementId) missing.push('SPIDI_AGREEMENT_ID');
+  if (!apiToken && !(shortName && password)) {
+    missing.push('SPIDI_API_TOKEN (o SPIDI_SHORT_NAME + SPIDI_PASSWORD)');
+  }
 
   if (missing.length > 0) {
     throw new Error(`[SPIDI] Faltan variables de entorno: ${missing.join(', ')}`);
   }
 
-  return { apiUrl, accountId, apiToken, webhookSecret, agreementId };
+  return { apiUrl, accountId, apiToken, shortName, password, webhookSecret, agreementId };
 }
 
-/**
- * Fases de pago soportadas:
- * - split_payment: Pago único con Split nativo (tienda + comisión Aura en 1 transacción)
- * - aura_fee: Pago de tarifa Aura (Manadas 3% o flujo legado)
- * - store_payment: Pago a tienda en flujo legado de 2 pasos
- */
+// Caché en memoria para rotación automática de JWT en entornos reales SPIDI
+let cachedJwtToken = '';
+let cachedJwtExpiresAtMs = 0;
+
+function decodeJwtExpiryMs(jwt: string): number {
+  try {
+    const parts = jwt.split('.');
+    if (parts.length < 2) return Date.now() + 8 * 60 * 1000;
+    const payloadJson = Buffer.from(parts[1], 'base64url').toString('utf8');
+    const payload = JSON.parse(payloadJson) as { exp?: number };
+    if (typeof payload.exp === 'number' && Number.isFinite(payload.exp)) {
+      return payload.exp * 1000;
+    }
+  } catch {}
+  return Date.now() + 8 * 60 * 1000;
+}
+
+async function fetchFreshSpidiToken(config: SpidiConfig): Promise<string> {
+  if (!config.shortName || !config.password) {
+    return config.apiToken;
+  }
+
+  const loginUrl = `${config.apiUrl}/spidipagos/login`;
+  const res = await fetch(loginUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      short_name: config.shortName,
+      password: config.password,
+    }),
+    cache: 'no-store',
+  });
+
+  const data = await res.json();
+  const token: string | undefined = data?.token || data?.data?.token || data?.access_token;
+  if (!res.ok || !token) {
+    if (config.apiToken) return config.apiToken;
+    throw new Error(`[SPIDI Login Error ${res.status}] ${data?.message || res.statusText}`);
+  }
+
+  cachedJwtToken = token;
+  cachedJwtExpiresAtMs = decodeJwtExpiryMs(token);
+  return token;
+}
+
+async function getSpidiBearerToken(config: SpidiConfig, forceRefresh = false): Promise<string> {
+  if (!config.shortName || !config.password) {
+    return config.apiToken;
+  }
+
+  const safetyMarginMs = 60_000;
+  if (!forceRefresh && cachedJwtToken && Date.now() + safetyMarginMs < cachedJwtExpiresAtMs) {
+    return cachedJwtToken;
+  }
+
+  return fetchFreshSpidiToken(config);
+}
+
+async function spidiRequest(
+  config: SpidiConfig,
+  endpoint: string,
+  init: RequestInit
+): Promise<Response> {
+  const token = await getSpidiBearerToken(config, false);
+  const headers = new Headers(init.headers || {});
+  headers.set('Authorization', `Bearer ${token}`);
+
+  let res = await fetch(endpoint, { ...init, headers });
+
+  // Si el JWT expiró en vuelo y tenemos credenciales de login, rotar token y reintentar 1 vez
+  if (res.status === 401 && config.shortName && config.password) {
+    const freshToken = await getSpidiBearerToken(config, true);
+    headers.set('Authorization', `Bearer ${freshToken}`);
+    res = await fetch(endpoint, { ...init, headers });
+  }
+
+  return res;
+}
+
 export type SpidiPhase = 'split_payment' | 'aura_fee' | 'store_payment';
 
 export const AURA_FEE_RATE = 0.04;
@@ -199,12 +275,9 @@ export async function createSpidiButtonSession(
     payload.split = params.split;
   }
 
-  const res = await fetch(endpoint, {
+  const res = await spidiRequest(config, endpoint, {
     method: 'POST',
-    headers: {
-      Authorization: `Bearer ${config.apiToken}`,
-      'Content-Type': 'application/json',
-    },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   });
 
@@ -244,22 +317,15 @@ export interface SpidiPartnerResponse {
   };
 }
 
-/**
- * Registra un comercio aliado en SPIDI como receptor de Split (POST /api/v1/ext/partner).
- * Devuelve split_recipient_agreement_id (prefijo rcv_...).
- */
 export async function createSpidiPartner(
   params: CreateSpidiPartnerParams
 ): Promise<SpidiPartnerResponse> {
   const config = getSpidiConfig();
   const endpoint = `${config.apiUrl}/v1/ext/partner`;
 
-  const res = await fetch(endpoint, {
+  const res = await spidiRequest(config, endpoint, {
     method: 'POST',
-    headers: {
-      Authorization: `Bearer ${config.apiToken}`,
-      'Content-Type': 'application/json',
-    },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(params),
   });
 
@@ -277,11 +343,8 @@ export async function getSpidiSessionStatus(sessionId: string) {
   const config = getSpidiConfig();
   const endpoint = `${config.apiUrl}/v1/ext/payment-sessions/status/${encodeURIComponent(sessionId)}`;
 
-  const res = await fetch(endpoint, {
+  const res = await spidiRequest(config, endpoint, {
     method: 'GET',
-    headers: {
-      Authorization: `Bearer ${config.apiToken}`,
-    },
     cache: 'no-store',
   });
 

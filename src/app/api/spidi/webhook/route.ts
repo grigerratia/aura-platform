@@ -86,6 +86,8 @@ export async function POST(req: NextRequest) {
         if (!isPaidStatus(tx.status)) {
           await settleSession(tx, 'paid', meta.bankRef, idempotencyKey, {
             transactionUrl: meta.transactionUrl,
+            paymentMethod: meta.paymentMethod,
+            cryptoOrderId: meta.cryptoOrderId,
             receiverCredits: meta.receiverCredits,
             receiverCreditsSummary: meta.receiverCreditsSummary,
           });
@@ -101,6 +103,8 @@ export async function POST(req: NextRequest) {
           idempotencyKey,
           {
             transactionUrl: meta.transactionUrl,
+            paymentMethod: meta.paymentMethod,
+            cryptoOrderId: meta.cryptoOrderId,
             receiverCredits: meta.receiverCredits,
             receiverCreditsSummary: meta.receiverCreditsSummary,
           }

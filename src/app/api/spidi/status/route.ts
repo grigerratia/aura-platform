@@ -60,6 +60,8 @@ async function refreshFromSpidi(tx: SpidiTxRow): Promise<SpidiTxRow> {
         remoteState === 'accredited' || Boolean(meta.receiverCredits) ? 'accredited' : 'paid';
       return await settleSession(tx, effectiveStatus, meta.bankRef, null, {
         transactionUrl: meta.transactionUrl,
+        paymentMethod: meta.paymentMethod,
+        cryptoOrderId: meta.cryptoOrderId,
         receiverCredits: meta.receiverCredits,
         receiverCreditsSummary: meta.receiverCreditsSummary,
       });

@@ -17,6 +17,8 @@ export interface SpidiTxRow {
   store_amount_usd?: number | null;
   aura_fee_usd?: number | null;
   spidi_transaction_url?: string | null;
+  payment_method?: string | null;
+  crypto_order_id?: string | null;
   receiver_credits?: Record<string, unknown> | null;
   receiver_credits_summary?: Record<string, unknown> | null;
   payment_url?: string | null;
@@ -25,6 +27,8 @@ export interface SpidiTxRow {
 
 export interface SpidiSettlementExtra {
   transactionUrl?: string | null;
+  paymentMethod?: string | null;
+  cryptoOrderId?: string | null;
   receiverCredits?: Record<string, unknown> | null;
   receiverCreditsSummary?: Record<string, unknown> | null;
 }
@@ -35,6 +39,8 @@ export const isPaidStatus = (status?: string | null) =>
 export function extractSpidiPaymentMeta(remote: any): {
   bankRef: string | null;
   transactionUrl: string | null;
+  paymentMethod: string | null;
+  cryptoOrderId: string | null;
   receiverCredits: Record<string, unknown> | null;
   receiverCreditsSummary: Record<string, unknown> | null;
 } {
@@ -50,13 +56,79 @@ export function extractSpidiPaymentMeta(remote: any): {
   const transactionUrl: string | null =
     sp?.spidi_transaction_url || remote?.spidi_transaction_url || null;
 
+  const paymentMethod: string | null =
+    sp?.payment_method || remote?.payment_method || null;
+
+  const cryptoOrderId: string | null =
+    sp?.crypto_details?.crypto_order_id || remote?.crypto_details?.crypto_order_id || null;
+
   const receiverCredits: Record<string, unknown> | null =
     sp?.receiver_credits || remote?.receiver_credits || null;
 
   const receiverCreditsSummary: Record<string, unknown> | null =
     sp?.receiver_credits_summary || remote?.receiver_credits_summary || null;
 
-  return { bankRef, transactionUrl, receiverCredits, receiverCreditsSummary };
+  return {
+    bankRef,
+    transactionUrl,
+    paymentMethod,
+    cryptoOrderId,
+    receiverCredits,
+    receiverCreditsSummary,
+  };
+}
+
+async function applyWalletDebitIdempotent(params: {
+  userId: string;
+  reservationId: string | null;
+  pin: string | null;
+  amountUsd: number;
+}): Promise<boolean> {
+  const { userId, reservationId, pin, amountUsd } = params;
+  if (!userId || !UUID_RE.test(userId) || amountUsd <= 0) return false;
+
+  try {
+    if (reservationId && UUID_RE.test(reservationId)) {
+      const { data: existing } = await supabaseAdmin
+        .from('wallet_transactions')
+        .select('id')
+        .eq('user_id', userId)
+        .eq('reservation_id', reservationId)
+        .eq('type', 'APPLIED_TO_UNLOCK')
+        .limit(1)
+        .maybeSingle();
+      if (existing) return true;
+    }
+
+    const { data: prof } = await supabaseAdmin
+      .from('profiles')
+      .select('wallet_credit_usd')
+      .eq('id', userId)
+      .maybeSingle();
+
+    const currentCredit = Number(prof?.wallet_credit_usd || 0);
+    const actualDebit = Number(Math.min(currentCredit, amountUsd).toFixed(2));
+    if (actualDebit <= 0) return false;
+
+    const newCredit = Number(Math.max(0, currentCredit - actualDebit).toFixed(2));
+    await supabaseAdmin
+      .from('profiles')
+      .update({ wallet_credit_usd: newCredit })
+      .eq('id', userId);
+
+    await supabaseAdmin.from('wallet_transactions').insert({
+      user_id: userId,
+      reservation_id: reservationId && UUID_RE.test(reservationId) ? reservationId : null,
+      amount_usd: -actualDebit,
+      type: 'APPLIED_TO_UNLOCK',
+      description: `Saldo Billetera aplicado en pago SPIDI (PIN #${pin || 'Aura'})`,
+    });
+
+    return true;
+  } catch (err) {
+    console.warn('[SPIDI Settlement] Error aplicando débito de billetera:', err);
+    return false;
+  }
 }
 
 export async function settleSession(
@@ -71,6 +143,8 @@ export async function settleSession(
   const tieneUuidReserva = Boolean(tx.reservation_id && UUID_RE.test(tx.reservation_id));
 
   const transactionUrl = extra?.transactionUrl || tx.spidi_transaction_url || null;
+  const paymentMethod = extra?.paymentMethod || tx.payment_method || null;
+  const cryptoOrderId = extra?.cryptoOrderId || tx.crypto_order_id || null;
   const receiverCredits = extra?.receiverCredits || tx.receiver_credits || null;
   const receiverCreditsSummary =
     extra?.receiverCreditsSummary || tx.receiver_credits_summary || null;
@@ -82,6 +156,8 @@ export async function settleSession(
   };
   if (idempotencyKey) txUpdate.idempotency_key = idempotencyKey;
   if (transactionUrl) txUpdate.spidi_transaction_url = transactionUrl;
+  if (paymentMethod) txUpdate.payment_method = paymentMethod;
+  if (cryptoOrderId) txUpdate.crypto_order_id = cryptoOrderId;
   if (receiverCredits) txUpdate.receiver_credits = receiverCredits;
   if (receiverCreditsSummary) txUpdate.receiver_credits_summary = receiverCreditsSummary;
 
@@ -91,13 +167,13 @@ export async function settleSession(
     .eq('session_id', tx.session_id);
 
   if (txErr) {
-    // Fallback si aún no se aplicaron las columnas nuevas de comprobante/liquidación
     const minimalUpdate: Record<string, unknown> = {
       status,
       bank_reference_id: ref,
       updated_at: ahora,
     };
     if (idempotencyKey) minimalUpdate.idempotency_key = idempotencyKey;
+    if (transactionUrl) minimalUpdate.spidi_transaction_url = transactionUrl;
     const { error: fallbackErr } = await supabaseAdmin
       .from('spidi_transactions')
       .update(minimalUpdate)
@@ -105,6 +181,26 @@ export async function settleSession(
     if (fallbackErr) {
       throw new Error(`No se pudo actualizar spidi_transactions: ${fallbackErr.message}`);
     }
+  }
+
+  // Leer metadata completa para verificar si se aplicó saldo de Billetera Aura
+  const { data: fullTx } = await supabaseAdmin
+    .from('spidi_transactions')
+    .select('amount_usd, expected_amount_usd, store_amount_usd, aura_fee_usd, metadata')
+    .eq('session_id', tx.session_id)
+    .maybeSingle();
+
+  const meta = (fullTx?.metadata as Record<string, unknown> | null) || {};
+  const walletAppliedUsd = Number(meta.walletAppliedUsd || 0);
+  const walletUserId = typeof meta.walletUserId === 'string' ? meta.walletUserId : '';
+  let walletDebited = false;
+  if (walletAppliedUsd > 0 && walletUserId) {
+    walletDebited = await applyWalletDebitIdempotent({
+      userId: walletUserId,
+      reservationId: tx.reservation_id,
+      pin: tx.reservation_pin,
+      amountUsd: walletAppliedUsd,
+    });
   }
 
   // 1. PAGO ÚNICO CON SPLIT (tienda + Aura en una sola sesión)
@@ -123,13 +219,6 @@ export async function settleSession(
           .maybeSingle()
       : await resQuery.eq('spidi_split_session_id', tx.session_id).maybeSingle();
 
-    const { data: fullTx } = await supabaseAdmin
-      .from('spidi_transactions')
-      .select('amount_usd, expected_amount_usd, store_amount_usd, aura_fee_usd, metadata')
-      .eq('session_id', tx.session_id)
-      .maybeSingle();
-
-    const meta = (fullTx?.metadata as Record<string, unknown> | null) || {};
     const totalPriceUsd = Number(resRow?.total_price || 0);
     const paidTotalUsd = Number(
       fullTx?.expected_amount_usd || fullTx?.amount_usd || tx.amount_usd || 0
@@ -164,7 +253,8 @@ export async function settleSession(
       aura_fee_status: 'paid',
       aura_fee_verified_at: ahora,
       aura_fee_reference: ref,
-      unlock_fee_usd: auraFeeUsd,
+      unlock_fee_usd: Number((auraFeeUsd + walletAppliedUsd).toFixed(2)),
+      paid_with_wallet: walletDebited || walletAppliedUsd > 0,
       initial_deposit: paidTotalUsd,
       store_pay_balance_usd: remainingBalanceUsd,
       spidi_status: status,
@@ -213,6 +303,7 @@ export async function settleSession(
       aura_fee_status: 'paid',
       aura_fee_verified_at: ahora,
       aura_fee_reference: ref,
+      paid_with_wallet: walletDebited || walletAppliedUsd > 0,
       spidi_status: status,
       spidi_bank_reference: ref,
       updated_at: ahora,
@@ -247,19 +338,12 @@ export async function settleSession(
           .maybeSingle()
       : await resQuery.eq('spidi_store_session_id', tx.session_id).maybeSingle();
 
-    const { data: fullTx } = await supabaseAdmin
-      .from('spidi_transactions')
-      .select('amount_usd, expected_amount_usd, metadata')
-      .eq('session_id', tx.session_id)
-      .maybeSingle();
-
     const totalUsd = Number(resRow?.total_price || 0);
-    const auraFeeUsd = Number(resRow?.unlock_fee_usd || +(totalUsd * 0.05).toFixed(2));
+    const auraFeeUsd = Number(resRow?.unlock_fee_usd || +(totalUsd * 0.04).toFixed(2));
     const paidInPhase2 = Number(
       fullTx?.expected_amount_usd || fullTx?.amount_usd || tx.amount_usd || 0
     );
-    const mode =
-      resRow?.store_payment_mode || (fullTx?.metadata as Record<string, unknown> | null)?.storeMode;
+    const mode = resRow?.store_payment_mode || meta.storeMode;
 
     const remainingStoreBalance =
       mode === 'full_95' || (totalUsd > 0 && paidInPhase2 >= totalUsd - auraFeeUsd - 0.05)
@@ -298,6 +382,8 @@ export async function settleSession(
     status,
     bank_reference_id: ref,
     spidi_transaction_url: transactionUrl,
+    payment_method: paymentMethod,
+    crypto_order_id: cryptoOrderId,
     receiver_credits: receiverCredits,
     receiver_credits_summary: receiverCreditsSummary,
   };

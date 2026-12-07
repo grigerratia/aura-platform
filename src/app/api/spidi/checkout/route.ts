@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { createClient } from '@/lib/server';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import {
   buildSpidiIdentifier,
@@ -22,6 +23,7 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const { reservationId, productName } = body;
+    const useWallet = Boolean(body.useWallet);
     const phase: SpidiPhase | undefined = isSpidiPhase(body.phase) ? body.phase : undefined;
     const rawMode = String(body.storeMode || 'deposit_35');
     const splitMode: SplitPaymentMode =
@@ -70,16 +72,37 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Verificar saldo real de Billetera Aura del usuario autenticado (solo dueño de la reserva)
+    let walletUserId: string | null = null;
+    let availableWalletCents = 0;
+    if (useWallet) {
+      try {
+        const supabase = await createClient();
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
+        if (user && (!reservation.user_id || reservation.user_id === user.id)) {
+          walletUserId = user.id;
+          const { data: prof } = await supabaseAdmin
+            .from('profiles')
+            .select('wallet_credit_usd')
+            .eq('id', user.id)
+            .maybeSingle();
+          availableWalletCents = Math.max(0, Math.round(Number(prof?.wallet_credit_usd || 0) * 100));
+        }
+      } catch {}
+    }
+
     const pricing = await getServerEffectivePricing();
     let amountUsd = 0;
     let storeAmountUsd: number | null = null;
     let auraFeeUsd: number | null = null;
     let remainingBalanceUsd: number | null = null;
+    let walletAppliedUsd = 0;
     let recipientAgreementId: string | null = null;
     let splitConfig: SpidiSplitConfig | undefined;
 
     if (phase === 'split_payment') {
-      // Verificar que no exista ya un pago completado para esta reserva
       if (
         isPaidStatus(reservation.spidi_split_status) ||
         isPaidStatus(reservation.spidi_store_status)
@@ -115,9 +138,20 @@ export async function POST(req: NextRequest) {
       }
 
       const breakdown = computeSplitBreakdownUsd(priceUsd, splitMode, pricing);
-      amountUsd = breakdown.totalUsd;
+      const baseAuraCents = Math.round(breakdown.auraFeeUsd * 100);
+      const storeCents = Math.round(breakdown.storeAmountUsd * 100);
+
+      // En SPIDI Split, el total debe ser estrictamente mayor al monto de la tienda (mín. $0.10 para Aura)
+      const maxWalletDiscountCents = Math.max(0, baseAuraCents - 10);
+      const appliedWalletCents = Math.min(availableWalletCents, maxWalletDiscountCents);
+      walletAppliedUsd = Number((appliedWalletCents / 100).toFixed(2));
+
+      const finalAuraCents = baseAuraCents - appliedWalletCents;
+      const finalTotalCents = storeCents + finalAuraCents;
+
+      amountUsd = Number((finalTotalCents / 100).toFixed(2));
       storeAmountUsd = breakdown.storeAmountUsd;
-      auraFeeUsd = breakdown.auraFeeUsd;
+      auraFeeUsd = Number((finalAuraCents / 100).toFixed(2));
       remainingBalanceUsd = breakdown.remainingBalanceUsd;
       const resolvedRecipientId = String(store.spidi_recipient_agreement_id);
       recipientAgreementId = resolvedRecipientId;
@@ -184,11 +218,60 @@ export async function POST(req: NextRequest) {
           { status: 409 }
         );
       }
-      amountUsd = isManada
+      const rawFeeUsd = isManada
         ? Number(reservation.unlock_fee_usd) > 0
           ? Number(reservation.unlock_fee_usd)
           : computeManadaAuraFeeUsd(priceUsd, pricing)
         : computePhaseAmountUsd(priceUsd, 'aura_fee', legacyStoreMode);
+
+      const feeCents = Math.round(rawFeeUsd * 100);
+
+      // Si la Billetera Aura cubre el 100% de la tarifa de Manada, pagar directo en servidor sin SPIDI
+      if (walletUserId && availableWalletCents >= feeCents && feeCents > 0) {
+        const nowIso = new Date().toISOString();
+        const newCredit = Number(((availableWalletCents - feeCents) / 100).toFixed(2));
+        await supabaseAdmin
+          .from('profiles')
+          .update({ wallet_credit_usd: newCredit })
+          .eq('id', walletUserId);
+
+        try {
+          await supabaseAdmin.from('wallet_transactions').insert({
+            user_id: walletUserId,
+            reservation_id: UUID_RE.test(String(reservation.id)) ? reservation.id : null,
+            amount_usd: -rawFeeUsd,
+            type: 'APPLIED_TO_UNLOCK',
+            description: `Desbloqueo 100% con Billetera Aura (PIN #${cleanPin})`,
+          });
+        } catch {}
+
+        const resUpdate: Record<string, unknown> = {
+          aura_fee_status: 'paid',
+          aura_fee_verified_at: nowIso,
+          aura_fee_reference: `WALLET-${cleanPin}`,
+          paid_with_wallet: true,
+          updated_at: nowIso,
+        };
+        if (isManada) {
+          resUpdate.status = 'confirmed';
+          resUpdate.current_step = 'OPTION_A_TICKET';
+        }
+        await supabaseAdmin.from('reservations').update(resUpdate).eq('id', reservation.id);
+
+        return NextResponse.json({
+          success: true,
+          phase,
+          paidWithWalletOnly: true,
+          walletAppliedUsd: rawFeeUsd,
+          amountUsd: 0,
+        });
+      }
+
+      // Descuento parcial de billetera respetando mínimo operativo SPIDI ($0.50)
+      const maxPartialCents = Math.max(0, feeCents - 50);
+      const appliedCents = Math.min(availableWalletCents, maxPartialCents);
+      walletAppliedUsd = Number((appliedCents / 100).toFixed(2));
+      amountUsd = Number(((feeCents - appliedCents) / 100).toFixed(2));
     }
 
     const identifier = buildSpidiIdentifier(cleanPin, phase);
@@ -197,7 +280,7 @@ export async function POST(req: NextRequest) {
       phase === 'split_payment'
         ? `${splitMode === 'full_100' ? 'Compra total' : 'Apartado 7 días'} Aura: ${prodLabel}`.slice(0, 120)
         : phase === 'aura_fee'
-        ? `${isManada ? 'Desbloqueo Manada 3%' : 'Desbloqueo Aura'}: ${prodLabel}`.slice(0, 100)
+        ? `${isManada ? 'Desbloqueo Manada' : 'Desbloqueo Aura'}: ${prodLabel}`.slice(0, 100)
         : `Apartado en tienda: ${prodLabel}`.slice(0, 100);
 
     const config = getSpidiConfig();
@@ -258,6 +341,8 @@ export async function POST(req: NextRequest) {
         storeAmountUsd,
         auraFeeUsd,
         remainingBalanceUsd,
+        walletAppliedUsd,
+        walletUserId: walletAppliedUsd > 0 ? walletUserId : null,
         recipientAgreementId,
         productName: prodLabel,
         auraFeeRate: pricing.auraFeeRate,
@@ -281,7 +366,7 @@ export async function POST(req: NextRequest) {
             spidi_split_status: 'created',
             spidi_status: 'created',
             store_payment_mode: splitMode,
-            unlock_fee_usd: auraFeeUsd,
+            unlock_fee_usd: Number(((auraFeeUsd || 0) + walletAppliedUsd).toFixed(2)),
           }
         : phase === 'aura_fee'
         ? { spidi_aura_session_id: sessionId, spidi_status: 'created' }
@@ -302,6 +387,7 @@ export async function POST(req: NextRequest) {
       amountUsd: sessionData.amount_reference,
       storeAmountUsd,
       auraFeeUsd,
+      walletAppliedUsd,
       remainingBalanceUsd,
       identifier: sessionData.identifier,
     });
