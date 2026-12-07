@@ -126,6 +126,27 @@ export default function ProductBottomSheet({
   const [remainingBalanceOverride, setRemainingBalanceOverride] = useState<number | null>(null);
   const [userWalletCredit, setUserWalletCredit] = useState<number>(0);
   const [useWallet, setUseWallet] = useState<boolean>(false);
+
+  useEffect(() => {
+    const refreshWallet = async () => {
+      try {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) return;
+        const { data: p } = await supabase
+          .from('profiles')
+          .select('wallet_credit_usd')
+          .eq('id', user.id)
+          .maybeSingle();
+        if (p && p.wallet_credit_usd !== undefined && p.wallet_credit_usd !== null) {
+          const val = Number(p.wallet_credit_usd) || 0;
+          setUserWalletCredit(val);
+          if (val > 0) setUseWallet(true);
+        }
+      } catch {}
+    };
+    window.addEventListener('aura_wallet_updated', refreshWallet);
+    return () => window.removeEventListener('aura_wallet_updated', refreshWallet);
+  }, []);
   const [effectivePricing, setEffectivePricing] = useState<EffectivePricing>(
     () => cachedClientPricing || DEFAULT_EFFECTIVE_PRICING
   );
@@ -329,11 +350,15 @@ export default function ProductBottomSheet({
         } = await supabase.auth.getUser();
         if (user) {
           setCurrentUserId(user.id);
-          const { data: prof } = await supabase
+          const { data: prof, error: profErr } = await supabase
             .from('profiles')
-            .select('full_name, phone, wallet_credit_usd, is_blocked, block_reason')
+            .select('*')
             .eq('id', user.id)
             .maybeSingle();
+
+          if (profErr) {
+            console.warn('[ProductBottomSheet] Error cargando perfil/billetera:', profErr.message);
+          }
 
           const name =
             prof?.full_name ||
