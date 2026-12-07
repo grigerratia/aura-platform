@@ -106,10 +106,8 @@ export default function GameProductCard({
 
   const ctaLabel =
     groupJoinedCount !== undefined && groupTargetCount !== undefined
-      ? 'Ver manada'
-      : !hideDiscounts && product.discount_percent && product.discount_percent > 0
-      ? `Ver oferta (-${product.discount_percent}%)`
-      : 'Ver disponibilidad';
+      ? 'Unirme'
+      : 'Lo quiero';
 
   return (
     <article

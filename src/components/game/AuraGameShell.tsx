@@ -476,6 +476,8 @@ export default function AuraGameShell({
               stores={cityStores}
               onSelectProduct={(p) => setSelectedProduct(p)}
               tasa={initialTasa}
+              selectedCity={selectedCity}
+              onOpenRelampago={() => navigateMode('relampago')}
             />
           ) : activeMode === 'relampago' ? (
             <RelampagoMode

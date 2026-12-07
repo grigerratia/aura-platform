@@ -17,6 +17,8 @@ import {
   Radar as RadarIcon,
   Store as StoreIcon,
   Megaphone,
+  Zap,
+  ShieldCheck,
 } from 'lucide-react';
 import { useGameSound } from '@/hooks/useGameSound';
 import { useMegaphoneStore } from '@/store/useMegaphoneStore';
@@ -38,6 +40,8 @@ interface Props {
   stores: Store[];
   onSelectProduct: (p: Product) => void;
   tasa?: number;
+  selectedCity?: string;
+  onOpenRelampago?: () => void;
 }
 
 export interface ActiveFiltersState {
@@ -52,6 +56,8 @@ export default function RadarMode({
   stores = [],
   onSelectProduct,
   tasa = 500,
+  selectedCity = 'Cumaná',
+  onOpenRelampago,
 }: Props) {
   const { playTap } = useGameSound();
   const {
@@ -262,8 +268,95 @@ export default function RadarMode({
     selectedStoreId,
   ]);
 
+  const flashOffersCount = useMemo(() => {
+    const seen = new Set<string>();
+    let count = 0;
+    for (const p of products) {
+      const key = p.store_product_id || `${p.id}-${p.store_id || ''}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      if (hasActiveFlashDiscount(p)) count++;
+    }
+    return count;
+  }, [products]);
+
+  const showHero =
+    !activeQuery &&
+    !selectedStoreId &&
+    selectedCategory === 'all' &&
+    !activeFilters.favorites &&
+    !activeFilters.followedStores;
+
   return (
     <div className="aura-mode">
+      {/* 0. Hero principal estilo Aura (ligero, sin pastillas y se oculta al buscar/filtrar) */}
+      {showHero && (
+        <section className="aura-hero" aria-label="Resumen de Aura">
+          <div className="aura-hero__copy">
+            <div className="aura-hero__kicker">
+              <MapPin size={13} />
+              <span>{selectedCity} · Precios reales y stock verificado</span>
+            </div>
+            <h1 className="aura-hero__title">
+              Encuentra hoy lo que buscas{' '}
+              <span className="aura-hero__accent">sin preguntar «al DM»</span>.
+            </h1>
+            <p className="aura-hero__desc">
+              Compara precios reales en tiendas locales, confirma existencia al instante y retira gratis en 3 horas o aparta hasta por 7 días.
+            </p>
+          </div>
+
+          <div className="aura-hero__side">
+            <div className="aura-hero__actions">
+              {flashOffersCount > 0 && onOpenRelampago && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    playTap();
+                    onOpenRelampago();
+                  }}
+                  className="aura-hero__btn aura-hero__btn--primary"
+                >
+                  <Zap size={14} />
+                  <span>
+                    Ver {flashOffersCount} {flashOffersCount === 1 ? 'oferta' : 'ofertas'} Relámpago
+                  </span>
+                  <ArrowRight size={14} />
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  playTap();
+                  openMegaphoneWithQuery('', 'moda');
+                }}
+                className="aura-hero__btn aura-hero__btn--secondary"
+              >
+                <Megaphone size={14} />
+                <span>¿No lo ves? Pregunta al Megáfono</span>
+              </button>
+            </div>
+
+            <div className="aura-hero__stats">
+              <span className="aura-hero__stat">
+                <strong>{registeredStores.length}</strong>{' '}
+                {registeredStores.length === 1 ? 'tienda' : 'tiendas'}
+              </span>
+              <span className="aura-hero__dot" aria-hidden="true">·</span>
+              <span className="aura-hero__stat">
+                <strong>{filteredProducts.length}</strong> en Radar
+              </span>
+              <span className="aura-hero__dot" aria-hidden="true">·</span>
+              <span className="aura-hero__stat aura-hero__stat--trust">
+                <ShieldCheck size={13} />
+                Retiro 3h gratis
+              </span>
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* 1. Encabezado minimalista */}
       <header className="aura-mode__header">
         <div className="aura-mode__heading">
