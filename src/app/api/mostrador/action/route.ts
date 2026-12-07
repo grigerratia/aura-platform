@@ -13,6 +13,22 @@ async function authorizeStoreOperator(req: NextRequest, storeId: string): Promis
   const masterSession = verificarTokenSesion<{ role: string }>(masterToken);
   if (masterSession?.role === 'master') return true;
 
+  for (const cookie of req.cookies.getAll()) {
+    const posSession = verificarTokenSesion<{
+      role?: string;
+      storeId?: string;
+      store_id?: string;
+    }>(cookie.value);
+    if (
+      posSession &&
+      (posSession.role === 'master' ||
+        posSession.storeId === storeId ||
+        posSession.store_id === storeId)
+    ) {
+      return true;
+    }
+  }
+
   try {
     const supabase = await createClient();
     const {

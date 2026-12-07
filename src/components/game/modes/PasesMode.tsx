@@ -9,6 +9,7 @@ import {
 } from '@/store/useReservations';
 import { useGameSound } from '@/hooks/useGameSound';
 import { supabase } from '@/lib/supabase';
+import { resolveAuraLevel } from '@/lib/auraPoints';
 import {
   Ticket,
   Clock,
@@ -38,7 +39,7 @@ export default function PasesMode({ onOpenWallet, onExploreRadar, tasa = 0 }: Pr
 
   const [activeList, setActiveList] = useState<any[]>([]);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [trustScore, setTrustScore] = useState(100);
+  const [trustScore, setTrustScore] = useState<number>(0);
   const [completedTickets, setCompletedTickets] = useState<any[]>([]);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
 
@@ -78,11 +79,7 @@ export default function PasesMode({ onOpenWallet, onExploreRadar, tasa = 0 }: Pr
           .eq('id', user.id)
           .maybeSingle();
 
-        if (profile?.trust_score !== undefined && profile?.trust_score !== null) {
-          setTrustScore(Number(profile.trust_score));
-        } else {
-          setTrustScore(100);
-        }
+        setTrustScore(Math.max(0, Number(profile?.trust_score ?? 0)));
 
         // 1. Historial estrictamente por user_id (nunca por teléfono)
         const { data: dbCompleted } = await supabase
@@ -313,9 +310,9 @@ export default function PasesMode({ onOpenWallet, onExploreRadar, tasa = 0 }: Pr
       }
 
       // Modo invitado (sin sesión): cargar solo reservas locales sin user_id ajeno
+      setTrustScore(0);
       if (typeof window !== 'undefined') {
-        const localScore = localStorage.getItem('aura_trust_score');
-        if (localScore) setTrustScore(Number(localScore) || 100);
+        localStorage.removeItem('aura_trust_score');
         setCompletedTickets(getCleanCompletedTickets());
       }
 
@@ -544,41 +541,17 @@ export default function PasesMode({ onOpenWallet, onExploreRadar, tasa = 0 }: Pr
     loadUserData();
   };
 
-  const getRankInfo = (score: number) => {
-    if (score >= 95) {
-      return {
-        name: 'Nivel Oro VIP',
-        color: 'text-amber-400',
-        border: 'border-slate-800',
-        bg: 'bg-amber-950/20',
-        bar: 'bg-gradient-to-r from-amber-400 to-yellow-300',
-        dot: 'bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.9)]',
-      };
-    }
-    if (score >= 80) {
-      return {
-        name: 'Nivel Plata',
-        color: 'text-slate-200',
-        border: 'border-slate-800',
-        bg: 'bg-slate-900/40',
-        bar: 'bg-gradient-to-r from-slate-400 to-slate-200',
-        dot: 'bg-slate-300 shadow-[0_0_8px_rgba(203,213,225,0.9)]',
-      };
-    }
-    return {
-      name: 'Nivel Bronce',
-      color: 'text-emerald-400',
-      border: 'border-slate-800',
-      bg: 'bg-slate-900/40',
-      bar: 'bg-gradient-to-r from-teal-500 to-[#00ffb2]',
-      dot: 'bg-emerald-400 shadow-[0_0_8px_rgba(0,255,178,0.9)]',
-    };
+  const levelInfo = resolveAuraLevel(trustScore);
+  const rank = {
+    name: `Nivel ${levelInfo.name}`,
+    color: levelInfo.key === 'oro' ? 'text-amber-400' : 'text-emerald-400',
+    border: 'border-slate-800',
+    bg: 'bg-slate-900/40',
+    bar: 'bg-gradient-to-r from-teal-500 to-[#00ffb2]',
+    dot: 'bg-emerald-400',
   };
-
-  const rank = getRankInfo(trustScore);
-  const scorePercent = Math.min(100, Math.round((trustScore / 200) * 100));
-
-  const repTone = trustScore >= 80 ? 'good' : trustScore >= 60 ? 'warn' : 'low';
+  const scorePercent = levelInfo.progressPct;
+  const repTone = trustScore >= 100 ? 'good' : 'warn';
 
   const uniqueCompletedTickets = completedTickets.filter((t, idx, arr) => {
     const pin = String(t.pin || t.pin_code || '').replace(/[^0-9]/g, '');

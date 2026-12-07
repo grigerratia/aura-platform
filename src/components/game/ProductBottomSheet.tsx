@@ -124,6 +124,8 @@ export default function ProductBottomSheet({
   const [spidiTransactionUrl, setSpidiTransactionUrl] = useState<string>('');
   const [paidAmountOverride, setPaidAmountOverride] = useState<number | null>(null);
   const [remainingBalanceOverride, setRemainingBalanceOverride] = useState<number | null>(null);
+  const [userWalletCredit, setUserWalletCredit] = useState<number>(0);
+  const [useWallet, setUseWallet] = useState<boolean>(false);
   const [effectivePricing, setEffectivePricing] = useState<EffectivePricing>(
     () => cachedClientPricing || DEFAULT_EFFECTIVE_PRICING
   );
@@ -178,7 +180,20 @@ export default function ProductBottomSheet({
   const depositPreview = computeSplitPreview(auraPrice, 'deposit_35', effectivePricing);
   const fullPreview = computeSplitPreview(auraPrice, 'full_100', effectivePricing);
   const activePreview = computeSplitPreview(auraPrice, splitMode, effectivePricing);
-  const payNowUSD = paidAmountOverride ?? activePreview.payNowUSD;
+
+  const maxWalletDiscountCents = Math.max(0, Math.round(activePreview.auraFeeUSD * 100) - 10);
+  const walletDiscountUSD =
+    useWallet && userWalletCredit > 0
+      ? Number(
+          (
+            Math.min(Math.round(userWalletCredit * 100), maxWalletDiscountCents) / 100
+          ).toFixed(2)
+        )
+      : 0;
+  const previewPayNowAfterWallet = Number(
+    Math.max(0.5, activePreview.payNowUSD - walletDiscountUSD).toFixed(2)
+  );
+  const payNowUSD = paidAmountOverride ?? previewPayNowAfterWallet;
   const payNowVES = Math.round(payNowUSD * effectiveTasa);
   const remainingBalanceUSD =
     splitMode === 'full_100'
@@ -316,7 +331,7 @@ export default function ProductBottomSheet({
           setCurrentUserId(user.id);
           const { data: prof } = await supabase
             .from('profiles')
-            .select('full_name, phone, is_blocked, block_reason')
+            .select('full_name, phone, wallet_credit_usd, is_blocked, block_reason')
             .eq('id', user.id)
             .maybeSingle();
 
@@ -328,6 +343,10 @@ export default function ProductBottomSheet({
             'Cliente Aura';
           setCustomerName(name);
           setCustomerPhone(prof?.phone || user.phone || user.user_metadata?.phone || '');
+
+          const creditVal = Number(prof?.wallet_credit_usd || 0);
+          setUserWalletCredit(creditVal);
+          setUseWallet(creditVal > 0);
 
           if (prof?.is_blocked) {
             setIsUserBlocked(true);
@@ -375,6 +394,12 @@ export default function ProductBottomSheet({
     setSpidiSession(null);
     setPaidAmountOverride(null);
     setRemainingBalanceOverride(null);
+  };
+
+  const handleToggleWallet = (nextUse: boolean) => {
+    setUseWallet(nextUse);
+    setSpidiSession(null);
+    setPaidAmountOverride(null);
   };
 
   // PASO 1 -> VERIFICACIÓN AUTOMÁTICA INSTANTÁNEA (sin pantalla de espera)
@@ -628,6 +653,7 @@ export default function ProductBottomSheet({
           phase: 'split_payment',
           storeMode: splitMode,
           productName: product.name,
+          useWallet,
         }),
       });
 
@@ -728,6 +754,9 @@ export default function ProductBottomSheet({
           setActiveReservation(confirmedRes);
           if (typeof window !== 'undefined') {
             window.dispatchEvent(new CustomEvent('aura_reservation_updated'));
+            if (useWallet) {
+              window.dispatchEvent(new CustomEvent('aura_wallet_updated'));
+            }
           }
         }
 
@@ -1055,6 +1084,10 @@ export default function ProductBottomSheet({
                     payNowVES={payNowVES}
                     remainingBalanceUSD={remainingBalanceUSD}
                     remainingBalanceVES={remainingBalanceVES}
+                    userWalletCredit={userWalletCredit}
+                    useWallet={useWallet}
+                    setUseWallet={handleToggleWallet}
+                    walletDiscountUSD={walletDiscountUSD}
                     spidiLoading={spidiLoading}
                     spidiSession={spidiSession}
                     onCreateSpidiSplitPayment={handleCreateSpidiSplitPayment}

@@ -51,7 +51,7 @@ export interface MiembroManada {
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const MAX_MANADAS_ACTIVAS_POR_USUARIO = 3;
-export const REPUTACION_MINIMA_MANADAS = 80;
+export const REPUTACION_MINIMA_MANADAS = 0;
 export const MANADA_AURA_FEE_RATE = 0.03;
 
 export function calcularTarifaAuraManada(subtotalUsd: number): number {
@@ -299,9 +299,7 @@ export async function unirseAManada(params: {
       .eq('id', usuarioId)
       .maybeSingle();
 
-    const reputacion = perfil?.trust_score !== undefined && perfil?.trust_score !== null
-      ? Number(perfil.trust_score)
-      : 100;
+    const reputacion = Math.max(0, Number(perfil?.trust_score ?? 0));
 
     if (reputacion < REPUTACION_MINIMA_MANADAS) {
       return {

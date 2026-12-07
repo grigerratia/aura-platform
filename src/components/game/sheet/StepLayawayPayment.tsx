@@ -8,6 +8,7 @@ import {
   ExternalLink,
   ArrowLeft,
   X,
+  Wallet,
 } from 'lucide-react';
 
 export interface LayawayPhaseSession {
@@ -30,6 +31,10 @@ interface Props {
   payNowVES: number;
   remainingBalanceUSD: number;
   remainingBalanceVES: number;
+  userWalletCredit: number;
+  useWallet: boolean;
+  setUseWallet: (use: boolean) => void;
+  walletDiscountUSD: number;
   spidiLoading: boolean;
   spidiSession: LayawayPhaseSession | null;
   onCreateSpidiSplitPayment: () => void;
@@ -52,6 +57,10 @@ export default function StepLayawayPayment({
   payNowVES,
   remainingBalanceUSD,
   remainingBalanceVES,
+  userWalletCredit,
+  useWallet,
+  setUseWallet,
+  walletDiscountUSD,
   spidiLoading,
   spidiSession,
   onCreateSpidiSplitPayment,
@@ -76,7 +85,7 @@ export default function StepLayawayPayment({
         </p>
       </div>
 
-      {/* Selector de modalidad: 35% Apartado vs 100% Total */}
+      {/* Selector de modalidad: Apartado vs Pago total */}
       <div className="aura-sheet-actions aura-sheet-actions--row">
         <button
           type="button"
@@ -123,8 +132,52 @@ export default function StepLayawayPayment({
         </button>
       </div>
 
+      {/* Billetera Aura disponible */}
+      {userWalletCredit > 0 && (
+        <label
+          className="aura-box"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 10,
+            padding: '10px 12px',
+            cursor: 'pointer',
+          }}
+        >
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: '0.84rem' }}>
+            <input
+              type="checkbox"
+              checked={useWallet}
+              disabled={spidiLoading}
+              onChange={(e) => {
+                playTap();
+                setUseWallet(e.target.checked);
+              }}
+            />
+            <Wallet size={15} />
+            <span>
+              Usar Billetera Aura (<strong>${userWalletCredit.toFixed(2)}</strong> disponible)
+            </span>
+          </span>
+          {useWallet && walletDiscountUSD > 0 && (
+            <span style={{ fontSize: '0.82rem', fontWeight: 700, color: '#059669' }}>
+              -${walletDiscountUSD.toFixed(2)}
+            </span>
+          )}
+        </label>
+      )}
+
       {/* Resumen limpio */}
       <div className="aura-receipt">
+        {useWallet && walletDiscountUSD > 0 && (
+          <div className="aura-receipt__row">
+            <span className="aura-receipt__label">Descuento Billetera Aura</span>
+            <span className="aura-receipt__val aura-receipt__val--emerald">
+              -${walletDiscountUSD.toFixed(2)} USD
+            </span>
+          </div>
+        )}
         <div className="aura-receipt__row">
           <span className="aura-receipt__label">Total a pagar ahora</span>
           <span className="aura-receipt__val aura-receipt__val--indigo">
@@ -162,7 +215,10 @@ export default function StepLayawayPayment({
           )}
         </button>
       ) : (
-        <div className="aura-box" style={{ display: 'flex', flexDirection: 'column', gap: '12px', alignItems: 'center' }}>
+        <div
+          className="aura-box"
+          style={{ display: 'flex', flexDirection: 'column', gap: '12px', alignItems: 'center' }}
+        >
           {spidiSession.paymentQr && (
             <img
               src={spidiSession.paymentQr}
@@ -184,7 +240,9 @@ export default function StepLayawayPayment({
             style={{ width: '100%', textDecoration: 'none' }}
           >
             <ExternalLink size={15} />
-            <span>Abrir pasarela SPIDI (${Number(spidiSession.amountUsd || payNowUSD).toFixed(2)})</span>
+            <span>
+              Abrir pasarela SPIDI (${Number(spidiSession.amountUsd || payNowUSD).toFixed(2)})
+            </span>
           </a>
 
           <button

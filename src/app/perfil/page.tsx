@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
+import { resolveAuraLevel } from '@/lib/auraPoints';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -55,7 +56,7 @@ export default function ProfilePage() {
     shoe_size: '',
     clothing_size: '',
     wallet_credit_usd: 0,
-    trust_score: 100,
+    trust_score: 0,
     is_vip: false,
     role: 'customer',
   });
@@ -104,7 +105,7 @@ export default function ProfilePage() {
           shoe_size: profileData?.shoe_size || meta.preferred_shoe_size || '',
           clothing_size: profileData?.clothing_size || meta.preferred_clothing_size || '',
           wallet_credit_usd: profileData?.wallet_credit_usd ?? 0,
-          trust_score: profileData?.trust_score ?? 100,
+          trust_score: Number(profileData?.trust_score ?? 0),
           is_vip: profileData?.is_vip ?? false,
           role: profileData?.role || 'customer',
         });
@@ -235,13 +236,13 @@ export default function ProfilePage() {
           </div>
 
           <div className="aura-profile__stat">
-            <span className="aura-profile__stat-k">Reputación</span>
+            <span className="aura-profile__stat-k">Puntos Aura</span>
             <div className="aura-profile__stat-v">
               <ShieldCheck size={20} style={{ color: 'var(--aura-sky)' }} />
               <span>{profile.trust_score} pts</span>
             </div>
             <span className="aura-profile__stat-sub">
-              {profile.trust_score >= 95 ? 'Oro' : profile.trust_score >= 80 ? 'Plata' : 'Bronce'}
+              Nivel {resolveAuraLevel(profile.trust_score).name}
             </span>
           </div>
 

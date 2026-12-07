@@ -121,7 +121,7 @@ export default function AuraGameShell({
 
   // Estado de celebración de compra concretada en mostrador
   const [celebratedReservation, setCelebratedReservation] = useState<Reservation | null>(null);
-  const [currentTrustScore, setCurrentTrustScore] = useState<number>(100);
+  const [currentTrustScore, setCurrentTrustScore] = useState<number>(0);
 
   // Estado del Modal de Billetera
   const [isWalletOpen, setIsWalletOpen] = useState(false);
@@ -163,12 +163,7 @@ export default function AuraGameShell({
         }
       } catch {}
 
-      if (typeof window !== 'undefined') {
-        const local = localStorage.getItem('aura_trust_score');
-        if (local) {
-          setCurrentTrustScore(Number(local) || 100);
-        }
-      }
+      setCurrentTrustScore(0);
     };
 
     cargarPerfilUsuario();
@@ -266,8 +261,8 @@ export default function AuraGameShell({
       if (status === 'COMPLETED_IN_STORE' || status === 'completed' || status === 'completada') {
         isHandled = true;
 
-        // Leer puntaje real actualizado por Mostrador (evita sumar +10 dos veces)
-        let puntajeFinal = currentTrustScore || 100;
+        // Leer puntaje real desde Supabase (actualizado en servidor por Mostrador)
+        let puntajeFinal = currentTrustScore || 0;
         try {
           const { data: { user } } = await supabase.auth.getUser();
           if (user) {
@@ -277,16 +272,13 @@ export default function AuraGameShell({
               .eq('id', user.id)
               .maybeSingle();
             if (prof?.trust_score !== undefined && prof?.trust_score !== null) {
-              puntajeFinal = Number(prof.trust_score);
+              puntajeFinal = Math.max(0, Number(prof.trust_score));
             }
-          } else {
-            puntajeFinal = Math.min(200, puntajeFinal + 10);
           }
         } catch {}
 
         setCurrentTrustScore(puntajeFinal);
         if (typeof window !== 'undefined') {
-          localStorage.setItem('aura_trust_score', String(puntajeFinal));
 
           recordCompletedPurchase({
             ...activeReservation,

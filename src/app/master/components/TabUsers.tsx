@@ -199,7 +199,7 @@ export default function TabUsers({ profilesList = [], onRefresh }: { profilesLis
     const blockedCount = users.filter(u => u.is_blocked).length;
     const activeCount = totalUsers - blockedCount;
     const totalWallet = users.reduce((acc, u) => acc + (Number(u.wallet_credit_usd) || 0), 0);
-    const highTrustCount = users.filter(u => (u.trust_score ?? 100) >= 80).length;
+    const highTrustCount = users.filter(u => (u.trust_score ?? 0) >= 100).length;
 
     return {
       totalUsers,
@@ -395,7 +395,7 @@ export default function TabUsers({ profilesList = [], onRefresh }: { profilesLis
               </thead>
               <tbody className="divide-y divide-slate-100 text-xs">
                 {filteredUsers.map(u => {
-                  const trustScore = u.trust_score ?? 100;
+                  const trustScore = Number(u.trust_score ?? 0);
                   const isBlocked = Boolean(u.is_blocked);
 
                   return (

@@ -471,74 +471,47 @@ export default function MostradorPage() {
     searchTicketRef.current(pin);
   }, []);
 
-// Cobro y Entrega en Mostrador: Aumenta nivel de confianza (trust_score) en Aura
+// Cobro y Entrega en Mostrador: acredita Puntos Aura en servidor (sin bloqueo RLS)
   const handleCompleteSale = async (reservation: Reservation) => {
     const balanceToCharge = Number(reservation.store_pay_balance_usd ?? reservation.price_usd ?? 0);
     const confirmMsg =
       balanceToCharge <= 0
         ? '¿Confirmar entrega del producto? (Ya fue pagado al 100% online)'
-        : `¿Confirmar cobro de $${balanceToCharge.toFixed(2)} y entrega del producto?`;
+        : `¿Confirmar cobro de ${balanceToCharge.toFixed(2)} y entrega del producto?`;
     if (!(await confirm({ title: 'Confirmar entrega', message: confirmMsg, confirmText: 'Confirmar' }))) return;
     setActionLoading(true);
     try {
       const targetPin = reservation.pin_code || reservation.pin;
-      const isValidUUID = Boolean(reservation.id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(reservation.id));
-
-      if (isValidUUID) {
-        await supabase
-          .from('reservations')
-          .update({ status: 'completed' })
-          .eq('id', reservation.id)
-          .eq('store_id', storeId);
-      } else if (targetPin) {
-        await supabase
-          .from('reservations')
-          .update({ status: 'completed' })
-          .eq('pin_code', targetPin)
-          .eq('store_id', storeId);
-      }
-
-      // Si el cliente tiene cuenta de usuario o teléfono registrado en Aura, incrementar su nivel de confianza (+10 puntos)
-      let targetUserId = reservation.user_id;
-      if (!targetUserId && reservation.customer_phone) {
-        try {
-          const rawPhone = reservation.customer_phone.replace(/[^0-9]/g, '');
-          const { data: matchedProfile } = await supabase
-            .from('profiles')
-            .select('id, trust_score')
-            .or(`phone.eq.${reservation.customer_phone},phone.eq.${rawPhone}`)
-            .limit(1)
-            .maybeSingle();
-          if (matchedProfile) {
-            targetUserId = matchedProfile.id;
-          }
-        } catch {}
-      }
-
-      if (targetUserId) {
-        try {
-          const { data: profile } = await supabase
-            .from('profiles')
-            .select('trust_score')
-            .eq('id', targetUserId)
-            .maybeSingle();
-          if (profile) {
-            const newScore = Math.min(200, (profile.trust_score || 100) + 10);
-            await supabase
-              .from('profiles')
-              .update({ trust_score: newScore })
-              .eq('id', targetUserId);
-          }
-        } catch {
-          // No romper si el perfil no existe
-        }
+      const res = await fetch('/api/mostrador/action', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'complete_sale',
+          storeId,
+          reservationId: reservation.id,
+          pin: targetPin,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data?.error || 'No se pudo completar la entrega.');
       }
 
       if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('aura_ticket_completed', { detail: { reservation: { ...reservation, status: 'completed' } } }));
+        window.dispatchEvent(
+          new CustomEvent('aura_ticket_completed', {
+            detail: { reservation: { ...reservation, status: 'completed' } },
+          })
+        );
+        if (typeof data.newPoints === 'number') {
+          window.dispatchEvent(
+            new CustomEvent('aura_trust_score_updated', { detail: { score: data.newPoints } })
+          );
+        }
       }
       playUnlockSuccess();
-      setValidationSuccessMsg(`✓ Venta completada con éxito. Producto entregado a ${reservation.customer_name}. ¡Nivel de confianza en Aura actualizado!`);
+      const ptsMsg = data.pointsAwarded > 0 ? ` (+${data.pointsAwarded} Puntos Aura)` : '';
+      setValidationSuccessMsg(`✓ Venta completada. Producto entregado a ${reservation.customer_name}${ptsMsg}.`);
       setFoundReservation(null);
       setTicketSearch('');
       await fetchReservations();
@@ -549,29 +522,36 @@ export default function MostradorPage() {
     }
   };
 
-  // Candado de Confianza: Cliente asistió pero no llevó (Liberar Stock a Billetera)
+  // Garantía de asistencia: acredita saldo real a la Billetera Aura en servidor
   const handleAttendedNoSale = async (reservation: Reservation) => {
-    if (!(await confirm({ title: 'Liberar stock', message: '¿El cliente asistió sin llevar el producto? Se liberará el stock y su abono pasará a su Billetera.', confirmText: 'Liberar stock', danger: true }))) return;
+    if (!(await confirm({ title: 'Liberar stock', message: '¿El cliente asistió sin llevar el producto? Se liberará el stock y, si pagó tarifa Aura, se acreditará a su Billetera.', confirmText: 'Liberar stock', danger: true }))) return;
     setActionLoading(true);
     try {
-      await supabase
-        .from('reservations')
-        .update({
-          status: 'ATTENDED_NO_SALE',
-          cancellation_reason: 'CLIENT_ATTENDED_DID_NOT_BUY'
-        })
-        .eq('id', reservation.id);
-
-      // Reembolsar fee a billetera interna si existió
-      if (reservation.unlock_fee_usd && reservation.unlock_fee_usd > 0 && reservation.user_id) {
-        await refundFeeToWallet({
-          userId: reservation.user_id,
+      const targetPin = reservation.pin_code || reservation.pin;
+      const res = await fetch('/api/mostrador/action', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'attended_no_sale',
+          storeId,
           reservationId: reservation.id,
-          amountUsd: reservation.unlock_fee_usd,
-        });
+          pin: targetPin,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data?.error || 'No se pudo liberar el stock.');
       }
 
-      setValidationSuccessMsg(`✓ Stock liberado al estante. El saldo fue reintegrado a la Billetera del cliente.`);
+      if (typeof window !== 'undefined' && Number(data.creditedUsd || 0) > 0) {
+        window.dispatchEvent(new CustomEvent('aura_wallet_updated'));
+      }
+
+      const creditMsg =
+        Number(data.creditedUsd || 0) > 0
+          ? `Se acreditaron ${Number(data.creditedUsd).toFixed(2)} USD a la Billetera del cliente.`
+          : 'Stock liberado (pase gratuito de 3h sin cobro previo).';
+      setValidationSuccessMsg(`✓ ${creditMsg}`);
       setFoundReservation(null);
       setTicketSearch('');
       await fetchReservations();

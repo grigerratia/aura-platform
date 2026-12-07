@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
+import { AURA_LEVELS, resolveAuraLevel } from '@/lib/auraPoints';
 import { useGameSound } from '@/hooks/useGameSound';
 import {
   Shield,
@@ -56,9 +57,7 @@ export default function TopHUD({
 
   const [hasStore, setHasStore] = useState(false);
   const [saldoBilletera, setSaldoBilletera] = useState<number>(walletCreditUSD);
-  const [trustScore, setTrustScore] = useState(100);
-  const [xp, setXp] = useState(650);
-  const maxXp = 1000;
+  const [trustScore, setTrustScore] = useState(0);
 
   const [showRankModal, setShowRankModal] = useState(false);
   const [showCityMenu, setShowCityMenu] = useState(false);
@@ -79,10 +78,7 @@ export default function TopHUD({
 
         if (profileData) {
           setProfile(profileData);
-          if (profileData.trust_score !== undefined) {
-            setTrustScore(profileData.trust_score);
-            setXp(Math.min(1000, profileData.trust_score * 10));
-          }
+          setTrustScore(Math.max(0, Number(profileData.trust_score ?? 0)));
           if (profileData.wallet_credit_usd !== undefined && profileData.wallet_credit_usd !== null) {
             setSaldoBilletera(Number(profileData.wallet_credit_usd));
           }
@@ -142,20 +138,17 @@ export default function TopHUD({
     initAuth();
 
     if (typeof window !== 'undefined') {
-      const savedScore = localStorage.getItem('aura_trust_score');
-      if (savedScore) {
-        const parsed = Number(savedScore);
-        if (!isNaN(parsed) && parsed > 0) {
-          setTrustScore(parsed);
-          setXp(Math.min(1000, parsed * 10));
-        }
-      }
+      localStorage.removeItem('aura_trust_score');
     }
 
     const handleScoreUpdated = (e: any) => {
-      const s = e.detail?.score || Number(localStorage.getItem('aura_trust_score')) || 100;
-      setTrustScore(s);
-      setXp(Math.min(1000, s * 10));
+      if (typeof e?.detail?.score === 'number') {
+        setTrustScore(Math.max(0, e.detail.score));
+      } else {
+        supabase.auth.getUser().then(({ data }) => {
+          if (data?.user) loadUserData(data.user.id);
+        });
+      }
     };
 
     const handleWalletUpdated = () => {
@@ -175,6 +168,8 @@ export default function TopHUD({
         setUser(null);
         setProfile(null);
         setHasStore(false);
+        setTrustScore(0);
+        setSaldoBilletera(0);
       } else if (session?.user) {
         setUser(session.user);
         loadUserData(session.user.id);
@@ -208,9 +203,10 @@ export default function TopHUD({
     router.refresh();
   };
 
-  const levelKey = trustScore >= 95 ? 'oro' : trustScore >= 80 ? 'plata' : 'bronce';
-  const levelName = trustScore >= 95 ? 'Oro' : trustScore >= 80 ? 'Plata' : 'Bronce';
-  const xpPercent = Math.min(100, Math.round((xp / maxXp) * 100));
+  const levelInfo = resolveAuraLevel(trustScore);
+  const levelKey = levelInfo.key === 'platino' ? 'oro' : levelInfo.key;
+  const levelName = levelInfo.name;
+  const xpPercent = levelInfo.progressPct;
   const displayName =
     profile?.full_name?.split(' ')[0] ||
     user?.user_metadata?.full_name?.split(' ')[0] ||
@@ -244,34 +240,38 @@ export default function TopHUD({
                       <Shield size={17} />
                     </span>
                     <div>
-                      <span className="aura-udrop__card-title">{trustScore} pts</span>
-                      <span className="aura-udrop__card-sub">{xpPercent}% del rango</span>
+                      <span className="aura-udrop__card-title">{levelInfo.points} Puntos Aura</span>
+                      <span className="aura-udrop__card-sub">
+                        {levelInfo.nextLevelName
+                          ? `Faltan ${levelInfo.pointsToNext} pts para ${levelInfo.nextLevelName}`
+                          : 'Nivel máximo alcanzado'}
+                      </span>
                     </div>
                   </div>
                 </div>
 
                 <div className="aura-rank__list">
-                  <div className="aura-rank__tier">
-                    <span className="aura-rank__tier-l">
-                      <span className="aura-level-dot aura-level-dot--bronce" />
-                      Bronce
-                    </span>
-                    <span className="aura-rank__tier-pts">0 – 79 pts</span>
-                  </div>
-                  <div className="aura-rank__tier">
-                    <span className="aura-rank__tier-l">
-                      <span className="aura-level-dot aura-level-dot--plata" />
-                      Plata
-                    </span>
-                    <span className="aura-rank__tier-pts">80 – 94 pts</span>
-                  </div>
-                  <div className="aura-rank__tier">
-                    <span className="aura-rank__tier-l">
-                      <span className="aura-level-dot aura-level-dot--oro" />
-                      Oro
-                    </span>
-                    <span className="aura-rank__tier-pts">95+ pts</span>
-                  </div>
+                  {AURA_LEVELS.map((tier) => (
+                    <div key={tier.key} className="aura-rank__tier" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 3 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span className="aura-rank__tier-l">
+                          <span
+                            className={`aura-level-dot aura-level-dot--${tier.key === 'platino' ? 'oro' : tier.key}`}
+                            style={tier.key === 'platino' ? { background: '#00c896' } : undefined}
+                          />
+                          {tier.name}
+                        </span>
+                        <span className="aura-rank__tier-pts">
+                          {tier.maxPoints !== null
+                            ? `${tier.minPoints} – ${tier.maxPoints} pts`
+                            : `${tier.minPoints}+ pts`}
+                        </span>
+                      </div>
+                      <span style={{ fontSize: '0.73rem', color: 'var(--aura-ink-muted)' }}>
+                        {tier.summary}
+                      </span>
+                    </div>
+                  ))}
                 </div>
 
                 <button
