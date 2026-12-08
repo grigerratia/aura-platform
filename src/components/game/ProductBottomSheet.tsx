@@ -1,4 +1,5 @@
 'use client';
+import { recordProductReserve } from '@/lib/tasteEngine';
 import { storeAcceptsCashea } from '@/lib/currency';
 import { getAuthHeaders } from '@/lib/clientAuth';
 import { createPortal } from 'react-dom';
@@ -431,6 +432,7 @@ export default function ProductBottomSheet({
 
   // PASO 1 -> VERIFICACIÓN AUTOMÁTICA INSTANTÁNEA (sin pantalla de espera)
   const handleRequestAvailability = async () => {
+    if (product) recordProductReserve(product);
     if (!product) return;
     if (!currentUserId) {
       toast.info('Inicia sesión para apartar este producto.');

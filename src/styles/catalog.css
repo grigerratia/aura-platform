@@ -1878,13 +1878,13 @@
   color: #e11d48;
 }
 
-/* ===== HERO MINIMALISTA (SIN BORDES, SIN PASTILLAS, SIN VELOS EN FOTOS) ===== */
+/* ===== HERO MINIMALISTA (PC: ÍNDICE LATERAL · MÓVIL: FOTO LIMPIA + LÍNEA ÚNICA) ===== */
 .aura-hero {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 1.15rem;
-  padding: 0.4rem 0 1.4rem;
-  margin-bottom: 0.35rem;
+  gap: 0.72rem;
+  padding: 0.2rem 0 1.05rem;
+  margin-bottom: 0.25rem;
   background: transparent;
   border: 0;
   color: var(--aura-ink, #0f172a);
@@ -1896,6 +1896,7 @@
     align-items: center;
     gap: 2.25rem;
     padding: 0.75rem 0 1.65rem;
+    margin-bottom: 0.35rem;
   }
 }
 
@@ -1910,11 +1911,17 @@
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
-  font-size: 0.76rem;
+  font-size: 0.72rem;
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--aura-ink-muted, #64748b);
+}
+
+@media (min-width: 820px) {
+  .aura-hero__meta {
+    font-size: 0.76rem;
+  }
 }
 
 .aura-hero__sep {
@@ -1939,21 +1946,34 @@
 }
 
 .aura-hero__title {
-  margin: 0.35rem 0 0;
+  margin: 0.22rem 0 0;
   font-family: var(--aura-font-display, inherit);
-  font-size: clamp(1.65rem, 3.1vw, 2.35rem);
+  font-size: clamp(1.42rem, 3.1vw, 2.35rem);
   font-weight: 800;
   line-height: 1.06;
   letter-spacing: -0.035em;
   color: var(--aura-ink, #0f172a);
 }
 
+@media (min-width: 820px) {
+  .aura-hero__title {
+    margin-top: 0.35rem;
+  }
+}
+
+/* Índice vertical: solo escritorio */
 .aura-hero__index {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  margin-top: 1.05rem;
-  gap: 0.12rem;
+  display: none;
+}
+
+@media (min-width: 820px) {
+  .aura-hero__index {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    margin-top: 1.05rem;
+    gap: 0.12rem;
+  }
 }
 
 .aura-hero__row {
@@ -2024,11 +2044,19 @@
   transform: translateX(0);
 }
 
+.aura-hero__media-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
 .aura-hero__stage {
   position: relative;
   display: block;
   width: 100%;
-  height: 190px;
+  aspect-ratio: 16 / 10;
+  max-height: 210px;
   padding: 0;
   border: 0;
   border-radius: 10px;
@@ -2039,7 +2067,9 @@
 
 @media (min-width: 820px) {
   .aura-hero__stage {
+    aspect-ratio: auto;
     height: 235px;
+    max-height: none;
   }
 }
 
@@ -2056,6 +2086,76 @@
   .aura-hero__stage:hover .aura-hero__img {
     transform: scale(1.03);
   }
+}
+
+/* Barra móvil minimalista debajo de la foto (oculta en escritorio) */
+.aura-hero__mbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+@media (min-width: 820px) {
+  .aura-hero__mbar {
+    display: none;
+  }
+}
+
+.aura-hero__mitem {
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem;
+  min-width: 0;
+  flex: 1;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  color: var(--aura-ink, #0f172a);
+}
+
+.aura-hero__mname {
+  font-size: 0.86rem;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.aura-hero__mprice {
+  flex-shrink: 0;
+  font-size: 0.84rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--aura-ink-secondary, #475569);
+}
+
+.aura-hero__mnums {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-shrink: 0;
+}
+
+.aura-hero__mnum {
+  padding: 0.12rem 0;
+  border: 0;
+  background: transparent;
+  font-size: 0.74rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--aura-ink-muted, #64748b);
+  opacity: 0.45;
+  cursor: pointer;
+  transition: opacity 0.18s ease, color 0.18s ease;
+}
+
+.aura-hero__mnum--active {
+  opacity: 1;
+  color: var(--aura-sky-ink, #0369a1);
 }
 
 @keyframes auraHeroFade {

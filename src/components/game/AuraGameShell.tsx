@@ -1,4 +1,5 @@
 'use client';
+import { recordProductView } from '@/lib/tasteEngine';
 
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { storeMatchesCity } from '@/lib/flashDeals';
@@ -161,6 +162,12 @@ export default function AuraGameShell({
 
   // Estado del producto seleccionado para el Bottom Sheet
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+
+  useEffect(() => {
+    if (selectedProduct) {
+      recordProductView(selectedProduct);
+    }
+  }, [selectedProduct]);
 
   // Estado de celebración de compra concretada en mostrador
   const [celebratedReservation, setCelebratedReservation] = useState<Reservation | null>(null);

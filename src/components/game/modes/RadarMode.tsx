@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { Product, Store } from '@/types';
 import GameProductCard from '../GameProductCard';
@@ -33,6 +33,18 @@ import { useFavoriteProducts } from '@/store/useFavoriteProducts';
 import { matchProductFuzzy } from '@/lib/fuzzySearch';
 import { getEffectiveProduct, hasActiveFlashDiscount } from '@/lib/flashDeals';
 import { storeAcceptsCashea } from '@/lib/currency';
+import {
+  TasteProfile,
+  TASTE_UPDATED_EVENT,
+  loadTasteProfile,
+  getSessionSeed,
+  selectHeroProducts,
+  rankRadarProducts,
+  recordSearchSignal,
+  recordCategorySignal,
+  recordProductFavorite,
+  recordStoreFollow,
+} from '@/lib/tasteEngine';
 
 interface Props {
   products: Product[];
@@ -156,10 +168,28 @@ export default function RadarMode({
     setActiveFilters((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
+  // Motor de gustos (se carga tras hidratación para evitar mismatch SSR)
+  const [tasteProfile, setTasteProfile] = useState<TasteProfile | null>(null);
+  const [sessionSeed, setSessionSeed] = useState<number>(17);
+  const heroTouchStartX = useRef<number | null>(null);
+
+  useEffect(() => {
+    setSessionSeed(getSessionSeed());
+    setTasteProfile(loadTasteProfile());
+
+    const handleTasteUpdated = () => setTasteProfile(loadTasteProfile());
+    window.addEventListener(TASTE_UPDATED_EVENT, handleTasteUpdated);
+    return () => window.removeEventListener(TASTE_UPDATED_EVENT, handleTasteUpdated);
+  }, []);
+
   const handleSearchSubmit = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     playTap();
-    setActiveQuery(inputValue.trim());
+    const trimmed = inputValue.trim();
+    setActiveQuery(trimmed);
+    if (trimmed) {
+      recordSearchSignal(trimmed, selectedCategory);
+    }
   };
 
   const handleClearSearch = () => {
@@ -242,27 +272,16 @@ export default function RadarMode({
       });
     }
 
-    // Ordenamiento multi-criterio
-    return list.sort((a, b) => {
-      const distA = a.store_id ? (storeDistances.get(a.store_id)?.km ?? 999) : 999;
-      const distB = b.store_id ? (storeDistances.get(b.store_id)?.km ?? 999) : 999;
-      const storeA = a.store_id ? storesById.get(a.store_id) : undefined;
-      const storeB = b.store_id ? storesById.get(b.store_id) : undefined;
-      const ratingA = storeA?.rating !== undefined && storeA?.rating !== null ? Number(storeA.rating) : 5.0;
-      const ratingB = storeB?.rating !== undefined && storeB?.rating !== null ? Number(storeB.rating) : 5.0;
-
-      if (activeFilters.near) {
-        if (activeFilters.rating && Math.abs(distA - distB) < 0.3) {
-          return ratingB - ratingA;
-        }
-        return distA - distB;
-      }
-
-      if (activeFilters.rating) {
-        return ratingB - ratingA;
-      }
-
-      return (b.discount_percent || 0) - (a.discount_percent || 0);
+    // Ordenamiento inteligente: gustos del usuario + cercanía + diversidad
+    return rankRadarProducts(list, tasteProfile, {
+      near: activeFilters.near,
+      rating: activeFilters.rating,
+      hasExplicitQuery: Boolean(q),
+      storeDistances,
+      storesById,
+      favoriteProductIds,
+      favoriteStoreIds,
+      sessionSeed,
     });
   }, [
     products,
@@ -274,39 +293,63 @@ export default function RadarMode({
     storesById,
     storeDistances,
     selectedStoreId,
+    tasteProfile,
+    sessionSeed,
   ]);
 
   const [activeHeroIdx, setActiveHeroIdx] = useState(0);
 
-  const { flashOffersCount, heroProducts } = useMemo(() => {
-    const seen = new Set<string>();
-    const flashWithImg: Product[] = [];
-    const regularWithImg: Product[] = [];
-    let flashCount = 0;
-
-    for (const p of products) {
-      const key = p.store_product_id || `${p.id}-${p.store_id || ''}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-
-      const hasImg = Boolean((p.imageUrl || p.image_url || '').trim());
-      if (hasActiveFlashDiscount(p)) {
-        flashCount++;
-        if (hasImg) flashWithImg.push(p);
-      } else if (hasImg) {
-        regularWithImg.push(p);
-      }
-    }
-
-    const picked = [...flashWithImg, ...regularWithImg].slice(0, 3);
-    return { flashOffersCount: flashCount, heroProducts: picked };
-  }, [products]);
+  const { flashOffersCount, heroProducts } = useMemo(
+    () =>
+      selectHeroProducts(products, tasteProfile, {
+        favoriteProductIds,
+        favoriteStoreIds,
+        sessionSeed,
+      }),
+    [products, tasteProfile, favoriteProductIds, favoriteStoreIds, sessionSeed]
+  );
 
   const safeHeroIdx = activeHeroIdx < heroProducts.length ? activeHeroIdx : 0;
   const activeHeroProduct = heroProducts[safeHeroIdx] || null;
   const activeHeroImg = activeHeroProduct
     ? activeHeroProduct.imageUrl || activeHeroProduct.image_url || ''
     : '';
+  const activeHeroPrice = activeHeroProduct
+    ? Number(activeHeroProduct.aura_price_usd || activeHeroProduct.price || 0)
+    : 0;
+  const activeHeroDiscount =
+    activeHeroProduct && hasActiveFlashDiscount(activeHeroProduct)
+      ? activeHeroProduct.discount_percent && activeHeroProduct.discount_percent > 0
+        ? activeHeroProduct.discount_percent
+        : activeHeroProduct.regular_price_usd &&
+          activeHeroProduct.regular_price_usd > activeHeroPrice
+        ? Math.round(
+            ((activeHeroProduct.regular_price_usd - activeHeroPrice) /
+              activeHeroProduct.regular_price_usd) *
+              100
+          )
+        : 0
+      : 0;
+
+  const handleHeroTouchStart = (e: React.TouchEvent) => {
+    heroTouchStartX.current = e.touches[0]?.clientX ?? null;
+  };
+
+  const handleHeroTouchEnd = (e: React.TouchEvent) => {
+    if (heroTouchStartX.current === null || heroProducts.length <= 1) return;
+    const endX = e.changedTouches[0]?.clientX ?? heroTouchStartX.current;
+    const delta = endX - heroTouchStartX.current;
+    heroTouchStartX.current = null;
+    if (Math.abs(delta) < 36) return;
+
+    playTap();
+    setActiveHeroIdx((prev) => {
+      const cur = prev < heroProducts.length ? prev : 0;
+      return delta < 0
+        ? (cur + 1) % heroProducts.length
+        : (cur - 1 + heroProducts.length) % heroProducts.length;
+    });
+  };
 
   const showHero =
     !activeQuery &&
@@ -319,7 +362,7 @@ export default function RadarMode({
 
   return (
     <div className="aura-mode">
-      {/* 0. Hero minimalista sin bordes, sin pastillas y sin velos sobre las fotos */}
+      {/* 0. Hero minimalista personalizado por gustos (PC: índice lateral · Móvil: foto limpia + línea única) */}
       {showHero && (
         <section className="aura-hero" aria-label="Destacados de Aura">
           <div className="aura-hero__left">
@@ -344,6 +387,7 @@ export default function RadarMode({
 
             <h1 className="aura-hero__title">Stock real. Hoy mismo.</h1>
 
+            {/* Índice vertical solo en escritorio */}
             {heroProducts.length > 0 && (
               <div className="aura-hero__index" role="list">
                 {heroProducts.map((item, idx) => {
@@ -395,23 +439,67 @@ export default function RadarMode({
           </div>
 
           {activeHeroProduct && activeHeroImg && (
-            <button
-              type="button"
-              onClick={() => {
-                playTap();
-                onSelectProduct(activeHeroProduct);
-              }}
-              aria-label={`Ver ${activeHeroProduct.name}`}
-              className="aura-hero__stage"
-            >
-              <img
-                key={activeHeroProduct.store_product_id || activeHeroProduct.id}
-                src={activeHeroImg}
-                alt={activeHeroProduct.name}
-                loading="eager"
-                className="aura-hero__img"
-              />
-            </button>
+            <div className="aura-hero__media-col">
+              <button
+                type="button"
+                onTouchStart={handleHeroTouchStart}
+                onTouchEnd={handleHeroTouchEnd}
+                onClick={() => {
+                  playTap();
+                  onSelectProduct(activeHeroProduct);
+                }}
+                aria-label={`Ver ${activeHeroProduct.name}`}
+                className="aura-hero__stage"
+              >
+                <img
+                  key={activeHeroProduct.store_product_id || activeHeroProduct.id}
+                  src={activeHeroImg}
+                  alt={activeHeroProduct.name}
+                  loading="eager"
+                  className="aura-hero__img"
+                />
+              </button>
+
+              {/* Barra móvil compacta: producto activo (1 toque abre) + selector 01 02 03 sin pastillas */}
+              <div className="aura-hero__mbar">
+                <button
+                  type="button"
+                  onClick={() => {
+                    playTap();
+                    onSelectProduct(activeHeroProduct);
+                  }}
+                  className="aura-hero__mitem"
+                >
+                  <span className="aura-hero__mname">{activeHeroProduct.name}</span>
+                  <span className="aura-hero__mprice">
+                    ${activeHeroPrice.toFixed(0)}
+                    {activeHeroDiscount > 0 && (
+                      <span className="aura-hero__disc"> -{activeHeroDiscount}%</span>
+                    )}
+                  </span>
+                </button>
+
+                {heroProducts.length > 1 && (
+                  <div className="aura-hero__mnums" role="tablist" aria-label="Destacados">
+                    {heroProducts.map((item, idx) => (
+                      <button
+                        key={item.store_product_id || `m-${item.id}-${idx}`}
+                        type="button"
+                        role="tab"
+                        aria-selected={idx === safeHeroIdx}
+                        onClick={() => {
+                          playTap();
+                          setActiveHeroIdx(idx);
+                        }}
+                        className={`aura-hero__mnum ${idx === safeHeroIdx ? 'aura-hero__mnum--active' : ''}`}
+                      >
+                        0{idx + 1}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
           )}
         </section>
       )}
@@ -476,7 +564,10 @@ export default function RadarMode({
         onSearchSubmit={handleSearchSubmit}
         onSearchClear={handleClearSearch}
         selectedCategory={selectedCategory}
-        onSelectCategory={(cat) => setSelectedCategory(cat)}
+        onSelectCategory={(cat) => {
+          setSelectedCategory(cat);
+          recordCategorySignal(cat);
+        }}
         activeFilters={activeFilters}
         onToggleFilter={toggleFilter}
         favoritesCount={favoriteProductIds.length}
@@ -549,10 +640,18 @@ export default function RadarMode({
               storeRating={storeRating}
               distanceFormatted={distance}
               isFavoriteProduct={isFavProduct}
-              onToggleFavoriteProduct={() => toggleFavoriteProduct(product.id)}
+              onToggleFavoriteProduct={() => {
+                if (!isFavProduct) recordProductFavorite(product);
+                toggleFavoriteProduct(product.id);
+              }}
               isFollowingStore={isFollowing}
               onToggleFollowStore={
-                product.store_id ? () => toggleFavoriteStore(product.store_id!) : undefined
+                product.store_id
+                  ? () => {
+                      if (!isFollowing) recordStoreFollow(product.store_id!);
+                      toggleFavoriteStore(product.store_id!);
+                    }
+                  : undefined
               }
               onSelectStore={(storeId) => setSelectedStoreId(storeId)}
               tasa={tasa}
