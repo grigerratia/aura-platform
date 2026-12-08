@@ -17,6 +17,7 @@ import {
 import { Store } from '@/types';
 import { supabase } from '@/lib/supabase';
 import { storeAcceptsCashea } from '@/lib/currency';
+import { getStoreStatusInfo } from '@/lib/storeStatus';
 
 const BASIC_PAYMENT_OPTIONS = [
   'Pago Móvil',
@@ -624,9 +625,7 @@ export default function StoreSettingsPanel({ store, onStoreUpdated }: Props) {
             <span className="aura-settings__ro-k">Estado</span>
             <span className="aura-settings__ro-v">
               <ShieldCheck size={13} style={{ display: 'inline', verticalAlign: '-2px' }} />{' '}
-              {store.is_verified || ['verified', 'approved'].includes(String(store.verification_status || '').toLowerCase())
-                ? 'Verificada'
-                : 'Pendiente de verificación'}
+              {getStoreStatusInfo(store).label}
             </span>
           </div>
           <div>

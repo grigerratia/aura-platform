@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import { Store, Product } from '@/types';
 import AuraGameShell from '@/components/game/AuraGameShell';
 import getDolarTasa from '@/util/getDolarTasa';
+import { isStoreVerified } from '@/lib/storeStatus';
 
 // Caché ISR de 30 segundos: evita golpear Supabase en cada visita o recarga de portada
 export const revalidate = 30;
@@ -51,9 +52,10 @@ export default async function HomePage() {
   if (storesError) console.error('Error cargando stores en HomePage:', storesError.message);
   if (spError) console.error('Error cargando store_products en HomePage:', spError.message);
 
-  const stores: Store[] = (storesData || []).map((s: Record<string, unknown>) =>
-    sanitizarTiendaPublica(s)
-  );
+  // Solo se publican en portada las tiendas verificadas y activas (las pendientes o pausadas no venden)
+  const stores: Store[] = (storesData || [])
+    .filter((s: Record<string, unknown>) => isStoreVerified(s))
+    .map((s: Record<string, unknown>) => sanitizarTiendaPublica(s));
 
   const activeStoreIds = new Set(stores.map((s) => s.id));
 

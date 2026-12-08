@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { COOKIE_MASTER, verificarTokenSesion } from '@/lib/sessionToken';
 
@@ -43,7 +44,40 @@ export async function POST(req: NextRequest) {
 
     const body = await req.json();
 
-    // Control directo de Cashea desde el directorio de tiendas en Master
+    // 1. Verificar, devolver a borrador o pausar una tienda
+    if (body?.action === 'set_store_verification') {
+      const storeId = String(body?.storeId || '').trim();
+      const target = String(body?.status || '').toUpperCase();
+
+      if (!storeId || !['VERIFIED', 'DRAFT_UNVERIFIED', 'SUSPENDED'].includes(target)) {
+        return NextResponse.json({ error: 'Tienda o estado inválido.' }, { status: 400 });
+      }
+
+      const isVerified = target === 'VERIFIED';
+      const { error: updErr } = await supabaseAdmin
+        .from('stores')
+        .update({
+          is_verified: isVerified,
+          verification_status: target,
+        })
+        .eq('id', storeId);
+
+      if (updErr) {
+        return NextResponse.json({ error: updErr.message }, { status: 500 });
+      }
+
+      try {
+        revalidatePath('/');
+      } catch {}
+
+      return NextResponse.json({
+        success: true,
+        is_verified: isVerified,
+        verification_status: target,
+      });
+    }
+
+    // 2. Control directo de Cashea desde el directorio de tiendas en Master
     if (body?.action === 'toggle_cashea_direct') {
       const storeId = String(body?.storeId || '').trim();
       const enable = Boolean(body?.enable);
@@ -76,10 +110,14 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: updErr.message }, { status: 500 });
       }
 
+      try {
+        revalidatePath('/');
+      } catch {}
+
       return NextResponse.json({ success: true, badges: nextBadges });
     }
 
-    // Aprobar o rechazar solicitud enviada por un comercio
+    // 3. Aprobar o rechazar solicitud enviada por un comercio (Cashea, ubicación o WhatsApp)
     const requestId = String(body?.requestId || '').trim();
     const decision = String(body?.decision || '');
     const adminNote = String(body?.admin_note || '').trim().slice(0, 260);
@@ -165,6 +203,10 @@ export async function POST(req: NextRequest) {
     if (markErr) {
       return NextResponse.json({ error: markErr.message }, { status: 500 });
     }
+
+    try {
+      revalidatePath('/');
+    } catch {}
 
     return NextResponse.json({ success: true, status: nextStatus });
   } catch (err: any) {
