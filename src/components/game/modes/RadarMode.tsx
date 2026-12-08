@@ -35,7 +35,6 @@ import { getEffectiveProduct, hasActiveFlashDiscount } from '@/lib/flashDeals';
 import { storeAcceptsCashea } from '@/lib/currency';
 import {
   TasteProfile,
-  TASTE_UPDATED_EVENT,
   loadTasteProfile,
   getSessionSeed,
   selectHeroProducts,
@@ -43,6 +42,7 @@ import {
   recordSearchSignal,
   recordCategorySignal,
   recordProductFavorite,
+  recordProductUnfavorite,
   recordStoreFollow,
 } from '@/lib/tasteEngine';
 
@@ -168,19 +168,31 @@ export default function RadarMode({
     setActiveFilters((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
-  // Motor de gustos (se carga tras hidratación para evitar mismatch SSR)
+  // Motor de gustos: lee una sola vez al entrar/recargar (no reordena en vivo para evitar saltos)
   const [tasteProfile, setTasteProfile] = useState<TasteProfile | null>(null);
   const [sessionSeed, setSessionSeed] = useState<number>(17);
+  const [rankingFavProductIds, setRankingFavProductIds] = useState<string[]>(favoriteProductIds);
+  const [rankingFavStoreIds, setRankingFavStoreIds] = useState<string[]>(favoriteStoreIds);
+  const userToggledFavRef = useRef<boolean>(false);
   const heroTouchStartX = useRef<number | null>(null);
 
   useEffect(() => {
     setSessionSeed(getSessionSeed());
     setTasteProfile(loadTasteProfile());
-
-    const handleTasteUpdated = () => setTasteProfile(loadTasteProfile());
-    window.addEventListener(TASTE_UPDATED_EVENT, handleTasteUpdated);
-    return () => window.removeEventListener(TASTE_UPDATED_EVENT, handleTasteUpdated);
   }, []);
+
+  // Sincroniza favoritos hidratados solo antes de que el usuario toque un corazón en esta sesión
+  useEffect(() => {
+    if (!userToggledFavRef.current) {
+      setRankingFavProductIds(favoriteProductIds);
+    }
+  }, [favoriteProductIds]);
+
+  useEffect(() => {
+    if (!userToggledFavRef.current) {
+      setRankingFavStoreIds(favoriteStoreIds);
+    }
+  }, [favoriteStoreIds]);
 
   const handleSearchSubmit = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -272,15 +284,15 @@ export default function RadarMode({
       });
     }
 
-    // Ordenamiento inteligente: gustos del usuario + cercanía + diversidad
+    // Ordenamiento inteligente congelado a la sesión (evita que tarjetas salten al desmarcar favoritos)
     return rankRadarProducts(list, tasteProfile, {
       near: activeFilters.near,
       rating: activeFilters.rating,
       hasExplicitQuery: Boolean(q),
       storeDistances,
       storesById,
-      favoriteProductIds,
-      favoriteStoreIds,
+      favoriteProductIds: rankingFavProductIds,
+      favoriteStoreIds: rankingFavStoreIds,
       sessionSeed,
     });
   }, [
@@ -295,6 +307,8 @@ export default function RadarMode({
     selectedStoreId,
     tasteProfile,
     sessionSeed,
+    rankingFavProductIds,
+    rankingFavStoreIds,
   ]);
 
   const [activeHeroIdx, setActiveHeroIdx] = useState(0);
@@ -302,11 +316,11 @@ export default function RadarMode({
   const { flashOffersCount, heroProducts } = useMemo(
     () =>
       selectHeroProducts(products, tasteProfile, {
-        favoriteProductIds,
-        favoriteStoreIds,
+        favoriteProductIds: rankingFavProductIds,
+        favoriteStoreIds: rankingFavStoreIds,
         sessionSeed,
       }),
-    [products, tasteProfile, favoriteProductIds, favoriteStoreIds, sessionSeed]
+    [products, tasteProfile, rankingFavProductIds, rankingFavStoreIds, sessionSeed]
   );
 
   const safeHeroIdx = activeHeroIdx < heroProducts.length ? activeHeroIdx : 0;
@@ -362,88 +376,86 @@ export default function RadarMode({
 
   return (
     <div className="aura-mode">
-      {/* 0. Hero minimalista personalizado por gustos (PC: índice lateral · Móvil: foto limpia + línea única) */}
+      {/* 0. Hero minimalista (PC intacto · Móvil horizontal compacto alineado al catálogo) */}
       {showHero && (
         <section className="aura-hero" aria-label="Destacados de Aura">
-          <div className="aura-hero__left">
-            <div className="aura-hero__meta">
-              <span>{selectedCity}</span>
-              {flashOffersCount > 0 && onOpenRelampago && (
-                <>
-                  <span className="aura-hero__sep" aria-hidden="true">·</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      playTap();
-                      onOpenRelampago();
-                    }}
-                    className="aura-hero__flash"
-                  >
-                    {flashOffersCount} en Relámpago
-                  </button>
-                </>
+          {/* ESCRITORIO (>= 820px): exactamente el diseño editorial de 2 columnas */}
+          <div className="aura-hero__desk">
+            <div className="aura-hero__left">
+              <div className="aura-hero__meta">
+                <span>{selectedCity}</span>
+                {flashOffersCount > 0 && onOpenRelampago && (
+                  <>
+                    <span className="aura-hero__sep" aria-hidden="true">·</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playTap();
+                        onOpenRelampago();
+                      }}
+                      className="aura-hero__flash"
+                    >
+                      {flashOffersCount} en Relámpago
+                    </button>
+                  </>
+                )}
+              </div>
+
+              <h1 className="aura-hero__title">Stock real. Hoy mismo.</h1>
+
+              {heroProducts.length > 0 && (
+                <div className="aura-hero__index" role="list">
+                  {heroProducts.map((item, idx) => {
+                    const isActive = idx === safeHeroIdx;
+                    const itemPrice = Number(item.aura_price_usd || item.price || 0);
+                    const isFlash = hasActiveFlashDiscount(item);
+                    const discount =
+                      isFlash && item.discount_percent && item.discount_percent > 0
+                        ? item.discount_percent
+                        : isFlash &&
+                          item.regular_price_usd &&
+                          item.regular_price_usd > itemPrice
+                        ? Math.round(
+                            ((item.regular_price_usd - itemPrice) / item.regular_price_usd) * 100
+                          )
+                        : 0;
+
+                    return (
+                      <button
+                        key={item.store_product_id || `hero-${item.id}-${idx}`}
+                        type="button"
+                        role="listitem"
+                        onMouseEnter={() => setActiveHeroIdx(idx)}
+                        onFocus={() => setActiveHeroIdx(idx)}
+                        onClick={() => {
+                          playTap();
+                          if (isActive) {
+                            onSelectProduct(item);
+                          } else {
+                            setActiveHeroIdx(idx);
+                          }
+                        }}
+                        className={`aura-hero__row ${isActive ? 'aura-hero__row--active' : ''}`}
+                      >
+                        <span className="aura-hero__num">0{idx + 1}</span>
+                        <span className="aura-hero__name">{item.name}</span>
+                        <span className="aura-hero__price">
+                          ${itemPrice.toFixed(0)}
+                          {discount > 0 && (
+                            <span className="aura-hero__disc">-{discount}%</span>
+                          )}
+                        </span>
+                        <ArrowRight size={13} className="aura-hero__arrow" />
+                      </button>
+                    );
+                  })}
+                </div>
               )}
             </div>
 
-            <h1 className="aura-hero__title">Stock real. Hoy mismo.</h1>
-
-            {/* Índice vertical solo en escritorio */}
-            {heroProducts.length > 0 && (
-              <div className="aura-hero__index" role="list">
-                {heroProducts.map((item, idx) => {
-                  const isActive = idx === safeHeroIdx;
-                  const itemPrice = Number(item.aura_price_usd || item.price || 0);
-                  const isFlash = hasActiveFlashDiscount(item);
-                  const discount =
-                    isFlash && item.discount_percent && item.discount_percent > 0
-                      ? item.discount_percent
-                      : isFlash &&
-                        item.regular_price_usd &&
-                        item.regular_price_usd > itemPrice
-                      ? Math.round(
-                          ((item.regular_price_usd - itemPrice) / item.regular_price_usd) * 100
-                        )
-                      : 0;
-
-                  return (
-                    <button
-                      key={item.store_product_id || `hero-${item.id}-${idx}`}
-                      type="button"
-                      role="listitem"
-                      onMouseEnter={() => setActiveHeroIdx(idx)}
-                      onFocus={() => setActiveHeroIdx(idx)}
-                      onClick={() => {
-                        playTap();
-                        if (isActive) {
-                          onSelectProduct(item);
-                        } else {
-                          setActiveHeroIdx(idx);
-                        }
-                      }}
-                      className={`aura-hero__row ${isActive ? 'aura-hero__row--active' : ''}`}
-                    >
-                      <span className="aura-hero__num">0{idx + 1}</span>
-                      <span className="aura-hero__name">{item.name}</span>
-                      <span className="aura-hero__price">
-                        ${itemPrice.toFixed(0)}
-                        {discount > 0 && (
-                          <span className="aura-hero__disc">-{discount}%</span>
-                        )}
-                      </span>
-                      <ArrowRight size={13} className="aura-hero__arrow" />
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          {activeHeroProduct && activeHeroImg && (
-            <div className="aura-hero__media-col">
+            {activeHeroProduct && activeHeroImg && (
               <button
                 type="button"
-                onTouchStart={handleHeroTouchStart}
-                onTouchEnd={handleHeroTouchEnd}
                 onClick={() => {
                   playTap();
                   onSelectProduct(activeHeroProduct);
@@ -459,48 +471,93 @@ export default function RadarMode({
                   className="aura-hero__img"
                 />
               </button>
+            )}
+          </div>
 
-              {/* Barra móvil compacta: producto activo (1 toque abre) + selector 01 02 03 sin pastillas */}
-              <div className="aura-hero__mbar">
+          {/* MÓVIL (< 820px): aire lateral real, sin repetir Cumaná, franja horizontal compacta */}
+          <div
+            className="aura-hero__mob"
+            onTouchStart={handleHeroTouchStart}
+            onTouchEnd={handleHeroTouchEnd}
+          >
+            <div className="aura-hero__mhead">
+              <h1 className="aura-hero__mtitle">Stock real. Hoy mismo.</h1>
+              {heroProducts.length > 1 && (
+                <div className="aura-hero__mnums" role="tablist" aria-label="Destacados">
+                  {heroProducts.map((item, idx) => (
+                    <button
+                      key={item.store_product_id || `m-${item.id}-${idx}`}
+                      type="button"
+                      role="tab"
+                      aria-selected={idx === safeHeroIdx}
+                      onClick={() => {
+                        playTap();
+                        setActiveHeroIdx(idx);
+                      }}
+                      className={`aura-hero__mnum ${idx === safeHeroIdx ? 'aura-hero__mnum--active' : ''}`}
+                    >
+                      0{idx + 1}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {activeHeroProduct && activeHeroImg && (
+              <div className="aura-hero__msplit">
+                <div className="aura-hero__mcopy">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playTap();
+                      onSelectProduct(activeHeroProduct);
+                    }}
+                    className="aura-hero__mprod"
+                  >
+                    <span className="aura-hero__mname">{activeHeroProduct.name}</span>
+                    <span className="aura-hero__mprice">
+                      ${activeHeroPrice.toFixed(0)}
+                      {activeHeroDiscount > 0 && (
+                        <span className="aura-hero__disc"> -{activeHeroDiscount}%</span>
+                      )}
+                    </span>
+                  </button>
+
+                  {flashOffersCount > 0 && onOpenRelampago && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playTap();
+                        onOpenRelampago();
+                      }}
+                      className="aura-hero__mflash"
+                    >
+                      <span>{flashOffersCount} en Relámpago</span>
+                      <ArrowRight size={12} />
+                    </button>
+                  )}
+                </div>
+
                 <button
                   type="button"
                   onClick={() => {
                     playTap();
                     onSelectProduct(activeHeroProduct);
                   }}
-                  className="aura-hero__mitem"
+                  aria-label={`Ver ${activeHeroProduct.name}`}
+                  className="aura-hero__mstage"
                 >
-                  <span className="aura-hero__mname">{activeHeroProduct.name}</span>
-                  <span className="aura-hero__mprice">
-                    ${activeHeroPrice.toFixed(0)}
-                    {activeHeroDiscount > 0 && (
-                      <span className="aura-hero__disc"> -{activeHeroDiscount}%</span>
-                    )}
-                  </span>
+                  <img
+                    key={activeHeroProduct.store_product_id || activeHeroProduct.id}
+                    src={activeHeroImg}
+                    alt={activeHeroProduct.name}
+                    loading="eager"
+                    className="aura-hero__img"
+                  />
                 </button>
-
-                {heroProducts.length > 1 && (
-                  <div className="aura-hero__mnums" role="tablist" aria-label="Destacados">
-                    {heroProducts.map((item, idx) => (
-                      <button
-                        key={item.store_product_id || `m-${item.id}-${idx}`}
-                        type="button"
-                        role="tab"
-                        aria-selected={idx === safeHeroIdx}
-                        onClick={() => {
-                          playTap();
-                          setActiveHeroIdx(idx);
-                        }}
-                        className={`aura-hero__mnum ${idx === safeHeroIdx ? 'aura-hero__mnum--active' : ''}`}
-                      >
-                        0{idx + 1}
-                      </button>
-                    ))}
-                  </div>
-                )}
               </div>
-            </div>
-          )}
+            )}
+          </div>
         </section>
       )}
 
@@ -641,13 +698,19 @@ export default function RadarMode({
               distanceFormatted={distance}
               isFavoriteProduct={isFavProduct}
               onToggleFavoriteProduct={() => {
-                if (!isFavProduct) recordProductFavorite(product);
+                userToggledFavRef.current = true;
+                if (isFavProduct) {
+                  recordProductUnfavorite(product);
+                } else {
+                  recordProductFavorite(product);
+                }
                 toggleFavoriteProduct(product.id);
               }}
               isFollowingStore={isFollowing}
               onToggleFollowStore={
                 product.store_id
                   ? () => {
+                      userToggledFavRef.current = true;
                       if (!isFollowing) recordStoreFollow(product.store_id!);
                       toggleFavoriteStore(product.store_id!);
                     }

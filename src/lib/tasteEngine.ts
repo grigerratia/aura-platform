@@ -81,7 +81,12 @@ function addWeight(map: Record<string, number>, key: string | null | undefined, 
   if (!key) return;
   const clean = key.trim().toLowerCase();
   if (!clean) return;
-  map[clean] = Math.min(cap, Number(((map[clean] || 0) + delta).toFixed(2)));
+  const next = Math.min(cap, Number(((map[clean] || 0) + delta).toFixed(2)));
+  if (next <= 0.25) {
+    delete map[clean];
+  } else {
+    map[clean] = next;
+  }
 }
 
 export function getSessionSeed(): number {
@@ -191,6 +196,22 @@ export function recordProductView(product: Product) {
 
 export function recordProductFavorite(product: Product) {
   recordProductSignal(product, { category: 5, token: 2.2, store: 3, priceWeight: 2 });
+}
+
+export function recordProductUnfavorite(product: Product) {
+  if (typeof window === 'undefined' || !product) return;
+  const profile = loadTasteProfile();
+  const catId = inferCategoryId(product);
+  addWeight(profile.categories, catId, -3);
+
+  const tokens = extractTokens(`${product.name || ''} ${product.subcategory || ''}`);
+  for (const tk of tokens) {
+    addWeight(profile.tokens, tk, -1.5);
+  }
+  if (product.store_id) {
+    addWeight(profile.stores, product.store_id, -1.5);
+  }
+  saveTasteProfile(profile);
 }
 
 export function recordProductReserve(product: Product) {
