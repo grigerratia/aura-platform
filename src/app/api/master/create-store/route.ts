@@ -58,7 +58,6 @@ export async function POST(req: NextRequest) {
         aura_plan_id: body.aura_plan_id || null,
         special_plan: body.special_plan ? Number(body.special_plan) : null,
         logo_url: body.logo_url || null,
-        is_verified: true,
         verification_status: 'VERIFIED',
         banner_url: body.banner_url || null,
         owner_id: finalOwnerId,

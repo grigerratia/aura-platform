@@ -57,7 +57,6 @@ export async function POST(req: NextRequest) {
       const { error: updErr } = await supabaseAdmin
         .from('stores')
         .update({
-          is_verified: isVerified,
           verification_status: target,
         })
         .eq('id', storeId);
