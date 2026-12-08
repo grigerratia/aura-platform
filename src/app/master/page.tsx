@@ -2,7 +2,6 @@
 
 import { useFeedback } from '@/components/ui/FeedbackProvider';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { supabase } from '@/lib/supabase';
 import {
   Lock,
   KeyRound,
@@ -14,7 +13,7 @@ import {
 } from 'lucide-react';
 
 import MasterSidebar from './components/MasterSidebar';
-import TabDashboard from './components/TabDashboard';
+import TabDashboard, { MasterOverviewStats } from './components/TabDashboard';
 import TabPayments from './components/TabPayments';
 import TabUsers from './components/TabUsers';
 import TabLostDemand from './components/TabLostDemand';
@@ -39,14 +38,23 @@ export default function MasterDashboard() {
   const [activeTab, setActiveTab] = useState<string>('dashboard');
   const [loading, setLoading] = useState<boolean>(false);
 
-  const [stats, setStats] = useState({
+  const [stats, setStats] = useState<MasterOverviewStats>({
     stores: 0,
+    verifiedStores: 0,
+    pendingStores: 0,
+    suspendedStores: 0,
+    pendingStoreRequests: 0,
     users: 0,
-    mrr: 0,
-    totalGMV: 0,
-    pendingPaymentsCount: 0,
-    pendingPaymentsUSD: 0,
+    merchantUsers: 0,
+    buyerUsers: 0,
     blockedUsersCount: 0,
+    subscriptionRevenue: 0,
+    realAuraFeesUSD: 0,
+    totalRevenueUSD: 0,
+    completedGMV: 0,
+    completedOrdersCount: 0,
+    spidiPaidCount: 0,
+    free3hCount: 0,
   });
   const [storesList, setStoresList] = useState<any[]>([]);
   const [profilesList, setProfilesList] = useState<any[]>([]);
@@ -176,74 +184,15 @@ export default function MasterDashboard() {
 
   const fetchDashboardData = useCallback(async () => {
     try {
-      const { count: sCount, data: storesData } = await supabase
-        .from('stores')
-        .select('*, aura_plans(price)', { count: 'exact' })
-        .order('created_at', { ascending: false });
-
-      const { count: uCount, data: profilesData } = await supabase
-        .from('profiles')
-        .select('*, stores(name)', { count: 'exact' })
-        .order('created_at', { ascending: false });
-
-      const { data: plansData } = await supabase
-        .from('aura_plans')
-        .select('*')
-        .eq('is_active', true)
-        .order('price', { ascending: true });
-
-      const { data: reservationsData } = await supabase
-        .from('reservations')
-        .select('*');
-
-      const subscriptionRevenue = storesData?.reduce((acc, store) => {
-        const price = store.aura_plans?.price || 0;
-        return acc + Number(price);
-      }, 0) || 0;
-
-      let auraFeesUSD = 0;
-      let pendingFeesCount = 0;
-      let pendingFeesUSD = 0;
-      let totalGMV = 0;
-
-      if (reservationsData) {
-        reservationsData.forEach((r: any) => {
-          const price = Number(r.total_price || r.price_usd || 0);
-          totalGMV += price;
-
-          const fee = Number(r.unlock_fee_usd) || (price > 0 ? Number((price * 0.05).toFixed(2)) : 0);
-
-          if (
-            r.aura_fee_status === 'approved' ||
-            r.aura_fee_status === 'paid' ||
-            r.status === 'completed' ||
-            r.status === 'entregada'
-          ) {
-            auraFeesUSD += fee;
-          } else if (r.aura_fee_status === 'pending' || r.payment_type?.includes('apartado')) {
-            pendingFeesCount += 1;
-            pendingFeesUSD += fee;
-          }
-        });
-      }
-
-      const blockedUsers = profilesData?.filter((u: any) => Boolean(u.is_blocked)).length || 0;
-
-      setStats({
-        stores: sCount || 0,
-        users: uCount || 0,
-        mrr: Number((subscriptionRevenue + auraFeesUSD).toFixed(2)),
-        totalGMV: Number(totalGMV.toFixed(2)),
-        pendingPaymentsCount: pendingFeesCount,
-        pendingPaymentsUSD: Number(pendingFeesUSD.toFixed(2)),
-        blockedUsersCount: blockedUsers,
-      });
-
-      if (storesData) setStoresList(storesData);
-      if (profilesData) setProfilesList(profilesData);
-      if (plansData) setPlansList(plansData);
+      const res = await fetch('/api/master/overview', { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data?.stats) setStats(data.stats);
+      if (Array.isArray(data?.stores)) setStoresList(data.stores);
+      if (Array.isArray(data?.profiles)) setProfilesList(data.profiles);
+      if (Array.isArray(data?.plans)) setPlansList(data.plans);
     } catch (err) {
-      console.warn('Error loading master dashboard data:', err);
+      console.warn('Error loading master overview:', err);
     }
   }, []);
 
@@ -395,7 +344,7 @@ export default function MasterDashboard() {
         activeTab={activeTab}
         setActiveTab={setActiveTab}
         handleLogout={() => handleLockVault('Sesión cerrada correctamente.')}
-        pendingPaymentsCount={stats.pendingPaymentsCount}
+        pendingStoresBadge={(stats.pendingStores || 0) + (stats.pendingStoreRequests || 0)}
       />
 
       <main className="aura-master__main">
@@ -403,7 +352,7 @@ export default function MasterDashboard() {
           <TabDashboard stats={stats} onNavigateTab={setActiveTab} />
         )}
 
-        {activeTab === 'payments' && <TabPayments />}
+        {activeTab === 'payments' && <TabPayments onRefresh={fetchDashboardData} />}
 
         {activeTab === 'users' && (
           <TabUsers profilesList={profilesList} onRefresh={fetchDashboardData} />

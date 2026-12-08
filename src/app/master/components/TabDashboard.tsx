@@ -2,229 +2,230 @@
 
 import React from 'react';
 import {
-  Activity,
-  DollarSign,
-  TrendingUp,
   Store,
   Users,
+  DollarSign,
+  TrendingUp,
   ShieldCheck,
-  AlertTriangle,
   Clock,
-  Layers,
   ArrowRight,
-  TrendingDown
+  Receipt,
+  TrendingDown,
+  SlidersHorizontal,
 } from 'lucide-react';
 
-interface DashboardStats {
+export interface MasterOverviewStats {
   stores: number;
+  verifiedStores: number;
+  pendingStores: number;
+  suspendedStores: number;
+  pendingStoreRequests: number;
   users: number;
-  mrr: number;
-  totalGMV?: number;
-  pendingPaymentsCount?: number;
-  pendingPaymentsUSD?: number;
-  blockedUsersCount?: number;
-  tasaBCV?: number;
+  merchantUsers: number;
+  buyerUsers: number;
+  blockedUsersCount: number;
+  subscriptionRevenue: number;
+  realAuraFeesUSD: number;
+  totalRevenueUSD: number;
+  completedGMV: number;
+  completedOrdersCount: number;
+  spidiPaidCount: number;
+  free3hCount: number;
 }
 
 export default function TabDashboard({
   stats,
-  onNavigateTab
+  onNavigateTab,
 }: {
-  stats: DashboardStats;
+  stats: MasterOverviewStats;
   onNavigateTab?: (tab: string) => void;
 }) {
-  const gmv = Number(stats.totalGMV || 0);
-  const pendingCount = stats.pendingPaymentsCount || 0;
-  const pendingUSD = stats.pendingPaymentsUSD || 0;
+  const needsStoreReview = (stats.pendingStores || 0) > 0;
+  const needsRequestReview = (stats.pendingStoreRequests || 0) > 0;
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-300">
-      {/* Encabezado Corporativo Central */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
+    <div className="aura-master-stores">
+      <div className="aura-master-pagehead">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-[#e9f4fc] text-[#1b69a1]">
-              Aura Central Operations
-            </span>
-            <span className="text-xs text-slate-400">• Consola de Mando Ejecutivo</span>
-          </div>
-          <h2 className="text-2xl font-black text-slate-900 tracking-tight mt-1">
-            Resumen General de la Red Aura
-          </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Supervisión integral de comercio omnicanal, liquidez en custodia y métricas transaccionales en tiempo real.
+          <h2 className="aura-master-pagehead__title">Resumen operativo</h2>
+          <p className="aura-master-pagehead__sub">
+            Estado real de comercios, usuarios y operaciones confirmadas.
           </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <span className="bg-[#e6f5f3] text-[#1b7369] px-3 py-1 rounded-md text-xs font-bold flex items-center gap-1.5 border border-[#2fa89b]/30">
-            <Activity size={14} className="text-emerald-600 animate-pulse" />
-            <span>Infraestructura Online</span>
-          </span>
         </div>
       </div>
 
-      {/* Alerta de Conciliación si hay pagos pendientes de Aura */}
-      {pendingCount > 0 && (
-        <div className="p-4 bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-md shadow-amber-500/20">
-              <Clock size={20} />
+      {/* Alertas accionables (solo aparecen cuando hay algo real por revisar) */}
+      {(needsStoreReview || needsRequestReview) && (
+        <div className="aura-master-alerts">
+          {needsStoreReview && (
+            <div className="aura-master-alert">
+              <div className="aura-master-alert__l">
+                <ShieldCheck size={17} />
+                <div>
+                  <strong>
+                    {stats.pendingStores}{' '}
+                    {stats.pendingStores === 1 ? 'tienda por verificar' : 'tiendas por verificar'}
+                  </strong>
+                  <span>No aparecen en portada hasta que las apruebes.</span>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => onNavigateTab?.('stores')}
+                className="aura-master-btn aura-master-btn--ok"
+              >
+                <span>Revisar tiendas</span>
+                <ArrowRight size={13} />
+              </button>
             </div>
-            <div>
-              <h4 className="text-xs font-black uppercase tracking-wider text-amber-900">
-                Atención: Pagos Directos de Aura por Conciliar
-              </h4>
-              <p className="text-xs text-amber-800/90 mt-0.5">
-                Hay <strong className="font-bold">{pendingCount} transacciones</strong> (${pendingUSD.toFixed(2)} USD) pendientes por aprobar en la Bóveda de Pagos (5% Radar / Relámpago).
-              </p>
-            </div>
-          </div>
+          )}
 
-          <button
-            onClick={() => onNavigateTab && onNavigateTab('payments')}
-            className="cursor-pointer self-start sm:self-auto px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-sm active:scale-95"
-          >
-            <span>Ver Bóveda de Pagos</span>
-            <ArrowRight size={14} />
-          </button>
+          {needsRequestReview && (
+            <div className="aura-master-alert">
+              <div className="aura-master-alert__l">
+                <Clock size={17} />
+                <div>
+                  <strong>
+                    {stats.pendingStoreRequests}{' '}
+                    {stats.pendingStoreRequests === 1
+                      ? 'solicitud de cambio pendiente'
+                      : 'solicitudes de cambio pendientes'}
+                  </strong>
+                  <span>Solicitudes de Cashea, ubicación o WhatsApp esperando aprobación.</span>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => onNavigateTab?.('stores')}
+                className="aura-master-btn aura-master-btn--active"
+              >
+                <span>Abrir solicitudes</span>
+                <ArrowRight size={13} />
+              </button>
+            </div>
+          )}
         </div>
       )}
 
-      {/* Métricas Principales */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Recaudación Neta Aura */}
-        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              Ingresos Directos Aura
-            </span>
-            <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-              <DollarSign size={18} />
-            </div>
+      {/* 4 KPIs reales */}
+      <div className="aura-master-kpi-grid">
+        <div className="aura-master-kpi">
+          <div className="aura-master-kpi__top">
+            <span className="aura-master-kpi__k">Tiendas verificadas</span>
+            <Store size={15} />
           </div>
-          <span className="text-2xl font-black text-slate-900 mt-2 block">
-            ${stats.mrr ? Number(stats.mrr).toFixed(2) : '0.00'} USD
-          </span>
-          <span className="text-[11px] text-emerald-600 font-bold mt-1 block flex items-center gap-1">
-            <TrendingUp size={12} />
-            <span>Comisiones 5% + Membresías</span>
+          <strong className="aura-master-kpi__v">{stats.verifiedStores}</strong>
+          <span className="aura-master-kpi__sub">
+            {stats.pendingStores} pendientes · {stats.suspendedStores} pausadas
           </span>
         </div>
 
-        {/* GMV Total Transaccionado */}
-        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              GMV Bruto Transaccionado
-            </span>
-            <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
-              <TrendingUp size={18} />
-            </div>
+        <div className="aura-master-kpi">
+          <div className="aura-master-kpi__top">
+            <span className="aura-master-kpi__k">Ingresos Aura reales</span>
+            <DollarSign size={15} />
           </div>
-          <span className="text-2xl font-black text-slate-900 mt-2 block">
-            ${gmv.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-          </span>
-          <span className="text-[11px] text-slate-500 font-medium mt-1 block">
-            Volumen coordinado en comercios
+          <strong className="aura-master-kpi__v">
+            ${Number(stats.totalRevenueUSD || 0).toFixed(2)} USD
+          </strong>
+          <span className="aura-master-kpi__sub">
+            Planes ${Number(stats.subscriptionRevenue || 0).toFixed(2)} · SPIDI $
+            {Number(stats.realAuraFeesUSD || 0).toFixed(2)}
           </span>
         </div>
 
-        {/* Comercios Afiliados */}
-        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              Comercios Afiliados
-            </span>
-            <div className="w-9 h-9 rounded-xl bg-[#e6f5f3] text-[#1b7369] flex items-center justify-center">
-              <Store size={18} />
-            </div>
+        <div className="aura-master-kpi">
+          <div className="aura-master-kpi__top">
+            <span className="aura-master-kpi__k">Volumen concretado</span>
+            <TrendingUp size={15} />
           </div>
-          <span className="text-2xl font-black text-slate-900 mt-2 block">
-            {stats.stores}
-          </span>
-          <span className="text-[11px] text-[#1b7369] font-bold mt-1 block">
-            Mostradores y vitrinas activas
+          <strong className="aura-master-kpi__v">
+            ${Number(stats.completedGMV || 0).toFixed(2)} USD
+          </strong>
+          <span className="aura-master-kpi__sub">
+            {stats.completedOrdersCount} entregas · {stats.free3hCount} retiros 3h
           </span>
         </div>
 
-        {/* Clientes Registrados */}
-        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              Usuarios y Compradores
-            </span>
-            <div className="w-9 h-9 rounded-xl bg-[#e9f4fc] text-[#1b69a1] flex items-center justify-center">
-              <Users size={18} />
-            </div>
+        <div className="aura-master-kpi">
+          <div className="aura-master-kpi__top">
+            <span className="aura-master-kpi__k">Usuarios</span>
+            <Users size={15} />
           </div>
-          <span className="text-2xl font-black text-slate-900 mt-2 block">
-            {stats.users}
-          </span>
-          <span className="text-[11px] text-slate-500 font-medium mt-1 block">
-            {stats.blockedUsersCount ? `${stats.blockedUsersCount} suspendidos por mora` : 'Todas las cuentas al día'}
+          <strong className="aura-master-kpi__v">{stats.users}</strong>
+          <span className="aura-master-kpi__sub">
+            {stats.buyerUsers} compradores · {stats.merchantUsers} comercios
+            {stats.blockedUsersCount > 0 ? ` · ${stats.blockedUsersCount} susp.` : ''}
           </span>
         </div>
       </div>
 
-      {/* Accesos Rápidos Ejecutivos */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
-        {/* Acceso Bóveda de Pagos */}
-        <div
-          onClick={() => onNavigateTab && onNavigateTab('payments')}
-          className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm hover:border-emerald-500/50 hover:shadow-md transition cursor-pointer group"
+      {/* Accesos rápidos */}
+      <div className="aura-master-quick-grid">
+        <button
+          type="button"
+          onClick={() => onNavigateTab?.('stores')}
+          className="aura-master-quick"
         >
-          <div className="flex items-center justify-between">
-            <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center group-hover:scale-110 transition-transform">
-              <ShieldCheck size={20} />
-            </div>
-            <ArrowRight size={16} className="text-slate-400 group-hover:text-emerald-600 group-hover:translate-x-1 transition-all" />
+          <Store size={16} />
+          <div>
+            <strong>Tiendas y verificaciones</strong>
+            <span>Aprobar comercios nuevos, Cashea y cambios sensibles</span>
           </div>
-          <h3 className="font-bold text-slate-900 text-sm mt-3">
-            Bóveda de Pagos & Comisiones
-          </h3>
-          <p className="text-xs text-slate-500 mt-1">
-            Aprueba o rechaza transferencias del 5% de Radar, ventas flash Relámpago y participaciones en Manadas.
-          </p>
-        </div>
+          <ArrowRight size={14} />
+        </button>
 
-        {/* Acceso Control de Usuarios e Impago */}
-        <div
-          onClick={() => onNavigateTab && onNavigateTab('users')}
-          className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm hover:border-blue-500/50 hover:shadow-md transition cursor-pointer group"
+        <button
+          type="button"
+          onClick={() => onNavigateTab?.('payments')}
+          className="aura-master-quick"
         >
-          <div className="flex items-center justify-between">
-            <div className="w-10 h-10 rounded-xl bg-blue-100 text-blue-800 flex items-center justify-center group-hover:scale-110 transition-transform">
-              <Users size={20} />
-            </div>
-            <ArrowRight size={16} className="text-slate-400 group-hover:text-blue-600 group-hover:translate-x-1 transition-all" />
+          <Receipt size={16} />
+          <div>
+            <strong>Operaciones y SPIDI</strong>
+            <span>Auditar reservas, pagos acreditados y reembolsos</span>
           </div>
-          <h3 className="font-bold text-slate-900 text-sm mt-3">
-            Control de Usuarios & Sanciones
-          </h3>
-          <p className="text-xs text-slate-500 mt-1">
-            Revisa Cédulas, Trust Scores e inhabilita clientes que incumplieron con el pago del 70% o presentaron comprobantes falsos.
-          </p>
-        </div>
+          <ArrowRight size={14} />
+        </button>
 
-        {/* Acceso Inteligencia de Demanda Perdida */}
-        <div
-          onClick={() => onNavigateTab && onNavigateTab('lost-demand')}
-          className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm hover:border-rose-500/50 hover:shadow-md transition cursor-pointer group"
+        <button
+          type="button"
+          onClick={() => onNavigateTab?.('users')}
+          className="aura-master-quick"
         >
-          <div className="flex items-center justify-between">
-            <div className="w-10 h-10 rounded-xl bg-rose-100 text-rose-800 flex items-center justify-center group-hover:scale-110 transition-transform">
-              <TrendingDown size={20} />
-            </div>
-            <ArrowRight size={16} className="text-slate-400 group-hover:text-rose-600 group-hover:translate-x-1 transition-all" />
+          <Users size={16} />
+          <div>
+            <strong>Usuarios y soporte</strong>
+            <span>Niveles Aura, billetera y control de suspensiones</span>
           </div>
-          <h3 className="font-bold text-slate-900 text-sm mt-3">
-            Demanda Perdida (Botón Rojo)
-          </h3>
-          <p className="text-xs text-slate-500 mt-1">
-            Conoce qué artículos buscaron los clientes en Radar y estaban agotados en estante para recomendar compras a las tiendas.
-          </p>
-        </div>
+          <ArrowRight size={14} />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigateTab?.('lost-demand')}
+          className="aura-master-quick"
+        >
+          <TrendingDown size={16} />
+          <div>
+            <strong>Demanda perdida</strong>
+            <span>Qué buscan los compradores sin stock disponible</span>
+          </div>
+          <ArrowRight size={14} />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigateTab?.('pricing')}
+          className="aura-master-quick"
+        >
+          <SlidersHorizontal size={16} />
+          <div>
+            <strong>Tarifas y campañas</strong>
+            <span>Comisiones SPIDI, planes y reglas comerciales</span>
+          </div>
+          <ArrowRight size={14} />
+        </button>
       </div>
     </div>
   );

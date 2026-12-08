@@ -1,589 +1,410 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
-import { supabase } from '@/lib/supabase';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
-  ShieldCheck,
-  CheckCircle2,
-  XCircle,
-  Clock,
   Search,
-  Filter,
   RefreshCw,
-  DollarSign,
-  AlertTriangle,
-  FileText,
-  UserX,
-  Store,
-  Layers,
-  Zap,
-  Users,
   Copy,
   Check,
-  ExternalLink
+  X,
+  Wallet,
+  Loader2,
+  Receipt,
 } from 'lucide-react';
 
-interface PaymentItem {
+interface OperationRow {
   id: string;
-  pin_code?: string;
-  pin?: string;
-  product_name?: string;
-  store_name?: string;
-  customer_name?: string;
-  customer_phone?: string;
-  price_usd?: number;
-  price_ves?: number;
-  unlock_fee_usd?: number;
-  initial_deposit?: number;
-  aura_fee_reference?: string;
-  aura_fee_status?: 'pending' | 'approved' | 'rejected' | 'paid';
-  aura_fee_mode?: 'radar' | 'relampago' | 'manadas';
-  aura_fee_verified_at?: string;
-  spidi_session_id?: string;
-  spidi_status?: string;
-  spidi_bank_reference?: string;
-  payment_reference?: string;
-  payment_type?: string;
-  created_at?: string;
-  status?: string;
-  user_id?: string;
+  pin: string;
+  channel: 'spidi' | 'manada' | 'free_3h';
+  paymentType: string;
+  productName: string;
+  storeName: string;
+  userId: string | null;
+  customerName: string;
+  customerPhone: string | null;
+  totalUsd: number;
+  spidiPaidUsd: number;
+  auraFeeUsd: number;
+  isPaid: boolean;
+  spidiStatus: string;
+  paymentMethod: string | null;
+  bankRef: string | null;
+  rawStatus: string;
+  statusGroup: 'completed' | 'cancelled' | 'active';
+  createdAt: string;
 }
 
-export default function TabPayments({ onBlockUser }: { onBlockUser?: (userId: string, name: string) => void }) {
-  const [payments, setPayments] = useState<PaymentItem[]>([]);
+export default function TabPayments({ onRefresh }: { onRefresh?: () => void }) {
+  const [operations, setOperations] = useState<OperationRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [filterMode, setFilterMode] = useState<'all' | 'radar' | 'relampago' | 'manadas'>('all');
-  const [filterStatus, setFilterStatus] = useState<'all' | 'pending' | 'approved' | 'rejected'>('pending');
-  const [copiedRef, setCopiedRef] = useState<string | null>(null);
-  const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
+  const [channelFilter, setChannelFilter] = useState<'all' | 'spidi' | 'free_3h' | 'manada'>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'completed' | 'active' | 'cancelled'>('all');
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
-  const fetchPayments = async () => {
+  // Modal de reembolso a billetera (solo excepciones)
+  const [refundOp, setRefundOp] = useState<OperationRow | null>(null);
+  const [refundAmount, setRefundAmount] = useState('');
+  const [refundReason, setRefundReason] = useState('');
+
+  const showFeedback = (type: 'ok' | 'err', text: string) => setFeedback({ type, text });
+
+  useEffect(() => {
+    if (!feedback) return;
+    const t = setTimeout(() => setFeedback(null), 4500);
+    return () => clearTimeout(t);
+  }, [feedback]);
+
+  const fetchOperations = useCallback(async () => {
     setLoading(true);
     try {
-      // Consultar reservaciones con tarifa de desbloqueo o referencia de Aura
-      const { data, error } = await supabase
-        .from('reservations')
-        .select('*')
-        .or('unlock_fee_usd.gt.0,aura_fee_reference.neq.null,payment_type.eq.apartado_7d,payment_type.eq.apartado_15d')
-        .order('created_at', { ascending: false });
-
-      if (error) {
-        console.warn('Error fetching reservations for payments:', error);
-      }
-
-      if (data) {
-        const formatted: PaymentItem[] = data.map((r: any) => {
-          const precioTotal = Number(r.total_price || r.price_usd || 0);
-          const fee = Number(r.unlock_fee_usd) || (precioTotal > 0 ? Number((precioTotal * 0.05).toFixed(2)) : 0);
-          const mode: 'radar' | 'relampago' | 'manadas' = r.aura_fee_mode || 
-            (r.payment_type?.includes('relampago') ? 'relampago' : r.payment_type?.includes('manada') ? 'manadas' : 'radar');
-          
-          let status: 'pending' | 'approved' | 'rejected' | 'paid' = r.aura_fee_status || 'pending';
-          if (!r.aura_fee_status && (r.status === 'completed' || r.status === 'entregada')) {
-            status = 'approved';
-          }
-
-          return {
-            ...r,
-            price_usd: precioTotal,
-            unlock_fee_usd: fee,
-            aura_fee_mode: mode,
-            aura_fee_status: status,
-            aura_fee_reference: r.aura_fee_reference || r.payment_reference || 'Pendiente'
-          };
-        });
-        setPayments(formatted);
-      }
-    } catch (err) {
-      console.error('Error fetching payments:', err);
+      const res = await fetch('/api/master/operations', { cache: 'no-store' });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error || 'No se pudieron cargar las operaciones.');
+      setOperations(Array.isArray(data?.operations) ? data.operations : []);
+    } catch (err: any) {
+      showFeedback('err', err?.message || 'Error consultando operaciones.');
     } finally {
       setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    fetchPayments();
   }, []);
 
-  // Acciones de Aprobación / Rechazo
-  const handleUpdateStatus = async (item: PaymentItem, newStatus: 'approved' | 'rejected') => {
-    setActionLoadingId(item.id);
+  useEffect(() => {
+    fetchOperations();
+  }, [fetchOperations]);
+
+  const summary = useMemo(() => {
+    let spidiOps = 0;
+    let feesCollected = 0;
+    let gmvCompleted = 0;
+    let free3h = 0;
+
+    for (const op of operations) {
+      if (op.channel === 'spidi') spidiOps += 1;
+      if (op.channel === 'free_3h') free3h += 1;
+      if (op.isPaid && op.auraFeeUsd > 0) feesCollected += op.auraFeeUsd;
+      if (op.statusGroup === 'completed') gmvCompleted += op.totalUsd;
+    }
+
+    return { spidiOps, feesCollected, gmvCompleted, free3h };
+  }, [operations]);
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return operations.filter((op) => {
+      if (channelFilter !== 'all' && op.channel !== channelFilter) return false;
+      if (statusFilter !== 'all' && op.statusGroup !== statusFilter) return false;
+      if (!q) return true;
+      const hay = `${op.pin} ${op.productName} ${op.storeName} ${op.customerName} ${op.customerPhone || ''} ${op.bankRef || ''}`.toLowerCase();
+      return hay.includes(q);
+    });
+  }, [operations, search, channelFilter, statusFilter]);
+
+  const handleCopy = (id: string, text: string) => {
+    navigator.clipboard?.writeText(text).catch(() => {});
+    setCopiedId(id);
+    setTimeout(() => setCopiedId(null), 1600);
+  };
+
+  const handleCancelOperation = async (op: OperationRow) => {
+    setBusyId(op.id);
     try {
-      const now = new Date().toISOString();
-      const { error } = await supabase
-        .from('reservations')
-        .update({
-          aura_fee_status: newStatus,
-          aura_fee_verified_at: newStatus === 'approved' ? now : null,
-        })
-        .eq('id', item.id);
-
-      if (error) {
-        // Si no existen las columnas en la BD, hacemos fallback en memoria y advertimos
-        console.warn('Fallback actualizando aura_fee_status:', error);
-      }
-
-      setPayments(prev =>
-        prev.map(p =>
-          p.id === item.id
-            ? { ...p, aura_fee_status: newStatus, aura_fee_verified_at: newStatus === 'approved' ? now : undefined }
-            : p
-        )
-      );
-    } catch (err) {
-      console.error('Error actualizando pago:', err);
+      const res = await fetch('/api/master/operations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'cancel_reservation', reservationId: op.id }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.success) throw new Error(data?.error || 'No se pudo cancelar.');
+      showFeedback('ok', `Reserva #${op.pin} cancelada.`);
+      await fetchOperations();
+      onRefresh?.();
+    } catch (err: any) {
+      showFeedback('err', err?.message || 'Error cancelando reserva.');
     } finally {
-      setActionLoadingId(null);
+      setBusyId(null);
     }
   };
 
-  const handleCopy = (text: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedRef(text);
-    setTimeout(() => setCopiedRef(null), 2000);
+  const handleConfirmRefund = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!refundOp || !refundOp.userId) return;
+    setBusyId(refundOp.id);
+    try {
+      const res = await fetch('/api/master/operations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'refund_to_wallet',
+          reservationId: refundOp.id,
+          userId: refundOp.userId,
+          amountUsd: Number(refundAmount),
+          reason: refundReason,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.success) throw new Error(data?.error || 'No se pudo reembolsar.');
+      showFeedback(
+        'ok',
+        `Reembolso de $${Number(refundAmount).toFixed(2)} abonado a la billetera de ${refundOp.customerName}.`
+      );
+      setRefundOp(null);
+      setRefundAmount('');
+      setRefundReason('');
+      onRefresh?.();
+    } catch (err: any) {
+      showFeedback('err', err?.message || 'Error emitiendo reembolso.');
+    } finally {
+      setBusyId(null);
+    }
   };
 
-  // Filtrado reactivo
-  const filtered = useMemo(() => {
-    return payments.filter(p => {
-      // Filtro de modalidad
-      if (filterMode !== 'all' && p.aura_fee_mode !== filterMode) return false;
+  const channelLabel = (c: OperationRow['channel']) => {
+    if (c === 'spidi') return 'SPIDI';
+    if (c === 'manada') return 'Manada';
+    return 'Retiro 3h';
+  };
 
-      // Filtro de estado (incluye pagos automáticos 'paid' de SPIDI dentro de Aprobados)
-      if (filterStatus === 'approved') {
-        if (p.aura_fee_status !== 'approved' && p.aura_fee_status !== 'paid') return false;
-      } else if (filterStatus !== 'all' && p.aura_fee_status !== filterStatus) {
-        return false;
-      }
-
-      // Filtro de búsqueda
-      if (search.trim()) {
-        const query = search.toLowerCase();
-        const code = (p.pin_code || p.pin || '').toLowerCase();
-        const customer = (p.customer_name || '').toLowerCase();
-        const phone = (p.customer_phone || '').toLowerCase();
-        const store = (p.store_name || '').toLowerCase();
-        const product = (p.product_name || '').toLowerCase();
-        const ref = (p.aura_fee_reference || p.payment_reference || '').toLowerCase();
-
-        return (
-          code.includes(query) ||
-          customer.includes(query) ||
-          phone.includes(query) ||
-          store.includes(query) ||
-          product.includes(query) ||
-          ref.includes(query)
-        );
-      }
-
-      return true;
-    });
-  }, [payments, filterMode, filterStatus, search]);
-
-  // Cálculos de métricas financieras ejecutivas
-  const stats = useMemo(() => {
-    const totalCollected = payments
-      .filter(p => p.aura_fee_status === 'approved' || p.aura_fee_status === 'paid')
-      .reduce((acc, p) => acc + (p.unlock_fee_usd || 0), 0);
-
-    const totalPending = payments
-      .filter(p => p.aura_fee_status === 'pending')
-      .reduce((acc, p) => acc + (p.unlock_fee_usd || 0), 0);
-
-    const pendingCount = payments.filter(p => p.aura_fee_status === 'pending').length;
-    const approvedCount = payments.filter(p => p.aura_fee_status === 'approved' || p.aura_fee_status === 'paid').length;
-
-    const radarCount = payments.filter(p => p.aura_fee_mode === 'radar').length;
-    const relampagoCount = payments.filter(p => p.aura_fee_mode === 'relampago').length;
-    const manadasCount = payments.filter(p => p.aura_fee_mode === 'manadas').length;
-
-    return {
-      totalCollected: Number(totalCollected.toFixed(2)),
-      totalPending: Number(totalPending.toFixed(2)),
-      pendingCount,
-      approvedCount,
-      radarCount,
-      relampagoCount,
-      manadasCount,
-      totalCount: payments.length
-    };
-  }, [payments]);
+  const statusLabel = (op: OperationRow) => {
+    if (op.statusGroup === 'completed') return { text: 'Entregada', tone: 'ok' };
+    if (op.statusGroup === 'cancelled') return { text: 'Cancelada', tone: 'muted' };
+    if (op.isPaid) return { text: 'Pagada · Por retirar', tone: 'ok' };
+    return { text: 'Activa en tienda', tone: 'warn' };
+  };
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-300">
-      {/* Encabezado Corporativo de la Bóveda */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-200">
+    <div className="aura-master-stores">
+      <div className="aura-master-pagehead">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-300">
-              Módulo Financiero HQ
-            </span>
-            <span className="text-xs text-slate-400">• Bóveda de Verificación Central</span>
-          </div>
-          <h2 className="text-2xl font-black text-slate-900 tracking-tight mt-1 flex items-center gap-2">
-            <ShieldCheck size={26} className="text-emerald-600" />
-            Bóveda de Pagos & Comisiones Aura
-          </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Conciliación de tarifas de custodia del 5% (Radar), comisiones Relámpago y cuotas de Manadas.
+          <h2 className="aura-master-pagehead__title">Operaciones y SPIDI</h2>
+          <p className="aura-master-pagehead__sub">
+            Registro automático de reservas y pagos. Los retiros 3h se cierran en caja y los pagos SPIDI se confirman por webhook.
           </p>
         </div>
-
         <button
-          onClick={fetchPayments}
+          type="button"
+          onClick={fetchOperations}
           disabled={loading}
-          className="cursor-pointer self-start md:self-auto flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 text-xs font-bold shadow-sm transition active:scale-95 disabled:opacity-50"
+          className="aura-master-btn"
         >
-          <RefreshCw size={14} className={loading ? 'animate-spin text-emerald-600' : ''} />
-          <span>Actualizar Bóveda</span>
+          <RefreshCw size={13} className={loading ? 'ui-spin' : ''} />
+          <span>Actualizar</span>
         </button>
       </div>
 
-      {/* Tarjetas de Métricas de Liquidación */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Recaudado Conciliado */}
-        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
-          <div>
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
-              Recaudado Neto Aprobado
-            </span>
-            <span className="text-2xl font-black text-emerald-700 mt-1 block">
-              ${stats.totalCollected.toFixed(2)} USD
-            </span>
-            <span className="text-[11px] text-slate-500 font-medium mt-0.5 block">
-              {stats.approvedCount} operaciones conciliadas
-            </span>
-          </div>
-          <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-            <DollarSign size={22} />
-          </div>
+      {feedback && (
+        <div
+          role="status"
+          className={`aura-settings__notice aura-settings__notice--${feedback.type}`}
+        >
+          <span>{feedback.text}</span>
         </div>
+      )}
 
-        {/* Pendiente de Conciliación */}
-        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
-          <div>
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
-              Por Conciliar (En Espera)
-            </span>
-            <span className="text-2xl font-black text-amber-600 mt-1 block">
-              ${stats.totalPending.toFixed(2)} USD
-            </span>
-            <span className="text-[11px] text-amber-700/80 font-bold mt-0.5 block">
-              {stats.pendingCount} transferencias por verificar
-            </span>
-          </div>
-          <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center">
-            <Clock size={22} />
-          </div>
+      {/* KPIs reales */}
+      <div className="aura-master-kpi-grid">
+        <div className="aura-master-kpi">
+          <span className="aura-master-kpi__k">Tarifas Aura cobradas</span>
+          <strong className="aura-master-kpi__v">${summary.feesCollected.toFixed(2)} USD</strong>
+          <span className="aura-master-kpi__sub">{summary.spidiOps} operaciones SPIDI</span>
         </div>
-
-        {/* Desglose de Modalidades */}
-        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm col-span-1 sm:col-span-2">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block mb-2">
-            Volumen por Vertical de Negocio Aura
-          </span>
-          <div className="grid grid-cols-3 gap-3">
-            <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 text-center">
-              <span className="text-[10px] font-bold text-slate-500 block uppercase">Radar (5%)</span>
-              <span className="text-lg font-black text-slate-800">{stats.radarCount}</span>
-            </div>
-            <div className="p-3 bg-amber-50/60 rounded-xl border border-amber-100 text-center">
-              <span className="text-[10px] font-bold text-amber-700 block uppercase">Relámpago</span>
-              <span className="text-lg font-black text-amber-800">{stats.relampagoCount}</span>
-            </div>
-            <div className="p-3 bg-[#e6f5f3] rounded-xl border border-[#2fa89b]/25 text-center">
-              <span className="text-[10px] font-bold text-[#1b7369] block uppercase">Manadas</span>
-              <span className="text-lg font-black text-[#1b7369]">{stats.manadasCount}</span>
-            </div>
-          </div>
+        <div className="aura-master-kpi">
+          <span className="aura-master-kpi__k">GMV concretado</span>
+          <strong className="aura-master-kpi__v">${summary.gmvCompleted.toFixed(2)} USD</strong>
+          <span className="aura-master-kpi__sub">Compras entregadas en caja</span>
+        </div>
+        <div className="aura-master-kpi">
+          <span className="aura-master-kpi__k">Retiros 3h gratis</span>
+          <strong className="aura-master-kpi__v">{summary.free3h}</strong>
+          <span className="aura-master-kpi__sub">Sin cobro de tarifa Aura</span>
+        </div>
+        <div className="aura-master-kpi">
+          <span className="aura-master-kpi__k">Total en registro</span>
+          <strong className="aura-master-kpi__v">{operations.length}</strong>
+          <span className="aura-master-kpi__sub">Últimas 180 operaciones</span>
         </div>
       </div>
 
-      {/* Barra de Filtros y Búsqueda */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-          {/* Búsqueda General */}
-          <div className="relative flex-1">
-            <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              placeholder="Buscar por Boleto #PIN, Cliente, Cédula, Tienda o Referencia Bancaria..."
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 outline-none focus:border-emerald-500 focus:bg-white transition"
-            />
+      {/* Tabla principal */}
+      <div className="aura-master-box">
+        <div className="aura-master-box__head aura-master-box__head--wrap">
+          <div className="aura-master-toolbar">
+            <div className="aura-master-search">
+              <Search size={14} />
+              <input
+                type="text"
+                placeholder="Buscar PIN, producto, tienda, cliente o ref..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
+
+            <div className="aura-master-tabs">
+              {([
+                ['all', 'Todas'],
+                ['spidi', 'SPIDI'],
+                ['free_3h', 'Retiro 3h'],
+                ['manada', 'Manadas'],
+              ] as const).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setChannelFilter(key)}
+                  className={`aura-master-btn ${
+                    channelFilter === key ? 'aura-master-btn--active' : ''
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
 
-          {/* Selector de Modalidad */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0">
-            <button
-              onClick={() => setFilterMode('all')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer shrink-0 ${
-                filterMode === 'all'
-                  ? 'bg-[#399ee6] text-white shadow-sm'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-              }`}
-            >
-              Todas ({payments.length})
-            </button>
-            <button
-              onClick={() => setFilterMode('radar')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer shrink-0 ${
-                filterMode === 'radar'
-                  ? 'bg-emerald-600 text-white shadow-sm'
-                  : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
-              }`}
-            >
-              Radar 5% ({stats.radarCount})
-            </button>
-            <button
-              onClick={() => setFilterMode('relampago')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer shrink-0 ${
-                filterMode === 'relampago'
-                  ? 'bg-amber-600 text-white shadow-sm'
-                  : 'bg-amber-50 text-amber-700 hover:bg-amber-100'
-              }`}
-            >
-              Relámpago ({stats.relampagoCount})
-            </button>
-            <button
-              onClick={() => setFilterMode('manadas')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer shrink-0 ${
-                filterMode === 'manadas'
-                  ? 'bg-[#2fa89b] text-white shadow-sm'
-                  : 'bg-purple-50 text-[#1b7369] hover:bg-purple-100'
-              }`}
-            >
-              Manadas ({stats.manadasCount})
-            </button>
+          <div className="aura-master-tabs">
+            {([
+              ['all', 'Todos los estados'],
+              ['completed', 'Entregadas'],
+              ['active', 'Activas'],
+              ['cancelled', 'Canceladas'],
+            ] as const).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setStatusFilter(key)}
+                className={`aura-master-btn ${
+                  statusFilter === key ? 'aura-master-btn--active' : ''
+                }`}
+              >
+                {label}
+              </button>
+            ))}
           </div>
         </div>
 
-        {/* Filtros de Estado */}
-        <div className="flex items-center gap-2 pt-2 border-t border-slate-100">
-          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1">
-            <Filter size={12} /> Estado:
-          </span>
-          <div className="flex items-center gap-1.5">
-            <button
-              onClick={() => setFilterStatus('pending')}
-              className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition cursor-pointer flex items-center gap-1 ${
-                filterStatus === 'pending'
-                  ? 'bg-amber-100 text-amber-900 border border-amber-300'
-                  : 'text-slate-500 hover:bg-slate-100'
-              }`}
-            >
-              <Clock size={12} className="text-amber-600" />
-              <span>Por Verificar ({stats.pendingCount})</span>
-            </button>
-            <button
-              onClick={() => setFilterStatus('approved')}
-              className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition cursor-pointer flex items-center gap-1 ${
-                filterStatus === 'approved'
-                  ? 'bg-emerald-100 text-emerald-900 border border-emerald-300'
-                  : 'text-slate-500 hover:bg-slate-100'
-              }`}
-            >
-              <CheckCircle2 size={12} className="text-emerald-600" />
-              <span>Aprobados ({stats.approvedCount})</span>
-            </button>
-            <button
-              onClick={() => setFilterStatus('rejected')}
-              className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition cursor-pointer flex items-center gap-1 ${
-                filterStatus === 'rejected'
-                  ? 'bg-red-100 text-red-900 border border-red-300'
-                  : 'text-slate-500 hover:bg-slate-100'
-              }`}
-            >
-              <XCircle size={12} className="text-red-600" />
-              <span>Rechazados</span>
-            </button>
-            <button
-              onClick={() => setFilterStatus('all')}
-              className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition cursor-pointer ${
-                filterStatus === 'all'
-                  ? 'bg-[#399ee6] text-white'
-                  : 'text-slate-500 hover:bg-slate-100'
-              }`}
-            >
-              Todos ({payments.length})
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Tabla de Conciliación de Pagos */}
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
         {loading ? (
-          <div className="p-12 text-center text-slate-400 space-y-3">
-            <RefreshCw size={28} className="animate-spin mx-auto text-emerald-600" />
-            <p className="text-xs font-bold">Cargando registros de la bóveda financiera...</p>
-          </div>
+          <p className="aura-master-box__empty">Cargando operaciones...</p>
         ) : filtered.length === 0 ? (
-          <div className="p-12 text-center text-slate-400 space-y-2">
-            <FileText size={32} className="mx-auto text-slate-300" />
-            <p className="text-sm font-bold text-slate-600">No hay pagos que coincidan con los filtros</p>
-            <p className="text-xs text-slate-400">Intenta cambiar el criterio de búsqueda o el estado seleccionado.</p>
-          </div>
+          <p className="aura-master-box__empty">
+            No hay operaciones que coincidan con el filtro actual.
+          </p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+          <div className="aura-master-table-wrap">
+            <table className="aura-master-table">
               <thead>
-                <tr className="bg-slate-50 text-slate-600 text-[11px] font-black uppercase tracking-wider border-b border-slate-200">
-                  <th className="p-3.5">Boleto / Fecha</th>
-                  <th className="p-3.5">Modalidad</th>
-                  <th className="p-3.5">Cliente / Contacto</th>
-                  <th className="p-3.5">Producto & Tienda</th>
-                  <th className="p-3.5 text-right">Comisión Aura</th>
-                  <th className="p-3.5">Referencia Reportada</th>
-                  <th className="p-3.5 text-center">Estado Conciliación</th>
-                  <th className="p-3.5 text-center">Acciones Ejecutivas</th>
+                <tr>
+                  <th>PIN / Fecha</th>
+                  <th>Modalidad</th>
+                  <th>Producto y tienda</th>
+                  <th>Comprador</th>
+                  <th>Monto / Tarifa</th>
+                  <th>Referencia</th>
+                  <th>Estado</th>
+                  <th>Soporte</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-xs">
-                {filtered.map(p => {
-                  const isPending = p.aura_fee_status === 'pending';
-                  const isApproved = p.aura_fee_status === 'approved' || p.aura_fee_status === 'paid';
-                  const isRejected = p.aura_fee_status === 'rejected';
-
+              <tbody>
+                {filtered.map((op) => {
+                  const st = statusLabel(op);
                   return (
-                    <tr key={p.id} className="hover:bg-slate-50/80 transition-colors">
-                      {/* Código de Boleto */}
-                      <td className="p-3.5">
-                        <div className="font-mono font-black text-slate-900">
-                          #{p.pin_code || p.pin || p.id.slice(0, 8)}
-                        </div>
-                        <span className="text-[10px] text-slate-400 block">
-                          {p.created_at ? new Date(p.created_at).toLocaleDateString('es-VE', { hour: '2-digit', minute: '2-digit' }) : 'Reciente'}
+                    <tr key={op.id}>
+                      <td>
+                        <strong>#{op.pin}</strong>
+                        <span className="aura-master-table__sub">
+                          {new Date(op.createdAt).toLocaleString('es-VE', {
+                            day: '2-digit',
+                            month: 'short',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
                         </span>
                       </td>
-
-                      {/* Modalidad */}
-                      <td className="p-3.5">
+                      <td>
                         <span
-                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider ${
-                            p.aura_fee_mode === 'radar'
-                              ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                              : p.aura_fee_mode === 'relampago'
-                              ? 'bg-amber-100 text-amber-800 border border-amber-200'
-                              : 'bg-purple-100 text-[#1b7369] border border-purple-200'
+                          className={`aura-settings__tag ${
+                            op.channel === 'spidi'
+                              ? 'aura-settings__tag--ok'
+                              : op.channel === 'manada'
+                              ? 'aura-settings__tag--warn'
+                              : 'aura-settings__tag--muted'
                           }`}
                         >
-                          {p.aura_fee_mode === 'radar' && <Layers size={11} />}
-                          {p.aura_fee_mode === 'relampago' && <Zap size={11} />}
-                          {p.aura_fee_mode === 'manadas' && <Users size={11} />}
-                          {p.aura_fee_mode === 'radar' ? 'Radar (5%)' : p.aura_fee_mode === 'relampago' ? 'Relámpago' : 'Manadas'}
+                          {channelLabel(op.channel)}
                         </span>
                       </td>
-
-                      {/* Cliente */}
-                      <td className="p-3.5">
-                        <div className="font-bold text-slate-800">{p.customer_name || 'Comprador Anónimo'}</div>
-                        <span className="text-[11px] text-slate-500 font-mono block">
-                          {p.customer_phone || 'Sin teléfono'}
+                      <td>
+                        <strong>{op.productName}</strong>
+                        <span className="aura-master-table__sub">{op.storeName}</span>
+                      </td>
+                      <td>
+                        <strong>{op.customerName}</strong>
+                        <span className="aura-master-table__sub">
+                          {op.customerPhone || 'Sin teléfono'}
                         </span>
                       </td>
-
-                      {/* Producto & Tienda */}
-                      <td className="p-3.5 max-w-xs">
-                        <div className="font-medium text-slate-800 truncate" title={p.product_name}>
-                          {p.product_name || 'Producto Aura'}
-                        </div>
-                        <div className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
-                          <Store size={11} />
-                          <span className="truncate">{p.store_name || 'Tienda Afiliada'}</span>
-                        </div>
-                      </td>
-
-                      {/* Monto Aura Fee */}
-                      <td className="p-3.5 text-right">
-                        <div className="font-black text-emerald-700 text-sm">
-                          ${(p.unlock_fee_usd || 0).toFixed(2)} USD
-                        </div>
-                        <span className="text-[10px] text-slate-400 block font-light">
-                          Valor total: ${p.price_usd || 0}
+                      <td>
+                        <strong>${op.totalUsd.toFixed(2)}</strong>
+                        <span className="aura-master-table__sub">
+                          {op.auraFeeUsd > 0
+                            ? `Tarifa Aura: $${op.auraFeeUsd.toFixed(2)}`
+                            : 'Sin tarifa Aura'}
                         </span>
                       </td>
-
-                      {/* Referencia Reportada */}
-                      <td className="p-3.5">
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-mono font-bold text-slate-800 bg-slate-100 px-2 py-0.5 rounded border border-slate-200 text-[11px]">
-                            {p.aura_fee_reference || p.payment_reference || 'Sin Ref'}
+                      <td>
+                        {op.bankRef ? (
+                          <button
+                            type="button"
+                            onClick={() => handleCopy(op.id, op.bankRef!)}
+                            className="aura-master-btn"
+                            title="Copiar referencia"
+                          >
+                            {copiedId === op.id ? <Check size={11} /> : <Copy size={11} />}
+                            <span>{op.bankRef.slice(0, 12)}</span>
+                          </button>
+                        ) : (
+                          <span className="aura-master-table__sub">
+                            {op.channel === 'free_3h' ? 'Pago en caja' : '—'}
                           </span>
-                          {(p.aura_fee_reference || p.payment_reference) && (
+                        )}
+                      </td>
+                      <td>
+                        <span className={`aura-settings__tag aura-settings__tag--${st.tone}`}>
+                          {st.text}
+                        </span>
+                      </td>
+                      <td>
+                        <div className="aura-master-cell-actions">
+                          {op.userId && op.channel !== 'free_3h' && (
                             <button
-                              onClick={() => handleCopy(p.aura_fee_reference || p.payment_reference || '')}
-                              className="text-slate-400 hover:text-slate-700 cursor-pointer p-1"
-                              title="Copiar Referencia"
+                              type="button"
+                              onClick={() => {
+                                setRefundOp(op);
+                                setRefundAmount(
+                                  (op.spidiPaidUsd > 0 ? op.spidiPaidUsd : op.auraFeeUsd || 1).toFixed(2)
+                                );
+                                setRefundReason('');
+                              }}
+                              className="aura-master-btn"
+                              title="Abonar reembolso a la billetera del comprador"
                             >
-                              {copiedRef === (p.aura_fee_reference || p.payment_reference) ? (
-                                <Check size={12} className="text-emerald-600" />
-                              ) : (
-                                <Copy size={12} />
-                              )}
+                              <Wallet size={12} />
+                              <span>Reembolso</span>
                             </button>
                           )}
-                        </div>
-                      </td>
-
-                      {/* Estado Conciliación */}
-                      <td className="p-3.5 text-center">
-                        <span
-                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold ${
-                            isApproved
-                              ? 'bg-emerald-100 text-emerald-800'
-                              : isRejected
-                              ? 'bg-red-100 text-red-800'
-                              : 'bg-amber-100 text-amber-900 animate-pulse'
-                          }`}
-                        >
-                          {isApproved && <CheckCircle2 size={12} className="text-emerald-600" />}
-                          {isRejected && <XCircle size={12} className="text-red-600" />}
-                          {isPending && <Clock size={12} className="text-amber-600" />}
-                          {isApproved ? (p.aura_fee_status === 'paid' ? 'SPIDI Bancos' : 'Aprobado') : isRejected ? 'Rechazado' : 'Por Conciliar'}
-                        </span>
-                      </td>
-
-                      {/* Acciones */}
-                      <td className="p-3.5 text-center">
-                        <div className="flex items-center justify-center gap-1.5">
-                          {isPending && (
-                            <>
-                              <button
-                                onClick={() => handleUpdateStatus(p, 'approved')}
-                                disabled={actionLoadingId === p.id}
-                                className="cursor-pointer px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] shadow-sm transition active:scale-95 disabled:opacity-50 flex items-center gap-1"
-                                title="Aprobar Pago en Bóveda"
-                              >
-                                <Check size={12} />
-                                <span>Aprobar</span>
-                              </button>
-                              <button
-                                onClick={() => handleUpdateStatus(p, 'rejected')}
-                                disabled={actionLoadingId === p.id}
-                                className="cursor-pointer px-2.5 py-1 rounded-lg bg-red-100 hover:bg-red-200 text-red-700 font-bold text-[11px] transition active:scale-95 disabled:opacity-50 flex items-center gap-1"
-                                title="Rechazar Pago"
-                              >
-                                <XCircle size={12} />
-                                <span>Rechazar</span>
-                              </button>
-                            </>
-                          )}
-
-                          {isApproved && (
-                            <span className="text-[11px] text-emerald-700 font-bold flex items-center gap-1">
-                              <CheckCircle2 size={13} /> Conciliado
-                            </span>
-                          )}
-
-                          {isRejected && (
+                          {op.statusGroup === 'active' && (
                             <button
-                              onClick={() => handleUpdateStatus(p, 'approved')}
-                              className="cursor-pointer text-[10px] text-slate-500 hover:text-emerald-600 underline font-medium"
+                              type="button"
+                              disabled={busyId === op.id}
+                              onClick={() => handleCancelOperation(op)}
+                              className="aura-master-btn aura-master-btn--err"
                             >
-                              Reconsiderar
+                              {busyId === op.id ? (
+                                <Loader2 size={12} className="ui-spin" />
+                              ) : (
+                                <X size={12} />
+                              )}
+                              <span>Cancelar</span>
                             </button>
                           )}
                         </div>
@@ -596,7 +417,77 @@ export default function TabPayments({ onBlockUser }: { onBlockUser?: (userId: st
           </div>
         )}
       </div>
+
+      {/* Modal de reembolso a billetera */}
+      {refundOp && (
+        <div className="aura-dash-modal-bg" onClick={() => setRefundOp(null)}>
+          <div className="aura-dash-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="aura-dash-modal__head">
+              <div>
+                <h3 className="aura-dash-modal__title">
+                  <Receipt size={15} style={{ display: 'inline', marginRight: 6 }} />
+                  Reembolso a billetera · #{refundOp.pin}
+                </h3>
+                <p className="aura-dash-modal__sub">
+                  {refundOp.customerName} · {refundOp.productName}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRefundOp(null)}
+                className="aura-master-btn"
+              >
+                <X size={14} />
+              </button>
+            </div>
+
+            <form onSubmit={handleConfirmRefund} className="aura-master-modal-form">
+              <div className="aura-settings__field">
+                <label className="aura-settings__label">Monto a abonar (USD)</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0.10"
+                  required
+                  value={refundAmount}
+                  onChange={(e) => setRefundAmount(e.target.value)}
+                  className="aura-dash-input"
+                />
+              </div>
+
+              <div className="aura-settings__field">
+                <label className="aura-settings__label">Motivo auditable</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Ej: Tienda sin stock al llegar el cliente"
+                  value={refundReason}
+                  onChange={(e) => setRefundReason(e.target.value)}
+                  className="aura-dash-input"
+                />
+              </div>
+
+              <div className="aura-settings__actions">
+                <button
+                  type="button"
+                  onClick={() => setRefundOp(null)}
+                  className="aura-master-btn"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={busyId === refundOp.id}
+                  className="aura-master-btn aura-master-btn--ok"
+                >
+                  {busyId === refundOp.id ? <Loader2 size={13} className="ui-spin" /> : <Check size={13} />}
+                  <span>Abonar a billetera</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
-

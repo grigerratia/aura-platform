@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import {
   LayoutDashboard,
-  ShieldCheck,
+  Receipt,
   Users,
   TrendingDown,
   Store,
@@ -46,12 +46,12 @@ export default function MasterSidebar({
   activeTab,
   setActiveTab,
   handleLogout,
-  pendingPaymentsCount = 0,
+  pendingStoresBadge = 0,
 }: {
   activeTab: string;
   setActiveTab: (tab: string) => void;
   handleLogout: () => void;
-  pendingPaymentsCount?: number;
+  pendingStoresBadge?: number;
 }) {
   const [isOpen, setIsOpen] = useState(false);
 
@@ -80,12 +80,12 @@ export default function MasterSidebar({
           </span>
           <div>
             <h1 className="aura-master-side__title">Aura Master</h1>
-            <p className="aura-master-side__sub">Control HQ</p>
+            <p className="aura-master-side__sub">Administración</p>
           </div>
         </div>
 
         <nav className="aura-master-nav">
-          <div className="aura-master-nav__group">Mando central</div>
+          <div className="aura-master-nav__group">Operación</div>
 
           <SidebarItem
             icon={<LayoutDashboard size={16} />}
@@ -95,9 +95,16 @@ export default function MasterSidebar({
           />
 
           <SidebarItem
-            icon={<ShieldCheck size={16} />}
-            label="Pagos"
-            badge={pendingPaymentsCount > 0 ? pendingPaymentsCount : null}
+            icon={<Store size={16} />}
+            label="Tiendas afiliadas"
+            badge={pendingStoresBadge > 0 ? pendingStoresBadge : null}
+            isActive={activeTab === 'stores'}
+            onClick={() => handleNavClick('stores')}
+          />
+
+          <SidebarItem
+            icon={<Receipt size={16} />}
+            label="Operaciones"
             isActive={activeTab === 'payments'}
             onClick={() => handleNavClick('payments')}
           />
@@ -108,6 +115,8 @@ export default function MasterSidebar({
             isActive={activeTab === 'users'}
             onClick={() => handleNavClick('users')}
           />
+
+          <div className="aura-master-nav__group">Crecimiento</div>
 
           <SidebarItem
             icon={<TrendingDown size={16} />}
@@ -123,15 +132,6 @@ export default function MasterSidebar({
             onClick={() => handleNavClick('pricing')}
           />
 
-          <div className="aura-master-nav__group">Tiendas</div>
-
-          <SidebarItem
-            icon={<Store size={16} />}
-            label="Tiendas afiliadas"
-            isActive={activeTab === 'stores'}
-            onClick={() => handleNavClick('stores')}
-          />
-
           <SidebarItem
             icon={<Plus size={16} />}
             label="Nueva tienda"
@@ -143,7 +143,7 @@ export default function MasterSidebar({
         <div className="aura-master-side__foot">
           <button type="button" onClick={handleLogout} className="aura-master-logout">
             <Lock size={15} />
-            <span>Bloquear bóveda</span>
+            <span>Cerrar sesión</span>
           </button>
         </div>
       </aside>
