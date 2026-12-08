@@ -1,4 +1,6 @@
 'use client';
+import { Settings as SettingsTabIcon } from 'lucide-react';
+import StoreSettingsPanel from '@/components/merchant/StoreSettingsPanel';
 import { getAuthHeaders } from '@/lib/clientAuth';
 
 import { useFeedback } from '@/components/ui/FeedbackProvider';
@@ -33,7 +35,7 @@ export default function OwnerDashboard() {
 
   const [storeId, setStoreId] = useState<string | null>(null);
   const [store, setStore] = useState<Store | null>(null);
-  const [activeTab, setActiveTab] = useState<'reservations' | 'history' | 'inventory' | 'qr' | 'megaphone'>('reservations');
+  const [activeTab, setActiveTab] = useState<'reservations' | 'history' | 'inventory' | 'qr' | 'megaphone' | 'settings'>('reservations');
   const [loading, setLoading] = useState(true);
   const [openMegaphoneCount, setOpenMegaphoneCount] = useState(0);
 
@@ -1358,6 +1360,15 @@ export default function OwnerDashboard() {
             )}
           </button>
 
+          <button
+            type="button"
+            onClick={() => setActiveTab('settings')}
+            className={`aura-dash-nav__btn ${activeTab === 'settings' ? 'aura-dash-nav__btn--active' : ''}`}
+          >
+            <SettingsTabIcon size={16} />
+            <span>Configuración</span>
+          </button>
+
           <Link href="/" className="aura-dash-nav__btn">
             <Compass size={16} />
             <span>Portada</span>
@@ -2070,6 +2081,16 @@ export default function OwnerDashboard() {
               onQuoteSubmitted={() => {
                 if (storeId) fetchInventory(storeId);
               }}
+            />
+          </section>
+        )}
+
+        {/* PESTAÑA 6: CONFIGURACIÓN DE TIENDA */}
+        {activeTab === 'settings' && store && (
+          <section className="aura-dash-section">
+            <StoreSettingsPanel
+              store={store}
+              onStoreUpdated={(nextStore) => setStore(nextStore)}
             />
           </section>
         )}

@@ -424,7 +424,7 @@ export default function MasterDashboard() {
 
         {activeTab === 'pricing' && <TabPricing />}
 
-        {activeTab === 'stores' && <TabStores storesList={storesList} />}
+        {activeTab === 'stores' && <TabStores storesList={storesList} onRefresh={fetchDashboardData} />}
       </main>
     </div>
   );

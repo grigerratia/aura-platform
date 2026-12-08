@@ -9,6 +9,7 @@ import {
   UserPlus,
   LogIn,
   ArrowRight,
+  CreditCard,
 } from 'lucide-react';
 import { Product } from '@/types';
 
@@ -16,6 +17,7 @@ interface Props {
   product: Product;
   storeName: string;
   storeZone: string;
+  acceptsCashea?: boolean;
   variantOptions: string[];
   variantLabel?: string;
   selectedVariant: string;
@@ -37,6 +39,7 @@ export default function StepSelection({
   product,
   storeName,
   storeZone,
+  acceptsCashea = false,
   variantOptions,
   variantLabel,
   selectedVariant,
@@ -82,6 +85,12 @@ export default function StepSelection({
             <MapPin size={11} />
             <span>{storeZone}</span>
           </div>
+          {acceptsCashea && (
+            <div className="aura-sheet-product__cashea">
+              <CreditCard size={11} />
+              <span>Acepta Cashea en caja</span>
+            </div>
+          )}
         </div>
       </div>
 

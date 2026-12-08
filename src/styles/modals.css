@@ -2705,3 +2705,14 @@
 .aura-wallet__item-amt--neg {
   color: #be123c;
 }
+
+
+.aura-sheet-product__cashea {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  margin-top: 0.22rem;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #b45309;
+}

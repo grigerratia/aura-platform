@@ -1,4 +1,5 @@
 'use client';
+import { storeAcceptsCashea } from '@/lib/currency';
 import { getAuthHeaders } from '@/lib/clientAuth';
 import { createPortal } from 'react-dom';
 
@@ -1059,6 +1060,7 @@ export default function ProductBottomSheet({
                     authLoading={authLoading}
                     isSubmitting={isSubmitting}
                     onClose={handleClose}
+                    acceptsCashea={storeAcceptsCashea(store)}
                     onRequestAvailability={handleRequestAvailability}
                     playTap={playTap}
                   />
