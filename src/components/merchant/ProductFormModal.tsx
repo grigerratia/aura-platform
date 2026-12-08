@@ -484,66 +484,78 @@ export default function ProductFormModal({
             </div>
           </div>
 
-          {/* Variantes */}
-          <div className="aura-pform__group">
-            <div className="aura-pform__group-head">
-              <span className="aura-pform__group-title">Variantes (opcional)</span>
-              <span className="aura-pform__hint">Ej: Talla, Color</span>
-            </div>
-            <div className="aura-pform__grid-2">
-              <input
-                type="text"
-                placeholder="Etiqueta (ej: Color)"
-                value={formData.variant_label}
-                onChange={(e) => setFormData({ ...formData, variant_label: e.target.value })}
-                className="aura-pform__input"
-              />
-              <input
-                type="text"
-                placeholder="Opciones separadas por coma"
-                value={formData.variant_options}
-                onChange={(e) => setFormData({ ...formData, variant_options: e.target.value })}
-                className="aura-pform__input"
-              />
-            </div>
-          </div>
+          {/* Opciones avanzadas colapsables (Variantes y Ficha técnica) */}
+          <details className="aura-pform__advanced">
+            <summary className="aura-pform__advanced-summary">
+              <span>Opciones avanzadas (variantes y ficha técnica)</span>
+              <span className="aura-pform__advanced-meta">
+                {formData.variant_options.trim() || formData.spec_1_val.trim() || formData.spec_2_val.trim()
+                  ? 'Con datos'
+                  : 'Opcional'}
+              </span>
+            </summary>
 
-          {/* Ficha técnica */}
-          <div className="aura-pform__group">
-            <span className="aura-pform__group-title">Ficha técnica (opcional)</span>
-            <div className="aura-pform__pair">
-              <input
-                type="text"
-                placeholder="Propiedad 1"
-                value={formData.spec_1_label}
-                onChange={(e) => setFormData({ ...formData, spec_1_label: e.target.value })}
-                className="aura-pform__input"
-              />
-              <input
-                type="text"
-                placeholder="Valor 1"
-                value={formData.spec_1_val}
-                onChange={(e) => setFormData({ ...formData, spec_1_val: e.target.value })}
-                className="aura-pform__input"
-              />
+            <div className="aura-pform__advanced-body">
+              <div className="aura-pform__group">
+                <div className="aura-pform__group-head">
+                  <span className="aura-pform__group-title">Variantes</span>
+                  <span className="aura-pform__hint">Ej: Talla, Color</span>
+                </div>
+                <div className="aura-pform__grid-2">
+                  <input
+                    type="text"
+                    placeholder="Etiqueta (ej: Color)"
+                    value={formData.variant_label}
+                    onChange={(e) => setFormData({ ...formData, variant_label: e.target.value })}
+                    className="aura-pform__input"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Opciones separadas por coma"
+                    value={formData.variant_options}
+                    onChange={(e) => setFormData({ ...formData, variant_options: e.target.value })}
+                    className="aura-pform__input"
+                  />
+                </div>
+              </div>
+
+              <div className="aura-pform__group">
+                <span className="aura-pform__group-title">Ficha técnica</span>
+                <div className="aura-pform__pair">
+                  <input
+                    type="text"
+                    placeholder="Propiedad 1"
+                    value={formData.spec_1_label}
+                    onChange={(e) => setFormData({ ...formData, spec_1_label: e.target.value })}
+                    className="aura-pform__input"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Valor 1"
+                    value={formData.spec_1_val}
+                    onChange={(e) => setFormData({ ...formData, spec_1_val: e.target.value })}
+                    className="aura-pform__input"
+                  />
+                </div>
+                <div className="aura-pform__pair">
+                  <input
+                    type="text"
+                    placeholder="Propiedad 2"
+                    value={formData.spec_2_label}
+                    onChange={(e) => setFormData({ ...formData, spec_2_label: e.target.value })}
+                    className="aura-pform__input"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Valor 2"
+                    value={formData.spec_2_val}
+                    onChange={(e) => setFormData({ ...formData, spec_2_val: e.target.value })}
+                    className="aura-pform__input"
+                  />
+                </div>
+              </div>
             </div>
-            <div className="aura-pform__pair">
-              <input
-                type="text"
-                placeholder="Propiedad 2"
-                value={formData.spec_2_label}
-                onChange={(e) => setFormData({ ...formData, spec_2_label: e.target.value })}
-                className="aura-pform__input"
-              />
-              <input
-                type="text"
-                placeholder="Valor 2"
-                value={formData.spec_2_val}
-                onChange={(e) => setFormData({ ...formData, spec_2_val: e.target.value })}
-                className="aura-pform__input"
-              />
-            </div>
-          </div>
+          </details>
 
           {/* Gastro Flash */}
           {formData.category_archetype === 'GASTRO_FLASH' && (

@@ -624,10 +624,12 @@
   display: inline-flex;
   align-items: center;
   gap: 0.28rem;
-  padding: 0.16rem 0.48rem;
-  border-radius: var(--aura-radius-xs);
+  padding: 0.15rem 0.42rem;
+  border-radius: 4px;
+  border: 1px solid rgba(15, 23, 42, 0.08);
   font-size: 0.68rem;
   font-weight: 700;
+  letter-spacing: 0.01em;
 }
 
 .aura-dash-pill--emerald {
@@ -3362,4 +3364,45 @@
   border-radius: var(--aura-radius-xl);
   box-shadow: var(--aura-shadow-sm);
   color: var(--aura-ink);
+}
+
+
+/* ===== BLOQUE COLAPSABLE OPCIONES AVANZADAS (FORMULARIO PRODUCTO) ===== */
+.aura-pform__advanced {
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  border-radius: 8px;
+  background: var(--aura-bg, #f8fafc);
+  overflow: hidden;
+}
+
+.aura-pform__advanced-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.68rem 0.85rem;
+  cursor: pointer;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--aura-ink, #0f172a);
+  list-style: none;
+  user-select: none;
+}
+
+.aura-pform__advanced-summary::-webkit-details-marker {
+  display: none;
+}
+
+.aura-pform__advanced-meta {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--aura-sky-ink, #0369a1);
+}
+
+.aura-pform__advanced-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  padding: 0.25rem 0.85rem 0.85rem;
+  border-top: 1px solid rgba(15, 23, 42, 0.06);
 }
