@@ -17,7 +17,6 @@ import {
   Radar as RadarIcon,
   Store as StoreIcon,
   Megaphone,
-  Zap,
 } from 'lucide-react';
 import { useGameSound } from '@/hooks/useGameSound';
 import { useMegaphoneStore } from '@/store/useMegaphoneStore';
@@ -277,6 +276,8 @@ export default function RadarMode({
     selectedStoreId,
   ]);
 
+  const [activeHeroIdx, setActiveHeroIdx] = useState(0);
+
   const { flashOffersCount, heroProducts } = useMemo(() => {
     const seen = new Set<string>();
     const flashWithImg: Product[] = [];
@@ -301,6 +302,12 @@ export default function RadarMode({
     return { flashOffersCount: flashCount, heroProducts: picked };
   }, [products]);
 
+  const safeHeroIdx = activeHeroIdx < heroProducts.length ? activeHeroIdx : 0;
+  const activeHeroProduct = heroProducts[safeHeroIdx] || null;
+  const activeHeroImg = activeHeroProduct
+    ? activeHeroProduct.imageUrl || activeHeroProduct.image_url || ''
+    : '';
+
   const showHero =
     !activeQuery &&
     !selectedStoreId &&
@@ -312,82 +319,99 @@ export default function RadarMode({
 
   return (
     <div className="aura-mode">
-      {/* 0. Hero visual editorial con productos reales */}
+      {/* 0. Hero minimalista sin bordes, sin pastillas y sin velos sobre las fotos */}
       {showHero && (
         <section className="aura-hero" aria-label="Destacados de Aura">
-          <div className="aura-hero__copy">
-            <span className="aura-hero__loc">
-              <MapPin size={13} />
-              {selectedCity}
-            </span>
-            <h1 className="aura-hero__title">Precios reales, hoy mismo.</h1>
-            <p className="aura-hero__sub">
-              Stock verificado en tiendas locales.
-            </p>
-            {flashOffersCount > 0 && onOpenRelampago && (
-              <button
-                type="button"
-                onClick={() => {
-                  playTap();
-                  onOpenRelampago();
-                }}
-                className="aura-hero__link"
-              >
-                <Zap size={13} />
-                <span>
-                  Ver {flashOffersCount} {flashOffersCount === 1 ? 'oferta' : 'ofertas'} Relámpago
-                </span>
-                <ArrowRight size={13} />
-              </button>
-            )}
-          </div>
-
-          {heroProducts.length > 0 && (
-            <div
-              className={`aura-hero__gallery aura-hero__gallery--count-${heroProducts.length}`}
-            >
-              {heroProducts.map((item, idx) => {
-                const imgSrc = item.imageUrl || item.image_url || '';
-                const itemPrice = Number(item.aura_price_usd || item.price || 0);
-                const isFlash = hasActiveFlashDiscount(item);
-                const discount =
-                  isFlash && item.discount_percent && item.discount_percent > 0
-                    ? item.discount_percent
-                    : isFlash &&
-                      item.regular_price_usd &&
-                      item.regular_price_usd > itemPrice
-                    ? Math.round(
-                        ((item.regular_price_usd - itemPrice) / item.regular_price_usd) * 100
-                      )
-                    : 0;
-
-                return (
+          <div className="aura-hero__left">
+            <div className="aura-hero__meta">
+              <span>{selectedCity}</span>
+              {flashOffersCount > 0 && onOpenRelampago && (
+                <>
+                  <span className="aura-hero__sep" aria-hidden="true">·</span>
                   <button
-                    key={item.store_product_id || `hero-${item.id}-${idx}`}
                     type="button"
                     onClick={() => {
                       playTap();
-                      onSelectProduct(item);
+                      onOpenRelampago();
                     }}
-                    className={`aura-hero__tile ${idx === 0 ? 'aura-hero__tile--lead' : ''}`}
+                    className="aura-hero__flash"
                   >
-                    <img
-                      src={imgSrc}
-                      alt={item.name}
-                      loading="eager"
-                      className="aura-hero__img"
-                    />
-                    {discount > 0 && (
-                      <span className="aura-hero__tag">-{discount}%</span>
-                    )}
-                    <div className="aura-hero__caption">
-                      <span className="aura-hero__name">{item.name}</span>
-                      <span className="aura-hero__price">${itemPrice.toFixed(2)}</span>
-                    </div>
+                    {flashOffersCount} en Relámpago
                   </button>
-                );
-              })}
+                </>
+              )}
             </div>
+
+            <h1 className="aura-hero__title">Stock real. Hoy mismo.</h1>
+
+            {heroProducts.length > 0 && (
+              <div className="aura-hero__index" role="list">
+                {heroProducts.map((item, idx) => {
+                  const isActive = idx === safeHeroIdx;
+                  const itemPrice = Number(item.aura_price_usd || item.price || 0);
+                  const isFlash = hasActiveFlashDiscount(item);
+                  const discount =
+                    isFlash && item.discount_percent && item.discount_percent > 0
+                      ? item.discount_percent
+                      : isFlash &&
+                        item.regular_price_usd &&
+                        item.regular_price_usd > itemPrice
+                      ? Math.round(
+                          ((item.regular_price_usd - itemPrice) / item.regular_price_usd) * 100
+                        )
+                      : 0;
+
+                  return (
+                    <button
+                      key={item.store_product_id || `hero-${item.id}-${idx}`}
+                      type="button"
+                      role="listitem"
+                      onMouseEnter={() => setActiveHeroIdx(idx)}
+                      onFocus={() => setActiveHeroIdx(idx)}
+                      onClick={() => {
+                        playTap();
+                        if (isActive) {
+                          onSelectProduct(item);
+                        } else {
+                          setActiveHeroIdx(idx);
+                        }
+                      }}
+                      className={`aura-hero__row ${isActive ? 'aura-hero__row--active' : ''}`}
+                    >
+                      <span className="aura-hero__num">0{idx + 1}</span>
+                      <span className="aura-hero__name">{item.name}</span>
+                      <span className="aura-hero__price">
+                        ${itemPrice.toFixed(0)}
+                        {discount > 0 && (
+                          <span className="aura-hero__disc">-{discount}%</span>
+                        )}
+                      </span>
+                      <ArrowRight size={13} className="aura-hero__arrow" />
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {activeHeroProduct && activeHeroImg && (
+            <button
+              type="button"
+              onClick={() => {
+                playTap();
+                onSelectProduct(activeHeroProduct);
+              }}
+              aria-label={`Ver ${activeHeroProduct.name}`}
+              className="aura-hero__stage"
+            >
+              <img
+                key={activeHeroProduct.store_product_id || activeHeroProduct.id}
+                src={activeHeroImg}
+                alt={activeHeroProduct.name}
+                loading="eager"
+                className="aura-hero__img"
+              />
+            </button>
           )}
         </section>
       )}
