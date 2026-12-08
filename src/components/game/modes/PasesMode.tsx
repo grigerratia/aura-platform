@@ -1,4 +1,5 @@
 'use client';
+import { formatVes } from '@/lib/currency';
 import { getAuthHeaders } from '@/lib/clientAuth';
 
 import Link from 'next/link';
@@ -741,7 +742,7 @@ export default function PasesMode({ onOpenWallet, onExploreRadar, tasa = 0 }: Pr
                   <div className="aura-pass__price">
                     <span className="aura-pass__usd">${priceUsd.toFixed(2)}</span>
                     {priceVes > 0 && (
-                      <span className="aura-pass__ves">Bs. {priceVes.toLocaleString('es-VE')}</span>
+                      <span className="aura-pass__ves">{formatVes(priceVes)}</span>
                     )}
                   </div>
                 </div>

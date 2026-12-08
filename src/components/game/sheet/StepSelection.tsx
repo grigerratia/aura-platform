@@ -1,4 +1,5 @@
 'use client';
+import { formatVes } from '@/lib/currency';
 
 import Link from 'next/link';
 import {
@@ -121,7 +122,7 @@ export default function StepSelection({
         </div>
         <div className="aura-price-box__values">
           <span className="aura-price-box__usd">${auraPrice.toFixed(2)} USD</span>
-          <span className="aura-price-box__ves">Bs. {totalVES.toLocaleString('es-VE')}</span>
+          <span className="aura-price-box__ves">{formatVes(totalVES)}</span>
         </div>
       </div>
 

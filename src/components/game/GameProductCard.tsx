@@ -3,7 +3,8 @@
 import { useRouter } from 'next/navigation';
 import { Product } from '@/types';
 import { useGameSound } from '@/hooks/useGameSound';
-import { Zap, Flame, Users, Sparkles, MapPin, Star, Heart, ArrowRight, Clock } from 'lucide-react';
+import { Zap, Flame, Users, Sparkles, MapPin, Star, Heart, ArrowRight, Clock, CreditCard } from 'lucide-react';
+import { formatVes } from '@/lib/currency';
 import { formatFlashCountdown } from '@/lib/flashDeals';
 import './GameProductCard.css';
 
@@ -27,6 +28,8 @@ interface Props {
   hideDiscounts?: boolean;
   onViewDetails?: (product: Product) => void;
   nowMs?: number;
+  tasa?: number;
+  acceptsCashea?: boolean;
 }
 
 export default function GameProductCard({
@@ -48,6 +51,8 @@ export default function GameProductCard({
   hideDiscounts = false,
   onViewDetails,
   nowMs,
+  tasa,
+  acceptsCashea = false,
 }: Props) {
   const router = useRouter();
   const { playTap } = useGameSound();
@@ -225,6 +230,22 @@ export default function GameProductCard({
           </span>
           <span className="aura-card__currency">USD</span>
         </div>
+
+        {(tasa || acceptsCashea) && (
+          <div className="aura-card__submeta">
+            {tasa && tasa > 0 && (
+              <span className="aura-card__ves">
+                {formatVes((hideDiscounts ? regularPrice : auraPrice) * tasa)}
+              </span>
+            )}
+            {acceptsCashea && (
+              <span className="aura-card__cashea" title="Esta tienda acepta Cashea en caja">
+                <CreditCard size={10} />
+                Cashea
+              </span>
+            )}
+          </div>
+        )}
 
         {flashCountdown && (
           <div

@@ -1,4 +1,5 @@
 'use client';
+import { formatVes } from '@/lib/currency';
 
 import React from 'react';
 import {
@@ -222,7 +223,7 @@ export default function StepLayawayPayment({
         <div className="aura-receipt__row">
           <span className="aura-receipt__label">Total a pagar ahora</span>
           <span className="aura-receipt__val aura-receipt__val--indigo">
-            ${payNowUSD.toFixed(2)} USD (Bs. {payNowVES.toLocaleString('es-VE')})
+            ${payNowUSD.toFixed(2)} USD ({formatVes(payNowVES)})
           </span>
         </div>
 
@@ -230,7 +231,7 @@ export default function StepLayawayPayment({
           <span>Saldo al retirar (7 días)</span>
           <span>
             {remainingBalanceUSD > 0
-              ? `$${remainingBalanceUSD.toFixed(2)} USD (Bs. ${remainingBalanceVES.toLocaleString('es-VE')})`
+              ? `${remainingBalanceUSD.toFixed(2)} USD (${formatVes(remainingBalanceVES)})`
               : '$0.00 (Pagado completo)'}
           </span>
         </div>

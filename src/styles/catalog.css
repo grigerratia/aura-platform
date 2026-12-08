@@ -2088,3 +2088,41 @@
     padding: 1rem 0.45rem 0.35rem;
   }
 }
+
+
+/* ===== SUBMETA EN TARJETA (BS. UNIFORME + CASHEA SOBRIO SIN PASTILLA) ===== */
+.aura-card__submeta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  margin-top: 0.14rem;
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.aura-card__ves {
+  color: var(--aura-ink-muted, #64748b);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.aura-card__cashea {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.22rem;
+  color: #b45309;
+  font-weight: 700;
+  font-size: 0.68rem;
+  white-space: nowrap;
+}
+
+.aura-cbar__flt-sec {
+  display: block;
+  padding: 0.35rem 0.55rem 0.2rem;
+  font-size: 0.66rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--aura-ink-muted, #64748b);
+}

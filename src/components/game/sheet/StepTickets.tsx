@@ -1,4 +1,5 @@
 'use client';
+import { formatVes } from '@/lib/currency';
 
 import { getReservationPointsDelta } from '@/lib/auraPoints';
 
@@ -69,7 +70,7 @@ export function StepOptionATicket({
         <div className="aura-summary-cell">
           <span className="aura-summary-cell__label">Tasa BCV</span>
           <span className="aura-summary-cell__value aura-summary-cell__value--emerald">
-            Bs. {totalVES.toLocaleString('es-VE')}
+            {formatVes(totalVES)}
           </span>
         </div>
       </div>
@@ -120,7 +121,7 @@ export function StepOptionBConfirmed({
       `Hola ${storeName}, ya confirmé mi ${splitMode === 'full_100' ? 'compra' : 'apartado'} en Aura para "${product.name}" (${selectedVariant}).\n` +
         `PIN de retiro: #${generatedPin}\n` +
         (pagoMovilRef ? `Referencia SPIDI: ${pagoMovilRef.trim()}\n` : '') +
-        `Pagado: ${paidTotalUSD.toFixed(2)} USD (Bs. ${paidTotalVES.toLocaleString('es-VE')}).\n` +
+        `Pagado: ${paidTotalUSD.toFixed(2)} USD (${formatVes(paidTotalVES)}).\n` +
         (storeBalanceUSD > 0
           ? `Saldo al retirar: ${storeBalanceUSD.toFixed(2)} USD (Válido por 7 días).`
           : `Pagado al 100% — listo para retirar (Válido por 7 días).`)
@@ -164,7 +165,7 @@ export function StepOptionBConfirmed({
           <span>Saldo al retirar</span>
           <span>
             {storeBalanceUSD > 0
-              ? `${storeBalanceUSD.toFixed(2)} USD (Bs. ${storeBalanceVES.toLocaleString('es-VE')})`
+              ? `${storeBalanceUSD.toFixed(2)} USD (${formatVes(storeBalanceVES)})`
               : '$0.00 (Pagado completo)'}
           </span>
         </div>

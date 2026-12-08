@@ -1,4 +1,5 @@
 'use client';
+import { storeAcceptsCashea } from '@/lib/currency';
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
@@ -54,6 +55,7 @@ export interface ActiveFiltersState {
   rating: boolean;
   favorites: boolean;
   followedStores?: boolean;
+  cashea?: boolean;
 }
 
 export default function ManadasMode({
@@ -249,6 +251,13 @@ export default function ManadasMode({
       list = list.filter((p) => favoriteProductIds.includes(p.id));
     } else if (activeFilters.followedStores) {
       list = list.filter((p) => Boolean(p.store_id && favoriteStoreIds.includes(p.store_id)));
+    }
+
+    if (activeFilters.cashea) {
+      list = list.filter((p) => {
+        const st = stores.find((item) => item.id === p.store_id);
+        return storeAcceptsCashea(st);
+      });
     }
 
     if (activeFilters.rating) {

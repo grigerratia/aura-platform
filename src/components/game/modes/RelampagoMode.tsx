@@ -19,6 +19,7 @@ import { useFavoriteStores } from '@/store/useFavoriteStores';
 import { useFavoriteProducts } from '@/store/useFavoriteProducts';
 import { matchProductFuzzy } from '@/lib/fuzzySearch';
 import { hasActiveFlashDiscount } from '@/lib/flashDeals';
+import { storeAcceptsCashea } from '@/lib/currency';
 
 interface Props {
   products: Product[];
@@ -33,12 +34,14 @@ export interface ActiveFiltersState {
   rating: boolean;
   favorites: boolean;
   followedStores?: boolean;
+  cashea?: boolean;
 }
 
 export default function RelampagoMode({
   products,
   stores = [],
   onSelectProduct,
+  tasa = 500,
   selectedCity = 'Cumaná',
 }: Props) {
   const { playTap } = useGameSound();
@@ -198,6 +201,13 @@ export default function RelampagoMode({
       list = list.filter((p) => Boolean(p.store_id && favoriteStoreIds.includes(p.store_id)));
     }
 
+    if (activeFilters.cashea) {
+      list = list.filter((p) => {
+        const store = p.store_id ? storesMap.get(p.store_id) : undefined;
+        return storeAcceptsCashea(store);
+      });
+    }
+
     if (activeFilters.rating) {
       list = list.filter((p) => {
         const store = p.store_id ? storesMap.get(p.store_id) : undefined;
@@ -322,6 +332,8 @@ export default function RelampagoMode({
                 product.store_id ? () => toggleFavoriteStore(product.store_id!) : undefined
               }
               nowMs={nowMs}
+              tasa={tasa}
+              acceptsCashea={storeAcceptsCashea(store)}
             />
           );
         })}
@@ -341,6 +353,7 @@ export default function RelampagoMode({
               activeQuery ||
               !activeFilters.near ||
               activeFilters.rating ||
+              activeFilters.cashea ||
               activeFilters.favorites ||
               activeFilters.followedStores) && (
               <div className="aura-empty__actions">
@@ -354,6 +367,7 @@ export default function RelampagoMode({
                       rating: false,
                       favorites: false,
                       followedStores: false,
+                      cashea: false,
                     });
                   }}
                   className="aura-btn aura-btn--secondary"

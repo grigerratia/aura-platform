@@ -33,6 +33,7 @@ import { useFavoriteStores } from '@/store/useFavoriteStores';
 import { useFavoriteProducts } from '@/store/useFavoriteProducts';
 import { matchProductFuzzy } from '@/lib/fuzzySearch';
 import { getEffectiveProduct, hasActiveFlashDiscount } from '@/lib/flashDeals';
+import { storeAcceptsCashea } from '@/lib/currency';
 
 interface Props {
   products: Product[];
@@ -48,6 +49,7 @@ export interface ActiveFiltersState {
   rating: boolean;
   favorites: boolean;      // Mis productos favoritos ❤️
   followedStores?: boolean; // Mis vitrinas seguidas 🏪
+  cashea?: boolean;
 }
 
 export default function RadarMode({
@@ -190,6 +192,14 @@ export default function RadarMode({
       .filter((p) => !hasActiveFlashDiscount(p))
       .map((p) => getEffectiveProduct(p));
 
+    // Filtro por tiendas que aceptan Cashea en caja
+    if (activeFilters.cashea) {
+      list = list.filter((p) => {
+        const st = p.store_id ? storesById.get(p.store_id) : undefined;
+        return storeAcceptsCashea(st);
+      });
+    }
+
     // Filtro por Vitrina Comercial Activa (si el usuario seleccionó una tienda específica)
     if (selectedStoreId) {
       list = list.filter((p) => p.store_id === selectedStoreId);
@@ -295,6 +305,8 @@ export default function RadarMode({
     !activeQuery &&
     !selectedStoreId &&
     selectedCategory === 'all' &&
+    !activeFilters.rating &&
+    !activeFilters.cashea &&
     !activeFilters.favorites &&
     !activeFilters.followedStores;
 
@@ -519,6 +531,8 @@ export default function RadarMode({
                 product.store_id ? () => toggleFavoriteStore(product.store_id!) : undefined
               }
               onSelectStore={(storeId) => setSelectedStoreId(storeId)}
+              tasa={tasa}
+              acceptsCashea={storeAcceptsCashea(store)}
             />
           );
         })}

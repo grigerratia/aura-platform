@@ -14,6 +14,7 @@ import {
   Heart,
   Store as StoreIcon,
   Check,
+  CreditCard,
 } from 'lucide-react';
 import { AURA_OFFICIAL_CATEGORIES } from '@/lib/categories';
 import { useGameSound } from '@/hooks/useGameSound';
@@ -23,6 +24,7 @@ export interface ActiveFiltersState {
   rating: boolean;
   favorites: boolean;
   followedStores?: boolean;
+  cashea?: boolean;
 }
 
 interface Props {
@@ -96,9 +98,10 @@ export default function GameControlBar({
     categoryOptions.find((c) => c.id === selectedCategory) || categoryOptions[0];
   const CurrentCatIcon = currentCategory.icon;
 
+  // Solo cuentan los filtros reales que restringen el catálogo (no el orden por cercanía)
   const activeFiltersCount =
-    (activeFilters.near ? 1 : 0) +
     (activeFilters.rating ? 1 : 0) +
+    (activeFilters.cashea ? 1 : 0) +
     (activeFilters.favorites ? 1 : 0) +
     (activeFilters.followedStores ? 1 : 0);
 
@@ -206,7 +209,7 @@ export default function GameControlBar({
           </AnimatePresence>
         </div>
 
-        {/* Filtros */}
+        {/* Orden y Filtros */}
         <div ref={filterMenuRef} className="aura-hud__rel">
           <button
             type="button"
@@ -216,7 +219,7 @@ export default function GameControlBar({
               setIsFilterMenuOpen((v) => !v);
             }}
             className={`aura-cbar__btn ${activeFiltersCount > 0 ? 'aura-cbar__btn--active' : ''}`}
-            aria-label="Filtros"
+            aria-label="Ordenar y filtrar"
           >
             <SlidersHorizontal size={15} />
             {activeFiltersCount > 0 && (
@@ -233,6 +236,7 @@ export default function GameControlBar({
                 transition={{ duration: 0.14 }}
                 className="aura-popover aura-cbar__flt-pop"
               >
+                <span className="aura-cbar__flt-sec">Ordenar</span>
                 <button
                   type="button"
                   onClick={() => {
@@ -245,9 +249,27 @@ export default function GameControlBar({
                 >
                   <span className="aura-cbar__flt-l">
                     <MapPin size={14} />
-                    Cerca
+                    Más cerca primero
                   </span>
                   {activeFilters.near && <Check size={14} />}
+                </button>
+
+                <span className="aura-cbar__flt-sec">Filtrar</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playTap();
+                    onToggleFilter('cashea');
+                  }}
+                  className={`aura-cbar__flt-item ${
+                    activeFilters.cashea ? 'aura-cbar__flt-item--active' : ''
+                  }`}
+                >
+                  <span className="aura-cbar__flt-l">
+                    <CreditCard size={14} />
+                    Acepta Cashea
+                  </span>
+                  {activeFilters.cashea && <Check size={14} />}
                 </button>
 
                 <button
