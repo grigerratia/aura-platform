@@ -4,7 +4,7 @@ import { useGameSound } from '@/hooks/useGameSound';
 import { Compass, Zap, Users, Ticket } from 'lucide-react';
 import { motion } from 'framer-motion';
 
-export type GameMode = 'portal' | 'radar' | 'relampago' | 'manadas' | 'pases';
+export type GameMode = 'portal' | 'explorar' | 'rebajas' | 'circulos' | 'reservas';
 
 interface Props {
   activeMode: GameMode;
@@ -20,10 +20,10 @@ export default function BottomDock({
   const { playSweep } = useGameSound();
 
   const MODES: { id: GameMode; label: string; icon: any }[] = [
-    { id: 'radar', label: 'Radar', icon: Compass },
-    { id: 'relampago', label: 'Relámpago', icon: Zap },
-    { id: 'manadas', label: 'Manadas', icon: Users },
-    { id: 'pases', label: 'Mis Pases', icon: Ticket },
+    { id: 'explorar', label: 'Explorar', icon: Compass },
+    { id: 'rebajas', label: 'Rebajas', icon: Zap },
+    { id: 'circulos', label: 'Circulos', icon: Users },
+    { id: 'reservas', label: 'Reservas', icon: Ticket },
   ];
 
   return (
@@ -49,7 +49,7 @@ export default function BottomDock({
             >
               <span className="aura-dock__icon-wrap">
                 <Icon size={20} strokeWidth={isActive ? 2.2 : 1.85} className="aura-dock__icon" />
-                {mode.id === 'pases' && hasActiveTicket && (
+                {mode.id === 'reservas' && hasActiveTicket && (
                   <span className="aura-dock__dot" aria-hidden="true" />
                 )}
               </span>

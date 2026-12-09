@@ -1,8 +1,8 @@
-// Lógica de negocio v2 para Compras en Manada (estilo Pinduoduo con prueba social y anti-fantasmas)
+// Lógica de negocio v2 para Compras en Círculo (estilo Pinduoduo con prueba social y anti-fantasmas)
 import { supabase } from '@/lib/supabase';
 import { Product, Store } from '@/types';
 
-export interface ParticipantePublicoManada {
+export interface ParticipantePublicoCirculo {
   id: string;
   user_id: string;
   nombreCorto: string;
@@ -13,7 +13,7 @@ export interface ParticipantePublicoManada {
   created_at: string;
 }
 
-export interface GrupoManada {
+export interface GrupoCirculo {
   id: string;
   store_id: string;
   product_id: string;
@@ -29,10 +29,10 @@ export interface GrupoManada {
   unlocked_at?: string | null;
   expires_at: string;
   created_at: string;
-  participantes?: ParticipantePublicoManada[];
+  participantes?: ParticipantePublicoCirculo[];
 }
 
-export interface MiembroManada {
+export interface MiembroCirculo {
   id: string;
   group_id: string;
   user_id: string;
@@ -50,12 +50,12 @@ export interface MiembroManada {
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-export const MAX_MANADAS_ACTIVAS_POR_USUARIO = 3;
-export const REPUTACION_MINIMA_MANADAS = 0;
-export const MANADA_AURA_FEE_RATE = 0.03;
+export const MAX_CIRCULOS_ACTIVOS_POR_USUARIO = 3;
+export const REPUTACION_MINIMA_CIRCULOS = 0;
+export const CIRCULO_AURA_FEE_RATE = 0.03;
 
-export function calcularTarifaAuraManada(subtotalUsd: number): number {
-  return Math.max(0.5, Number((subtotalUsd * MANADA_AURA_FEE_RATE).toFixed(2)));
+export function calcularTarifaAuraCirculo(subtotalUsd: number): number {
+  return Math.max(0.5, Number((subtotalUsd * CIRCULO_AURA_FEE_RATE).toFixed(2)));
 }
 
 const CLOSED_RES_STATUSES = new Set([
@@ -63,7 +63,7 @@ const CLOSED_RES_STATUSES = new Set([
   'cancelled', 'cancelada', 'ATTENDED_NO_SALE', 'REJECTED_OUT_OF_STOCK',
 ]);
 
-export function claveProductoManada(storeId?: string | null, productId?: string | null): string {
+export function claveProductoCirculo(storeId?: string | null, productId?: string | null): string {
   return `${storeId || ''}::${productId || ''}`;
 }
 
@@ -88,7 +88,7 @@ export function formatearNombrePublico(nombreCompleto?: string | null): {
   };
 }
 
-export function formatearTiempoRestanteManada(expiresAt?: string | null): string {
+export function formatearTiempoRestanteCirculo(expiresAt?: string | null): string {
   if (!expiresAt) return '48h restantes';
   const diffMs = new Date(expiresAt).getTime() - Date.now();
   if (diffMs <= 0) return 'Cerrando...';
@@ -101,7 +101,7 @@ export function formatearTiempoRestanteManada(expiresAt?: string | null): string
   return `${Math.max(1, mins)}m`;
 }
 
-function mapearParticipantes(rawMembers: any[]): ParticipantePublicoManada[] {
+function mapearParticipantes(rawMembers: any[]): ParticipantePublicoCirculo[] {
   return (rawMembers || [])
     .filter((m) => m.status === 'JOINED' || m.status === 'CONFIRMED')
     .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
@@ -120,31 +120,31 @@ function mapearParticipantes(rawMembers: any[]): ParticipantePublicoManada[] {
     });
 }
 
-export async function obtenerEstadoManadas(usuarioId?: string | null): Promise<{
-  gruposPorProducto: Record<string, GrupoManada>;
-  gruposPorId: Record<string, GrupoManada>;
-  miembrosPorGrupo: Record<string, MiembroManada>;
+export async function obtenerEstadoCirculos(usuarioId?: string | null): Promise<{
+  gruposPorProducto: Record<string, GrupoCirculo>;
+  gruposPorId: Record<string, GrupoCirculo>;
+  miembrosPorGrupo: Record<string, MiembroCirculo>;
 }> {
   const ahora = new Date().toISOString();
-  const gruposPorProducto: Record<string, GrupoManada> = {};
-  const gruposPorId: Record<string, GrupoManada> = {};
-  const miembrosPorGrupo: Record<string, MiembroManada> = {};
+  const gruposPorProducto: Record<string, GrupoCirculo> = {};
+  const gruposPorId: Record<string, GrupoCirculo> = {};
+  const miembrosPorGrupo: Record<string, MiembroCirculo> = {};
 
   try {
     // 1. Traer grupos OPEN vigentes junto con sus participantes (sin exponer teléfonos)
     const { data: gruposAbiertos } = await supabase
-      .from('manada_groups')
-      .select('*, manada_members(id, user_id, customer_name, units_requested, selected_variant, status, created_at)')
+      .from('circulo_groups')
+      .select('*, circulo_members(id, user_id, customer_name, units_requested, selected_variant, status, created_at)')
       .eq('status', 'OPEN')
       .gt('expires_at', ahora)
       .order('created_at', { ascending: false });
 
     (gruposAbiertos || []).forEach((g: any) => {
-      const grupoLimpio: GrupoManada = {
+      const grupoLimpio: GrupoCirculo = {
         ...g,
-        participantes: mapearParticipantes(g.manada_members),
+        participantes: mapearParticipantes(g.circulo_members),
       };
-      const clave = claveProductoManada(g.store_id, g.product_id);
+      const clave = claveProductoCirculo(g.store_id, g.product_id);
       if (!gruposPorProducto[clave]) {
         gruposPorProducto[clave] = grupoLimpio;
       }
@@ -154,8 +154,8 @@ export async function obtenerEstadoManadas(usuarioId?: string | null): Promise<{
     // 2. Participaciones propias del usuario (incluyendo UNLOCKED recientes de las últimas 24h)
     if (usuarioId && UUID_RE.test(usuarioId)) {
       const { data: misParticipaciones } = await supabase
-        .from('manada_members')
-        .select('*, manada_groups(*, manada_members(id, user_id, customer_name, units_requested, selected_variant, status, created_at))')
+        .from('circulo_members')
+        .select('*, circulo_groups(*, circulo_members(id, user_id, customer_name, units_requested, selected_variant, status, created_at))')
         .eq('user_id', usuarioId)
         .in('status', ['JOINED', 'CONFIRMED'])
         .order('created_at', { ascending: false })
@@ -175,23 +175,23 @@ export async function obtenerEstadoManadas(usuarioId?: string | null): Promise<{
       }
 
       (misParticipaciones || []).forEach((m: any) => {
-        const gRaw = m.manada_groups;
+        const gRaw = m.circulo_groups;
         if (!gRaw) return;
 
         const resInfo = m.reservation_id ? reservasById.get(m.reservation_id) : null;
         const resStatus = resInfo?.status ? String(resInfo.status) : null;
 
-        // Si el retiro ya se completó o se canceló en tienda, liberar el producto para nuevas manadas
+        // Si el retiro ya se completó o se canceló en tienda, liberar el producto para nuevas circulos
         if (resStatus && CLOSED_RES_STATUSES.has(resStatus)) {
           return;
         }
 
-        const grupoLimpio: GrupoManada = {
+        const grupoLimpio: GrupoCirculo = {
           ...gRaw,
-          participantes: mapearParticipantes(gRaw.manada_members),
+          participantes: mapearParticipantes(gRaw.circulo_members),
         };
 
-        const clave = claveProductoManada(grupoLimpio.store_id, grupoLimpio.product_id);
+        const clave = claveProductoCirculo(grupoLimpio.store_id, grupoLimpio.product_id);
         const desbloqueadoReciente =
           grupoLimpio.status === 'UNLOCKED' &&
           grupoLimpio.unlocked_at &&
@@ -228,32 +228,32 @@ export async function obtenerEstadoManadas(usuarioId?: string | null): Promise<{
       });
     }
   } catch (err) {
-    console.warn('Error cargando estado de Manadas:', err);
+    console.warn('Error cargando estado de Circulos:', err);
   }
 
   return { gruposPorProducto, gruposPorId, miembrosPorGrupo };
 }
 
-export async function obtenerGrupoManadaPorId(groupId: string): Promise<GrupoManada | null> {
+export async function obtenerGrupoCirculoPorId(groupId: string): Promise<GrupoCirculo | null> {
   if (!UUID_RE.test(groupId)) return null;
   try {
     const { data } = await supabase
-      .from('manada_groups')
-      .select('*, manada_members(id, user_id, customer_name, units_requested, selected_variant, status, created_at)')
+      .from('circulo_groups')
+      .select('*, circulo_members(id, user_id, customer_name, units_requested, selected_variant, status, created_at)')
       .eq('id', groupId)
       .maybeSingle();
 
     if (!data) return null;
     return {
       ...data,
-      participantes: mapearParticipantes((data as any).manada_members),
-    } as GrupoManada;
+      participantes: mapearParticipantes((data as any).circulo_members),
+    } as GrupoCirculo;
   } catch {
     return null;
   }
 }
 
-export async function unirseAManada(params: {
+export async function unirseACirculo(params: {
   producto: Product;
   tienda?: Store;
   usuarioId: string;
@@ -264,8 +264,8 @@ export async function unirseAManada(params: {
   tasaBcv: number;
 }): Promise<{
   exito: boolean;
-  grupo?: GrupoManada;
-  miembro?: MiembroManada;
+  grupo?: GrupoCirculo;
+  miembro?: MiembroCirculo;
   error?: string;
 }> {
   const {
@@ -301,42 +301,42 @@ export async function unirseAManada(params: {
 
     const reputacion = Math.max(0, Number(perfil?.trust_score ?? 0));
 
-    if (reputacion < REPUTACION_MINIMA_MANADAS) {
+    if (reputacion < REPUTACION_MINIMA_CIRCULOS) {
       return {
         exito: false,
-        error: `Necesitas al menos ${REPUTACION_MINIMA_MANADAS} pts de reputación para entrar a una Manada (actual: ${reputacion} pts). Completa una reserva en tienda para recuperar puntos.`,
+        error: `Necesitas al menos ${REPUTACION_MINIMA_CIRCULOS} pts de reputación para entrar a un Círculo (actual: ${reputacion} pts). Completa una reserva en tienda para recuperar puntos.`,
       };
     }
 
     // 2. Buscar grupo OPEN vigente para (store_id, product_id)
     const ahora = new Date().toISOString();
     let { data: grupoActual } = await supabase
-      .from('manada_groups')
-      .select('*, manada_members(id, user_id, units_requested, status)')
+      .from('circulo_groups')
+      .select('*, circulo_members(id, user_id, units_requested, status)')
       .eq('store_id', storeId)
       .eq('product_id', productId)
       .eq('status', 'OPEN')
       .gt('expires_at', ahora)
       .maybeSingle();
 
-    // 3. Verificar límite de manadas activas simultáneas (solo si entra a una nueva)
+    // 3. Verificar límite de círculos activos simultáneas (solo si entra a una nueva)
     const yaEstaEnEsteGrupo = Boolean(
-      grupoActual?.manada_members?.some(
+      grupoActual?.circulo_members?.some(
         (m: any) => m.user_id === usuarioId && m.status === 'JOINED'
       )
     );
 
     if (!yaEstaEnEsteGrupo) {
       const { count: activasCount } = await supabase
-        .from('manada_members')
+        .from('circulo_members')
         .select('id', { count: 'exact', head: true })
         .eq('user_id', usuarioId)
         .eq('status', 'JOINED');
 
-      if ((activasCount || 0) >= MAX_MANADAS_ACTIVAS_POR_USUARIO) {
+      if ((activasCount || 0) >= MAX_CIRCULOS_ACTIVOS_POR_USUARIO) {
         return {
           exito: false,
-          error: `Ya participas en ${MAX_MANADAS_ACTIVAS_POR_USUARIO} Manadas activas. Completa o libera una antes de entrar a otra.`,
+          error: `Ya participas en ${MAX_CIRCULOS_ACTIVOS_POR_USUARIO} Círculos activos. Completa o libera una antes de entrar a otra.`,
         };
       }
     }
@@ -345,7 +345,7 @@ export async function unirseAManada(params: {
     if (!grupoActual) {
       const venceEn = new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString();
       const { data: creado, error: errCrear } = await supabase
-        .from('manada_groups')
+        .from('circulo_groups')
         .insert([{
           store_id: storeId,
           product_id: productId,
@@ -360,19 +360,19 @@ export async function unirseAManada(params: {
           status: 'OPEN',
           expires_at: venceEn,
         }])
-        .select('*, manada_members(id, user_id, units_requested, status)')
+        .select('*, circulo_members(id, user_id, units_requested, status)')
         .maybeSingle();
 
       if (errCrear) {
         const { data: reintento } = await supabase
-          .from('manada_groups')
-          .select('*, manada_members(id, user_id, units_requested, status)')
+          .from('circulo_groups')
+          .select('*, circulo_members(id, user_id, units_requested, status)')
           .eq('store_id', storeId)
           .eq('product_id', productId)
           .eq('status', 'OPEN')
           .maybeSingle();
         if (!reintento) {
-          return { exito: false, error: errCrear.message || 'No se pudo iniciar la manada.' };
+          return { exito: false, error: errCrear.message || 'No se pudo iniciar el círculo.' };
         }
         grupoActual = reintento;
       } else {
@@ -381,7 +381,7 @@ export async function unirseAManada(params: {
     }
 
     // 5. Calcular tope exacto de unidades disponibles sin pasarse de target_units
-    const unidadesDeOtros = (grupoActual.manada_members || [])
+    const unidadesDeOtros = (grupoActual.circulo_members || [])
       .filter((m: any) => m.user_id !== usuarioId && (m.status === 'JOINED' || m.status === 'CONFIRMED'))
       .reduce((acc: number, m: any) => acc + Number(m.units_requested || 0), 0);
 
@@ -390,7 +390,7 @@ export async function unirseAManada(params: {
 
     // 6. Registrar o actualizar participación (dispara trigger SQL)
     const { error: errMiembro } = await supabase
-      .from('manada_members')
+      .from('circulo_members')
       .upsert(
         {
           group_id: grupoActual.id,
@@ -412,12 +412,12 @@ export async function unirseAManada(params: {
     // 7. Releer grupo con participantes y miembro ya procesados por el trigger SQL
     const [{ data: grupoActualizado }, { data: miembroActualizado }] = await Promise.all([
       supabase
-        .from('manada_groups')
-        .select('*, manada_members(id, user_id, customer_name, units_requested, selected_variant, status, created_at)')
+        .from('circulo_groups')
+        .select('*, circulo_members(id, user_id, customer_name, units_requested, selected_variant, status, created_at)')
         .eq('id', grupoActual.id)
         .single(),
       supabase
-        .from('manada_members')
+        .from('circulo_members')
         .select('*')
         .eq('group_id', grupoActual.id)
         .eq('user_id', usuarioId)
@@ -444,19 +444,19 @@ export async function unirseAManada(params: {
       exito: true,
       grupo: {
         ...grupoActualizado,
-        participantes: mapearParticipantes((grupoActualizado as any)?.manada_members),
-      } as GrupoManada,
-      miembro: { ...(miembroActualizado as MiembroManada), ...resExtra },
+        participantes: mapearParticipantes((grupoActualizado as any)?.circulo_members),
+      } as GrupoCirculo,
+      miembro: { ...(miembroActualizado as MiembroCirculo), ...resExtra },
     };
   } catch (err: any) {
-    return { exito: false, error: err?.message || 'Error al conectar con la manada.' };
+    return { exito: false, error: err?.message || 'Error al conectar con el círculo.' };
   }
 }
 
-export async function salirDeManada(groupId: string, usuarioId: string): Promise<boolean> {
+export async function salirDeCirculo(groupId: string, usuarioId: string): Promise<boolean> {
   try {
     const { error } = await supabase
-      .from('manada_members')
+      .from('circulo_members')
       .delete()
       .eq('group_id', groupId)
       .eq('user_id', usuarioId)

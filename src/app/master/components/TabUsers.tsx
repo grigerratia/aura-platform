@@ -34,7 +34,7 @@ interface MasterUserRow {
 
 const SUSPEND_REASONS = [
   'Inasistencia reiterada a reservas confirmadas (no-show)',
-  'Uso indebido del Megáfono o spam hacia comercios',
+  'Uso indebido del Encargo o spam hacia comercios',
   'Sospecha de fraude o suplantación de identidad',
   'Comportamiento abusivo reportado por comercios',
   'Solicitud de cierre temporal por parte del usuario',

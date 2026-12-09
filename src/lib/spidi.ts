@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import {
   DEFAULT_EFFECTIVE_PRICING,
-  computeManadaFeeWithConfig,
+  computeCirculoFeeWithConfig,
   computeSplitBreakdownWithConfig,
   type EffectivePricing,
   type SplitBreakdownUsd,
@@ -131,13 +131,13 @@ export const AURA_FEE_MIN_USD = 0.5;
 export const AURA_FEE_MAX_USD = 25.0;
 export const STORE_DEPOSIT_RATE = 0.3;
 export const STORE_FULL_RATE = 0.95;
-export const MANADA_AURA_FEE_RATE = 0.03;
+export const CIRCULO_AURA_FEE_RATE = 0.03;
 
-export function computeManadaAuraFeeUsd(
+export function computeCirculoAuraFeeUsd(
   subtotalUsd: number,
   pricing: EffectivePricing = DEFAULT_EFFECTIVE_PRICING
 ): number {
-  return computeManadaFeeWithConfig(subtotalUsd, pricing);
+  return computeCirculoFeeWithConfig(subtotalUsd, pricing);
 }
 
 export function isSpidiPhase(value: unknown): value is SpidiPhase {

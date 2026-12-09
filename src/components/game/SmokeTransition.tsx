@@ -50,7 +50,7 @@ function ModeContentWrapper({
 
 /**
  * SmokeTransition
- * Envolvente ultra-rápida (60 FPS) para cambiar entre Radar, Relámpago, Manadas y Pases.
+ * Envolvente ultra-rápida (60 FPS) para cambiar entre Explorar, Rebajas, Circulos y Reservas.
  * Utiliza useIsPresent para garantizar que las vistas NUNCA se queden bloqueadas o invisibles.
  */
 export default function SmokeTransition({

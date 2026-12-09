@@ -19,11 +19,11 @@ import {
   Clock, Check, X, QrCode, Printer,
   Flame, ArrowRight, TrendingUp, Users, Smartphone,
   ShieldCheck, Zap, Crown, Award, Layers, Sparkles, Lock, ArrowUpRight,
-  Upload, Image as ImageIcon, Camera, Compass, Radio, Megaphone,
+  Upload, Image as ImageIcon, Camera, Compass, Radio, MessageSquarePlus as EncargoIcon,
   Edit, Ticket
 } from 'lucide-react';
 import Link from 'next/link';
-import MegaphoneMerchantWidget from '@/components/merchant/MegaphoneMerchantWidget';
+import EncargoMerchantWidget from '@/components/merchant/EncargoMerchantWidget';
 import QRCodeView from '@/components/QRCodeView';
 import ProductFormModal from '@/components/merchant/ProductFormModal';
 import './dashboard.css';
@@ -35,9 +35,9 @@ export default function OwnerDashboard() {
 
   const [storeId, setStoreId] = useState<string | null>(null);
   const [store, setStore] = useState<Store | null>(null);
-  const [activeTab, setActiveTab] = useState<'reservations' | 'history' | 'inventory' | 'qr' | 'megaphone' | 'settings'>('reservations');
+  const [activeTab, setActiveTab] = useState<'reservations' | 'history' | 'inventory' | 'qr' | 'encargo' | 'settings'>('reservations');
   const [loading, setLoading] = useState(true);
-  const [openMegaphoneCount, setOpenMegaphoneCount] = useState(0);
+  const [openEncargoCount, setOpenEncargoCount] = useState(0);
 
   // Inventario
   const [products, setProducts] = useState<any[]>([]);
@@ -94,7 +94,7 @@ export default function OwnerDashboard() {
     is_clearance: boolean;
     is_sponsored: boolean;
     is_active: boolean;
-    // Distinción de Canales: Radar, Relámpago y Manadas
+    // Distinción de Canales: Explorar, Rebajas y Circulos
     has_discount: boolean;
     discount_duration: FlashDurationKey;
     discount_ends_at?: string | null;
@@ -338,32 +338,32 @@ export default function OwnerDashboard() {
     };
   }, [storeId, fetchReservations]);
 
-  // Solicitudes abiertas del Megáfono en tiempo real
+  // Solicitudes abiertas del Encargo en tiempo real
   useEffect(() => {
-    const fetchMegaphoneCount = async () => {
+    const fetchEncargoCount = async () => {
       try {
         const { count } = await supabase
-          .from('megaphone_requests')
+          .from('encargo_requests')
           .select('id', { count: 'exact', head: true })
           .eq('status', 'OPEN');
-        setOpenMegaphoneCount(count || 0);
+        setOpenEncargoCount(count || 0);
       } catch {}
     };
 
-    fetchMegaphoneCount();
+    fetchEncargoCount();
 
     const channel = supabase
-      .channel('dashboard_megaphone_count_live')
+      .channel('dashboard_encargo_count_live')
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'megaphone_requests' },
+        { event: '*', schema: 'public', table: 'encargo_requests' },
         () => {
-          fetchMegaphoneCount();
+          fetchEncargoCount();
         }
       )
       .subscribe();
 
-    const interval = setInterval(fetchMegaphoneCount, 4000);
+    const interval = setInterval(fetchEncargoCount, 4000);
 
     return () => {
       supabase.removeChannel(channel);
@@ -553,7 +553,7 @@ export default function OwnerDashboard() {
             id: dbMatch.id,
             pin: dbMatch.pin_code,
             pin_code: dbMatch.pin_code,
-            customer_name: dbMatch.customer_name || 'Comprador Radar',
+            customer_name: dbMatch.customer_name || 'Comprador Explorar',
             customer_phone: dbMatch.customer_phone || '',
             product_name: dbMatch.product_name || 'Producto en Tienda',
             product_image: dbMatch.image_url || null,
@@ -573,12 +573,12 @@ export default function OwnerDashboard() {
       }
     }
 
-    // 3. Fallback adicional con cotizaciones de Megáfono (en caso de que la reserva se haya generado antes)
+    // 3. Fallback adicional con cotizaciones de Encargo (en caso de que la reserva se haya generado antes)
     if (!target && storeId) {
       try {
         const { data: quoteMatch } = await supabase
-          .from('megaphone_quotes')
-          .select('*, megaphone_requests(query_text)')
+          .from('encargo_quotes')
+          .select('*, encargo_requests(query_text)')
           .eq('store_id', storeId)
           .eq('status', 'ACCEPTED_BY_BUYER')
           .order('created_at', { ascending: false })
@@ -586,12 +586,12 @@ export default function OwnerDashboard() {
           .maybeSingle();
 
         if (quoteMatch) {
-          const qText = (quoteMatch as any).megaphone_requests?.query_text || 'Artículo Consultado (Megáfono)';
+          const qText = (quoteMatch as any).encargo_requests?.query_text || 'Artículo Consultado (Encargo)';
           target = {
             id: quoteMatch.id,
             pin: cleanPin,
             pin_code: cleanPin,
-            customer_name: 'Comprador Radar (Megáfono)',
+            customer_name: 'Comprador Explorar (Encargo)',
             customer_phone: '04120000000',
             product_name: qText,
             product_image: quoteMatch.photo_url || null,
@@ -607,7 +607,7 @@ export default function OwnerDashboard() {
           };
         }
       } catch (qErr) {
-        console.warn('Error en fallback de megaphone_quotes:', qErr);
+        console.warn('Error en fallback de encargo_quotes:', qErr);
       }
     }
 
@@ -631,10 +631,10 @@ export default function OwnerDashboard() {
           throw new Error(apiData?.error || 'No se pudo completar la entrega.');
         }
 
-        // Cerrar únicamente la cotización de Megáfono correspondiente a este PIN
+        // Cerrar únicamente la cotización de Encargo correspondiente a este PIN
         if (effectiveStoreId && targetPin) {
           await supabase
-            .from('megaphone_quotes')
+            .from('encargo_quotes')
             .update({ status: 'COMPLETED' })
             .eq('store_id', effectiveStoreId)
             .eq('pin_code', targetPin)
@@ -722,7 +722,7 @@ export default function OwnerDashboard() {
     const confirmMessage =
       feeToRefund > 0
         ? `¿Confirmar asistencia sin compra? Se liberará el producto y se acreditarán ${feeToRefund.toFixed(2)} USD a la Billetera Aura del cliente.`
-        : '¿Confirmar asistencia sin compra y liberar este pase gratuito (3h)?';
+        : '¿Confirmar asistencia sin compra y liberar esta reserva gratuito (3h)?';
 
     if (!(await confirm({ title: 'Liberar stock', message: confirmMessage, confirmText: 'Liberar stock', danger: true }))) return;
 
@@ -1020,7 +1020,7 @@ export default function OwnerDashboard() {
 
         if (spError) throw spError;
 
-        toast.success(`Publicado en ${hasDiscount ? 'Ofertas Relámpago' : 'Radar'}${isWholesale ? ' y Manadas' : ''}.`);
+        toast.success(`Publicado en ${hasDiscount ? 'Rebajas' : 'Explorar'}${isWholesale ? ' y Circulos' : ''}.`);
       }
 
       setIsAdding(false);
@@ -1348,14 +1348,14 @@ export default function OwnerDashboard() {
 
           <button
             type="button"
-            onClick={() => setActiveTab('megaphone')}
-            className={`aura-dash-nav__btn ${activeTab === 'megaphone' ? 'aura-dash-nav__btn--active' : ''}`}
+            onClick={() => setActiveTab('encargo')}
+            className={`aura-dash-nav__btn ${activeTab === 'encargo' ? 'aura-dash-nav__btn--active' : ''}`}
           >
-            <Megaphone size={16} />
-            <span>Megáfono</span>
-            {openMegaphoneCount > 0 && (
+            <EncargoIcon size={16} />
+            <span>Encargo</span>
+            {openEncargoCount > 0 && (
               <span className="aura-dash-nav__badge aura-dash-nav__badge--emerald">
-                {openMegaphoneCount}
+                {openEncargoCount}
               </span>
             )}
           </button>
@@ -1471,7 +1471,7 @@ export default function OwnerDashboard() {
           <div className="aura-dash-banner aura-dash-banner--amber">
             <div className="aura-dash-banner__left">
               <AlertCircle size={16} className="aura-text-amber" />
-              <span>Tienda en borrador: verifícala para aparecer en el Radar público.</span>
+              <span>Tienda en borrador: verifícala para aparecer en el Explorar público.</span>
             </div>
             <button
               type="button"
@@ -1947,7 +1947,7 @@ export default function OwnerDashboard() {
                               ) : (
                                 <span className="aura-dash-pill aura-dash-pill--emerald">
                                   <Compass size={10} />
-                                  Radar
+                                  Explorar
                                 </span>
                               )}
                               {isWholesale && (
@@ -2067,10 +2067,10 @@ export default function OwnerDashboard() {
           </section>
         )}
 
-        {/* PESTAÑA 5: EL MEGÁFONO */}
-        {activeTab === 'megaphone' && store && (
+        {/* PESTAÑA 5: EL ENCARGO */}
+        {activeTab === 'encargo' && store && (
           <section className="aura-dash-section">
-            <MegaphoneMerchantWidget
+            <EncargoMerchantWidget
               store={store}
               bcvRate={tasaUsed}
               onNavigateToReservations={(pin?: string) => {
@@ -2102,7 +2102,7 @@ export default function OwnerDashboard() {
               <div className="aura-dash-modal__head">
                 <div>
                   <h3 className="aura-dash-modal__title">Verificar tienda</h3>
-                  <p className="aura-dash-modal__sub">Activa tu vitrina en el Radar público.</p>
+                  <p className="aura-dash-modal__sub">Activa tu vitrina en el Explorar público.</p>
                 </div>
                 <button
                   type="button"

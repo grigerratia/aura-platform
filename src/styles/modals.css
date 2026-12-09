@@ -540,7 +540,7 @@
   text-decoration: underline;
 }
 
-/* ===== MEGÁFONO RADAR PANEL ===== */
+/* ===== ENCARGO EXPLORAR PANEL ===== */
 .aura-mega-cats {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -588,7 +588,7 @@
   white-space: nowrap;
 }
 
-.aura-mega-radar {
+.aura-mega-explorar {
   position: relative;
   overflow: hidden;
   border-radius: var(--aura-radius-md);
@@ -666,7 +666,7 @@
 }
 
 /* ==========================================================================
-   MANADA JOIN MODAL + PRODUCT BOTTOM SHEET (CENTRALIZADO — AYU CELESTIAL)
+   CIRCULO JOIN MODAL + PRODUCT BOTTOM SHEET (CENTRALIZADO — AYU CELESTIAL)
    ========================================================================== */
 
 /* ===== CONTENEDORES COMPARTIDOS (PORTAL, SCROLL INTERNO Y CIERRE STICKY) ===== */
@@ -879,7 +879,7 @@
   flex-shrink: 0;
 }
 
-/* ===== MANADA JOIN MODAL ===== */
+/* ===== CIRCULO JOIN MODAL ===== */
 .aura-mmodal-stack {
   display: flex;
   flex-direction: column;
@@ -1080,7 +1080,7 @@
   color: var(--aura-aurora-ink);
 }
 
-/* Precios Manada */
+/* Precios Circulo */
 .aura-mmodal-prices {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1323,7 +1323,7 @@
   padding: 0 0.1rem;
 }
 
-/* Botones de ManadaJoinModal */
+/* Botones de CirculoJoinModal */
 .aura-mmodal-btn {
   width: 100%;
   display: inline-flex;
@@ -1452,7 +1452,7 @@
   animation: auraSpin 0.9s linear infinite;
 }
 
-/* Pago de tarifa Aura 3% en Manada */
+/* Pago de tarifa Aura 3% en Circulo */
 .aura-mmodal-pay {
   width: 100%;
   background: var(--aura-bg);

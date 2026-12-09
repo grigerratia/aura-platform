@@ -20,7 +20,7 @@ const CAMPAIGN_PRESETS = [
     ratePct: '2',
     minUsd: '0.50',
     maxUsd: '12',
-    manadaPct: '2',
+    circuloPct: '2',
   },
   {
     label: 'Navidad (2.5% · tope $15)',
@@ -28,7 +28,7 @@ const CAMPAIGN_PRESETS = [
     ratePct: '2.5',
     minUsd: '0.50',
     maxUsd: '15',
-    manadaPct: '2',
+    circuloPct: '2',
   },
   {
     label: 'Día de las Madres (2.5% · tope $15)',
@@ -36,7 +36,7 @@ const CAMPAIGN_PRESETS = [
     ratePct: '2.5',
     minUsd: '0.50',
     maxUsd: '15',
-    manadaPct: '2.5',
+    circuloPct: '2.5',
   },
   {
     label: 'Lanzamiento (1.5% · tope $8)',
@@ -44,7 +44,7 @@ const CAMPAIGN_PRESETS = [
     ratePct: '1.5',
     minUsd: '0.50',
     maxUsd: '8',
-    manadaPct: '1.5',
+    circuloPct: '1.5',
   },
 ];
 
@@ -72,7 +72,7 @@ export default function TabPricing() {
   const [minUsd, setMinUsd] = useState('0.50');
   const [maxUsd, setMaxUsd] = useState('25');
   const [depositPct, setDepositPct] = useState('30');
-  const [manadaPct, setManadaPct] = useState('3');
+  const [circuloPct, setCirculoPct] = useState('3');
 
   // Campos de campaña temporal
   const [campaignActive, setCampaignActive] = useState(false);
@@ -80,7 +80,7 @@ export default function TabPricing() {
   const [campaignRatePct, setCampaignRatePct] = useState('');
   const [campaignMinUsd, setCampaignMinUsd] = useState('');
   const [campaignMaxUsd, setCampaignMaxUsd] = useState('');
-  const [campaignManadaPct, setCampaignManadaPct] = useState('');
+  const [campaignCirculoPct, setCampaignCirculoPct] = useState('');
   const [campaignStartsAt, setCampaignStartsAt] = useState('');
   const [campaignEndsAt, setCampaignEndsAt] = useState('');
 
@@ -89,7 +89,7 @@ export default function TabPricing() {
     setMinUsd(String(Number(cfg.aura_fee_min_usd.toFixed(2))));
     setMaxUsd(String(Number(cfg.aura_fee_max_usd.toFixed(2))));
     setDepositPct(String(Number((cfg.store_deposit_rate * 100).toFixed(2))));
-    setManadaPct(String(Number((cfg.manada_fee_rate * 100).toFixed(2))));
+    setCirculoPct(String(Number((cfg.circulo_fee_rate * 100).toFixed(2))));
 
     setCampaignActive(Boolean(cfg.campaign_active));
     setCampaignName(cfg.campaign_name || '');
@@ -108,9 +108,9 @@ export default function TabPricing() {
         ? String(Number(cfg.campaign_aura_fee_max_usd.toFixed(2)))
         : ''
     );
-    setCampaignManadaPct(
-      cfg.campaign_manada_fee_rate !== null
-        ? String(Number((cfg.campaign_manada_fee_rate * 100).toFixed(2)))
+    setCampaignCirculoPct(
+      cfg.campaign_circulo_fee_rate !== null
+        ? String(Number((cfg.campaign_circulo_fee_rate * 100).toFixed(2)))
         : ''
     );
     setCampaignStartsAt(isoToLocalInput(cfg.campaign_starts_at));
@@ -158,13 +158,13 @@ export default function TabPricing() {
       aura_fee_min_usd: Number(minUsd) || DEFAULT_PRICING_CONFIG.aura_fee_min_usd,
       aura_fee_max_usd: Number(maxUsd) || DEFAULT_PRICING_CONFIG.aura_fee_max_usd,
       store_deposit_rate: parsePct(depositPct, DEFAULT_PRICING_CONFIG.store_deposit_rate),
-      manada_fee_rate: parsePct(manadaPct, DEFAULT_PRICING_CONFIG.manada_fee_rate),
+      circulo_fee_rate: parsePct(circuloPct, DEFAULT_PRICING_CONFIG.circulo_fee_rate),
       campaign_active: campaignActive,
       campaign_name: campaignName.trim() || null,
       campaign_aura_fee_rate: parseOptPct(campaignRatePct),
       campaign_aura_fee_min_usd: parseOptNum(campaignMinUsd),
       campaign_aura_fee_max_usd: parseOptNum(campaignMaxUsd),
-      campaign_manada_fee_rate: parseOptPct(campaignManadaPct),
+      campaign_circulo_fee_rate: parseOptPct(campaignCirculoPct),
       campaign_starts_at: localInputToIso(campaignStartsAt),
       campaign_ends_at: localInputToIso(campaignEndsAt),
     };
@@ -173,13 +173,13 @@ export default function TabPricing() {
     minUsd,
     maxUsd,
     depositPct,
-    manadaPct,
+    circuloPct,
     campaignActive,
     campaignName,
     campaignRatePct,
     campaignMinUsd,
     campaignMaxUsd,
-    campaignManadaPct,
+    campaignCirculoPct,
     campaignStartsAt,
     campaignEndsAt,
   ]);
@@ -319,15 +319,15 @@ export default function TabPricing() {
             </div>
 
             <div className="aura-pricing__field aura-pricing__field--full">
-              <label className="aura-pricing__label">Comisión Manadas (%)</label>
+              <label className="aura-pricing__label">Comisión Circulos (%)</label>
               <input
                 type="number"
                 step="0.1"
                 min="0.5"
                 max="15"
                 required
-                value={manadaPct}
-                onChange={(e) => setManadaPct(e.target.value)}
+                value={circuloPct}
+                onChange={(e) => setCirculoPct(e.target.value)}
                 className="aura-pricing__input"
               />
               <span className="aura-pricing__hint">Tarifa de desbloqueo en compras grupales</span>
@@ -365,7 +365,7 @@ export default function TabPricing() {
                   setCampaignRatePct(preset.ratePct);
                   setCampaignMinUsd(preset.minUsd);
                   setCampaignMaxUsd(preset.maxUsd);
-                  setCampaignManadaPct(preset.manadaPct);
+                  setCampaignCirculoPct(preset.circuloPct);
                 }}
               >
                 {preset.label}

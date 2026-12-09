@@ -5,8 +5,8 @@ export interface AuraLevelSpec {
   name: string;
   minPoints: number;
   maxPoints: number | null;
-  maxActive3hPasses: number;
-  maxMegaphonePerDay: number;
+  maxActive3hReservations: number;
+  maxEncargoPerDay: number;
   summary: string;
 }
 
@@ -16,35 +16,35 @@ export const AURA_LEVELS: AuraLevelSpec[] = [
     name: 'Bronce',
     minPoints: 0,
     maxPoints: 99,
-    maxActive3hPasses: 1,
-    maxMegaphonePerDay: 2,
-    summary: '1 pase activo (3h) · 2 búsquedas diarias en Megáfono',
+    maxActive3hReservations: 1,
+    maxEncargoPerDay: 2,
+    summary: '1 reserva activa (3h) · 2 búsquedas diarias en Encargo',
   },
   {
     key: 'plata',
     name: 'Plata',
     minPoints: 100,
     maxPoints: 299,
-    maxActive3hPasses: 2,
-    maxMegaphonePerDay: 4,
-    summary: '2 pases activos · 4 Megáfonos/día · insignia verificada',
+    maxActive3hReservations: 2,
+    maxEncargoPerDay: 4,
+    summary: '2 reservas activas · 4 Encargos/día · insignia verificada',
   },
   {
     key: 'oro',
     name: 'Oro',
     minPoints: 300,
     maxPoints: 699,
-    maxActive3hPasses: 3,
-    maxMegaphonePerDay: 6,
-    summary: '3 pases activos · prioridad en Fila de Espera y Megáfono',
+    maxActive3hReservations: 3,
+    maxEncargoPerDay: 6,
+    summary: '3 reservas activas · prioridad en Fila de Espera y Encargo',
   },
   {
     key: 'platino',
     name: 'Platino',
     minPoints: 700,
     maxPoints: null,
-    maxActive3hPasses: 5,
-    maxMegaphonePerDay: 10,
+    maxActive3hReservations: 5,
+    maxEncargoPerDay: 10,
     summary: 'Beneficios completos · prioridad máxima en Aura',
   },
 ];
@@ -52,7 +52,7 @@ export const AURA_LEVELS: AuraLevelSpec[] = [
 export const AURA_POINT_RULES = {
   PURCHASE_3H: 25,
   PURCHASE_SPIDI: 40,
-  PURCHASE_MANADA: 30,
+  PURCHASE_CIRCULO: 30,
   PROFILE_COMPLETE: 10,
   NO_SHOW_PENALTY: -20,
 } as const;
@@ -64,7 +64,7 @@ export function getReservationPointsDelta(res?: {
   payment_type?: string | null;
 } | null): number {
   if (!res) return AURA_POINT_RULES.PURCHASE_3H;
-  if (res.aura_fee_mode === 'manadas') return AURA_POINT_RULES.PURCHASE_MANADA;
+  if (res.aura_fee_mode === 'circulos') return AURA_POINT_RULES.PURCHASE_CIRCULO;
   const isSpidiPaid =
     res.spidi_split_status === 'paid' ||
     res.spidi_split_status === 'accredited' ||

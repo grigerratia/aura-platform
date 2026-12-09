@@ -11,9 +11,9 @@ import { getOrderTimeDisplay } from '@/lib/reservations';
 import { useGameSound } from '@/hooks/useGameSound';
 import {
   Lock, CheckCircle2, AlertCircle, Clock, Check, X,
-  RefreshCw, LogOut, Search, ChevronRight, QrCode, Megaphone, Camera,
+  RefreshCw, LogOut, Search, ChevronRight, QrCode, MessageSquarePlus as EncargoIcon, Camera,
 } from 'lucide-react';
-import MegaphoneMerchantWidget from '@/components/merchant/MegaphoneMerchantWidget';
+import EncargoMerchantWidget from '@/components/merchant/EncargoMerchantWidget';
 import QrScannerModal from '@/components/mostrador/QrScannerModal';
 import './mostrador.css';
 
@@ -32,8 +32,8 @@ export default function MostradorPage() {
   const [pinError, setPinError] = useState(false);
 
   // Pestañas del Mostrador
-  const [activeTab, setActiveTab] = useState<'semaphore' | 'validate' | 'history' | 'megaphone'>('semaphore');
-  const [openMegaphoneCount, setOpenMegaphoneCount] = useState(0);
+  const [activeTab, setActiveTab] = useState<'semaphore' | 'validate' | 'history' | 'encargo'>('semaphore');
+  const [openEncargoCount, setOpenEncargoCount] = useState(0);
 
   // Reservas pendientes y en curso
   const [reservations, setReservations] = useState<Reservation[]>([]);
@@ -139,7 +139,7 @@ export default function MostradorPage() {
           };
         });
 
-        // Contar pendientes actuales (incluyendo tickets confirmados de megáfono)
+        // Contar pendientes actuales (incluyendo tickets confirmados de encargo)
         const currentPending = mapped.filter(
           (r) => r.status === 'pending' || r.status === 'pendiente' || r.status === 'PENDING_STOCK_CHECK' || r.status === 'confirmed' || r.status === 'confirmada'
         ).length;
@@ -186,25 +186,25 @@ export default function MostradorPage() {
     }
   }, [isAuthenticated, storeId]);
 
-  // Solicitudes abiertas del Megáfono en mostrador
+  // Solicitudes abiertas del Encargo en mostrador
   useEffect(() => {
     const fetchCount = async () => {
       try {
         const { count } = await supabase
-          .from('megaphone_requests')
+          .from('encargo_requests')
           .select('id', { count: 'exact', head: true })
           .eq('status', 'OPEN');
-        setOpenMegaphoneCount(count || 0);
+        setOpenEncargoCount(count || 0);
       } catch {}
     };
 
     fetchCount();
 
     const channel = supabase
-      .channel('mostrador_megaphone_count_live')
+      .channel('mostrador_encargo_count_live')
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'megaphone_requests' },
+        { event: '*', schema: 'public', table: 'encargo_requests' },
         () => {
           fetchCount();
         }
@@ -742,13 +742,13 @@ export default function MostradorPage() {
 
           <button
             type="button"
-            onClick={() => { setActiveTab('megaphone'); setValidationSuccessMsg(null); }}
-            className={`aura-pos-tab ${activeTab === 'megaphone' ? 'aura-pos-tab--active' : ''}`}
+            onClick={() => { setActiveTab('encargo'); setValidationSuccessMsg(null); }}
+            className={`aura-pos-tab ${activeTab === 'encargo' ? 'aura-pos-tab--active' : ''}`}
           >
-            <Megaphone size={15} />
-            <span>Megáfono</span>
-            {openMegaphoneCount > 0 && (
-              <span className="aura-pos-tab__badge aura-pos-tab__badge--emerald">{openMegaphoneCount}</span>
+            <EncargoIcon size={15} />
+            <span>Encargo</span>
+            {openEncargoCount > 0 && (
+              <span className="aura-pos-tab__badge aura-pos-tab__badge--emerald">{openEncargoCount}</span>
             )}
           </button>
         </nav>
@@ -1096,7 +1096,7 @@ export default function MostradorPage() {
           </section>
         )}
 
-        {activeTab === 'megaphone' && store && <MegaphoneMerchantWidget store={store} />}
+        {activeTab === 'encargo' && store && <EncargoMerchantWidget store={store} />}
       </main>
 
       <footer className="aura-pos-footer">Mostrador · {store.name}</footer>

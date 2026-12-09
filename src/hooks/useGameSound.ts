@@ -255,8 +255,8 @@ export function useGameSound() {
     osc2.stop(now + 0.56);
   };
 
-  // 6. playRadarPing(): Sonar ping suave para escaneo en tiempo real de estante físico (440Hz -> 880Hz)
-  const playRadarPing = () => {
+  // 6. playExplorarPing(): Sonar ping suave para escaneo en tiempo real de estante físico (440Hz -> 880Hz)
+  const playExplorarPing = () => {
     if (isMuted) return;
 
     const ctx = getAudioContext();
@@ -288,7 +288,7 @@ export function useGameSound() {
     playUnlockSuccess,
     playDustSnap,
     playAlertChime,
-    playRadarPing,
+    playExplorarPing,
   };
 }
 

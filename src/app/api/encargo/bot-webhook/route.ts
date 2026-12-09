@@ -1,10 +1,10 @@
-// src/app/api/megaphone/bot-webhook/route.ts
-// Webhook protegido para Bot de WhatsApp (Respuesta Rápida de Comercios al Megáfono).
+// src/app/api/encargo/bot-webhook/route.ts
+// Webhook protegido para Bot de WhatsApp (Respuesta Rápida de Comercios al Encargo).
 
 import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
-import { submitMegaphoneQuote } from '@/lib/megaphone';
+import { submitEncargoQuote } from '@/lib/encargo';
 
 function verificarSecreto(recibido: string, esperado: string): boolean {
   const bufRecibido = Buffer.from(recibido, 'utf8');
@@ -15,7 +15,7 @@ function verificarSecreto(recibido: string, esperado: string): boolean {
 
 export async function POST(req: NextRequest) {
   try {
-    const secretoEsperado = process.env.MEGAPHONE_BOT_SECRET;
+    const secretoEsperado = process.env.ENCARGO_BOT_SECRET;
     if (!secretoEsperado) {
       return NextResponse.json(
         { error: 'Webhook del bot no configurado en el servidor.' },
@@ -46,7 +46,7 @@ export async function POST(req: NextRequest) {
 
     const { data: stores, error: storeErr } = await supabaseAdmin
       .from('stores')
-      .select('id, name, whatsapp, owner_whatsapp, plan_tier, megaphone_quota_used')
+      .select('id, name, whatsapp, owner_whatsapp, plan_tier, encargo_quota_used')
       .or(`whatsapp.ilike.%${phoneSuffix}%,owner_whatsapp.ilike.%${phoneSuffix}%`)
       .limit(1);
 
@@ -58,7 +58,7 @@ export async function POST(req: NextRequest) {
     }
 
     const matchedStore = stores[0];
-    const result = await submitMegaphoneQuote({
+    const result = await submitEncargoQuote({
       requestId,
       storeId: matchedStore.id,
       priceUsd: Number(priceUsd),
@@ -94,7 +94,7 @@ export async function POST(req: NextRequest) {
       message: `Cotización de $${priceUsd} enviada con éxito para la vitrina ${matchedStore.name}.`,
     });
   } catch (err: any) {
-    console.error('Error en webhook de Megáfono:', err);
+    console.error('Error en webhook de Encargo:', err);
     return NextResponse.json(
       { error: err.message || 'Error interno del servidor.' },
       { status: 500 }

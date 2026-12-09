@@ -44,12 +44,12 @@ export interface Product {
   discount_percent?: number | null;
   discount_percentage?: number | null;
   isOffer?: boolean;
-  has_discount?: boolean; // Oferta o Descuento activo (Aparece en Relámpago, no en Radar)
-  discount_ends_at?: string | null; // Fecha ISO de cierre real de la oferta Relámpago
+  has_discount?: boolean; // Oferta o Descuento activo (Aparece en Rebajas, no en Explorar)
+  discount_ends_at?: string | null; // Fecha ISO de cierre real de la oferta Rebajas
   is_clearance?: boolean; // Flash Outlet / Remate de liquidación
   clearance_badge?: string; // ej: "Últimas Tallas", "50% OFF", "Combo Flash"
 
-  // Venta al Mayor & Compras en Manada
+  // Venta al Mayor & Compras en Círculo
   is_wholesale?: boolean; // Se vende al mayor
   wholesale_min_units?: number; // A partir de cuántas unidades (ej: 6, 12)
   wholesale_price_usd?: number; // Precio al mayor por unidad
@@ -128,7 +128,7 @@ export interface Store {
   ad_credits_usd?: number; // Saldo para Aura Ads
   aura_plan_id?: string;
   special_plan?: number | null;
-  megaphone_quota_used?: number; // Cuota mensual usada para responder al Megáfono
+  encargo_quota_used?: number; // Cuota mensual usada para responder al Encargo
   sector_zone?: string; // Ubicación aproximada para Modo Incógnito (ej: "Sector Centro", "Av. Bermúdez")
   created_at?: string;
 }
@@ -200,7 +200,7 @@ export interface Reservation {
   // Verificación y Bóveda Central de Pagos Aura
   aura_fee_reference?: string;
   aura_fee_status?: 'pending' | 'approved' | 'rejected' | 'paid';
-  aura_fee_mode?: 'radar' | 'relampago' | 'manadas';
+  aura_fee_mode?: 'explorar' | 'rebajas' | 'circulos';
   aura_fee_verified_at?: string;
   spidi_session_id?: string;
   spidi_status?: string;
@@ -321,12 +321,12 @@ export interface AuraPlan {
 }
 
 // ==============================================================================
-// 6. EL MEGÁFONO - BÚSQUEDA INVERSA EN TIEMPO REAL
+// 6. EL ENCARGO - BÚSQUEDA INVERSA EN TIEMPO REAL
 // ==============================================================================
-export type MegaphoneRequestStatus = 'OPEN' | 'LOCKED_WINNER' | 'EXPIRED' | 'CANCELLED';
-export type MegaphoneQuoteStatus = 'SENT' | 'ACCEPTED_BY_BUYER' | 'REJECTED';
+export type EncargoRequestStatus = 'OPEN' | 'LOCKED_WINNER' | 'EXPIRED' | 'CANCELLED';
+export type EncargoQuoteStatus = 'SENT' | 'ACCEPTED_BY_BUYER' | 'REJECTED';
 
-export interface MegaphoneRequest {
+export interface EncargoRequest {
   id: string;
   user_id?: string | null;
   customer_name?: string | null;
@@ -334,13 +334,13 @@ export interface MegaphoneRequest {
   query_text: string;
   category_id: string;
   city?: string;
-  status: MegaphoneRequestStatus;
+  status: EncargoRequestStatus;
   expires_at: string;
   created_at: string;
   quotes_count?: number;
 }
 
-export interface MegaphoneQuote {
+export interface EncargoQuote {
   id: string;
   request_id: string;
   store_id: string;
@@ -348,7 +348,7 @@ export interface MegaphoneQuote {
   quick_note?: string | null;
   photo_url?: string | null;
   auto_seeded_product_id?: string | null;
-  status: MegaphoneQuoteStatus;
+  status: EncargoQuoteStatus;
   created_at: string;
   // Campos puente incógnito / revelado
   store?: {

@@ -13,10 +13,10 @@ interface Props {
 const EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
 const PORTAL_OPTIONS: { id: GameMode; title: string; icon: any }[] = [
-  { id: 'radar', title: 'Radar', icon: Compass },
-  { id: 'relampago', title: 'Relámpago', icon: Zap },
-  { id: 'manadas', title: 'Manadas', icon: Users },
-  { id: 'pases', title: 'Mis Pases', icon: Ticket },
+  { id: 'explorar', title: 'Explorar', icon: Compass },
+  { id: 'rebajas', title: 'Rebajas', icon: Zap },
+  { id: 'circulos', title: 'Circulos', icon: Users },
+  { id: 'reservas', title: 'Reservas', icon: Ticket },
 ];
 
 export default function WelcomePortal({ onSelectMode }: Props) {

@@ -27,7 +27,7 @@ export function purgeClientUserCache(): void {
     'aura_customer_name',
     'aura_trust_score',
     'aura_last_user_id',
-    'aura_megaphone_state',
+    'aura_encargo_state',
   ];
   for (const key of keysToRemove) {
     try {

@@ -397,7 +397,7 @@ export function selectHeroProducts(
   return { flashOffersCount, heroProducts: picked };
 }
 
-export function rankRadarProducts(
+export function rankExplorarProducts(
   list: Product[],
   profile: TasteProfile | null,
   opts: {
@@ -474,7 +474,7 @@ export function rankRadarProducts(
 
   scored.sort((a, b) => b.total - a.total);
 
-  // Anti-burbuja en Radar: cada 5to elemento inserta un producto de categoría distinta si hay variedad
+  // Anti-burbuja en Explorar: cada 5to elemento inserta un producto de categoría distinta si hay variedad
   if (!hasTaste || scored.length <= 5) {
     return scored.map((s) => s.product);
   }

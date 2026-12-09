@@ -207,8 +207,8 @@ export async function POST(req: NextRequest) {
       const wasAlreadyCompleted = COMPLETED_STATUSES.has(String(reservation.status || ''));
       const delta = getReservationPointsDelta(reservation);
       const eventType =
-        delta === AURA_POINT_RULES.PURCHASE_MANADA
-          ? 'PURCHASE_MANADA'
+        delta === AURA_POINT_RULES.PURCHASE_CIRCULO
+          ? 'PURCHASE_CIRCULO'
           : delta === AURA_POINT_RULES.PURCHASE_SPIDI
           ? 'PURCHASE_SPIDI'
           : 'PURCHASE_3H';

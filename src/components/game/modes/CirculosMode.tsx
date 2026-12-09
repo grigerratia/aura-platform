@@ -5,10 +5,10 @@ import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { Product, Store } from '@/types';
 import GameControlBar from '../GameControlBar';
-import './ManadasMode.css';
+import './CirculosMode.css';
 import '../GameProductCard.css';
 import './CatalogMode.css';
-import ManadaJoinModal from '../ManadaJoinModal';
+import CirculoJoinModal from '../CirculoJoinModal';
 import {
   Users,
   Flame,
@@ -33,21 +33,21 @@ import { useFavoriteProducts } from '@/store/useFavoriteProducts';
 import { matchProductFuzzy } from '@/lib/fuzzySearch';
 import { supabase } from '@/lib/supabase';
 import {
-  GrupoManada,
-  MiembroManada,
-  claveProductoManada,
-  obtenerEstadoManadas,
-  obtenerGrupoManadaPorId,
-  formatearTiempoRestanteManada,
-} from '@/lib/manadas';
+  GrupoCirculo,
+  MiembroCirculo,
+  claveProductoCirculo,
+  obtenerEstadoCirculos,
+  obtenerGrupoCirculoPorId,
+  formatearTiempoRestanteCirculo,
+} from '@/lib/circulos';
 
 interface Props {
   products: Product[];
   stores?: Store[];
   onSelectProduct: (p: Product) => void;
   tasa?: number;
-  initialManadaGroupId?: string | null;
-  onInitialManadaHandled?: () => void;
+  initialCirculoGroupId?: string | null;
+  onInitialCirculoHandled?: () => void;
 }
 
 export interface ActiveFiltersState {
@@ -58,12 +58,12 @@ export interface ActiveFiltersState {
   cashea?: boolean;
 }
 
-export default function ManadasMode({
+export default function CirculosMode({
   products,
   stores = [],
   tasa = 500,
-  initialManadaGroupId = null,
-  onInitialManadaHandled,
+  initialCirculoGroupId = null,
+  onInitialCirculoHandled,
 }: Props) {
   const router = useRouter();
   const { playTap } = useGameSound();
@@ -80,49 +80,49 @@ export default function ManadasMode({
   } = useFavoriteProducts();
 
   // Estado real de grupos y participaciones en Supabase
-  const [gruposPorProducto, setGruposPorProducto] = useState<Record<string, GrupoManada>>({});
-  const [miembrosPorGrupo, setMiembrosPorGrupo] = useState<Record<string, MiembroManada>>({});
+  const [gruposPorProducto, setGruposPorProducto] = useState<Record<string, GrupoCirculo>>({});
+  const [miembrosPorGrupo, setMiembrosPorGrupo] = useState<Record<string, MiembroCirculo>>({});
   const [productoEnModal, setProductoEnModal] = useState<Product | null>(null);
 
-  const recargarManadas = useCallback(async () => {
+  const recargarCirculos = useCallback(async () => {
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      const estado = await obtenerEstadoManadas(session?.user?.id || null);
+      const estado = await obtenerEstadoCirculos(session?.user?.id || null);
       setGruposPorProducto(estado.gruposPorProducto);
       setMiembrosPorGrupo(estado.miembrosPorGrupo);
     } catch {}
   }, []);
 
   useEffect(() => {
-    recargarManadas();
+    recargarCirculos();
 
-    // Escuchar actualizaciones en vivo de grupos de manada
+    // Escuchar actualizaciones en vivo de grupos de círculo
     const canal = supabase
-      .channel('manadas_live_groups')
+      .channel('circulos_live_groups')
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'manada_groups' },
+        { event: '*', schema: 'public', table: 'circulo_groups' },
         () => {
-          recargarManadas();
+          recargarCirculos();
         }
       )
       .subscribe();
 
-    const onCompleted = () => recargarManadas();
+    const onCompleted = () => recargarCirculos();
     window.addEventListener('aura_ticket_completed', onCompleted);
     return () => {
       window.removeEventListener('aura_ticket_completed', onCompleted);
       supabase.removeChannel(canal);
     };
-  }, [recargarManadas]);
+  }, [recargarCirculos]);
 
-  // Abrir automáticamente la sala si el usuario entró por un enlace de WhatsApp (?manada=<id>)
+  // Abrir automáticamente la sala si el usuario entró por un enlace de WhatsApp (?circulo=<id>)
   useEffect(() => {
-    if (!initialManadaGroupId || products.length === 0) return;
+    if (!initialCirculoGroupId || products.length === 0) return;
     let cancelado = false;
 
     const abrirDesdeDeepLink = async () => {
-      const grupo = await obtenerGrupoManadaPorId(initialManadaGroupId);
+      const grupo = await obtenerGrupoCirculoPorId(initialCirculoGroupId);
       if (cancelado || !grupo) return;
 
       const prod = products.find(
@@ -130,21 +130,21 @@ export default function ManadasMode({
       ) || products.find((p) => p.id === grupo.product_id);
 
       if (prod) {
-        await recargarManadas();
+        await recargarCirculos();
         setGruposPorProducto((prev) => ({
           ...prev,
-          [claveProductoManada(grupo.store_id, grupo.product_id)]: grupo,
+          [claveProductoCirculo(grupo.store_id, grupo.product_id)]: grupo,
         }));
         setProductoEnModal(prod);
       }
-      onInitialManadaHandled?.();
+      onInitialCirculoHandled?.();
     };
 
     abrirDesdeDeepLink();
     return () => {
       cancelado = true;
     };
-  }, [initialManadaGroupId, products, onInitialManadaHandled]);
+  }, [initialCirculoGroupId, products, onInitialCirculoHandled]);
 
   // Ubicación del usuario
   const [userLocation, setUserLocation] = useState<GeoPoint>(CUMANA_CENTER);
@@ -208,7 +208,7 @@ export default function ManadasMode({
   };
 
   // Filtrar EXCLUSIVAMENTE productos reales con venta al mayor habilitada
-  const filteredManadaProducts = useMemo(() => {
+  const filteredCirculoProducts = useMemo(() => {
     const q = activeQuery.trim();
 
     const seen = new Set<string>();
@@ -269,9 +269,9 @@ export default function ManadasMode({
     }
 
     return list.sort((a, b) => {
-      // Priorizar primero las manadas que ya tienen participantes activos
-      const grupoA = gruposPorProducto[claveProductoManada(a.store_id, a.id)];
-      const grupoB = gruposPorProducto[claveProductoManada(b.store_id, b.id)];
+      // Priorizar primero los círculos que ya tienen participantes activos
+      const grupoA = gruposPorProducto[claveProductoCirculo(a.store_id, a.id)];
+      const grupoB = gruposPorProducto[claveProductoCirculo(b.store_id, b.id)];
       const avanceA = grupoA?.current_units || 0;
       const avanceB = grupoB?.current_units || 0;
       if (avanceA !== avanceB) return avanceB - avanceA;
@@ -309,7 +309,7 @@ export default function ManadasMode({
   ]);
 
   const grupoModal = productoEnModal
-    ? gruposPorProducto[claveProductoManada(productoEnModal.store_id, productoEnModal.id)]
+    ? gruposPorProducto[claveProductoCirculo(productoEnModal.store_id, productoEnModal.id)]
     : undefined;
   const miembroModal = grupoModal ? miembrosPorGrupo[grupoModal.id] : undefined;
 
@@ -321,10 +321,10 @@ export default function ManadasMode({
           <span className="aura-mode__icon aura-mode__icon--violet" aria-hidden="true">
             <Users size={16} />
           </span>
-          <h2 className="aura-mode__title">Manadas</h2>
+          <h2 className="aura-mode__title">Circulos</h2>
         </div>
 
-        <div className="aura-manada-live">
+        <div className="aura-circulo-live">
           <Flame size={13} className="aura-icon--violet" />
           <span>{Object.keys(gruposPorProducto).length} activas</span>
         </div>
@@ -332,7 +332,7 @@ export default function ManadasMode({
 
       {/* 2. Barra de búsqueda y filtros */}
       <GameControlBar
-        searchPlaceholder="Buscar manadas, marcas o tiendas..."
+        searchPlaceholder="Buscar circulos, marcas o tiendas..."
         searchValue={searchInputValue}
         onSearchChange={(val) => {
           setSearchInputValue(val);
@@ -349,16 +349,16 @@ export default function ManadasMode({
         accentColor="#8b5cf6"
       />
 
-      {/* 3. Cuadrícula de manadas */}
+      {/* 3. Cuadrícula de circulos */}
       <div className="aura-product-grid">
-        {filteredManadaProducts.map((product) => {
+        {filteredCirculoProducts.map((product) => {
           const store = product.store_id ? storesMap.get(product.store_id) : undefined;
           const distance = product.store_id ? storeDistances.get(product.store_id)?.formatted : undefined;
           const storeRating = store?.rating ?? 4.8;
           const isFavProduct = isFavoriteProduct(product.id);
           const isFollowing = product.store_id ? isFavoriteStore(product.store_id) : false;
 
-          const grupo = gruposPorProducto[claveProductoManada(product.store_id, product.id)];
+          const grupo = gruposPorProducto[claveProductoCirculo(product.store_id, product.id)];
           const miParticipacion = grupo ? miembrosPorGrupo[grupo.id] : undefined;
 
           const targetCount = Math.max(
@@ -386,7 +386,7 @@ export default function ManadasMode({
             : remaining === 1
             ? 'Falta 1'
             : grupo?.expires_at
-            ? formatearTiempoRestanteManada(grupo.expires_at)
+            ? formatearTiempoRestanteCirculo(grupo.expires_at)
             : `Faltan ${remaining}`;
 
           const ctaClass = desbloqueadaParaMi
@@ -402,7 +402,7 @@ export default function ManadasMode({
             : miParticipacion
             ? `Mi cupo (${miParticipacion.units_requested})`
             : joinedCount === 0
-            ? 'Abrir manada'
+            ? 'Abrir círculo'
             : 'Unirme';
 
           return (
@@ -410,7 +410,7 @@ export default function ManadasMode({
               key={product.store_product_id || `${product.id}-${product.store_id || ''}`}
               onClick={() => {
                 playTap();
-                router.push(`/producto/${product.id}${product.store_id ? `?store=${product.store_id}&modo=manada` : '?modo=manada'}`);
+                router.push(`/producto/${product.id}${product.store_id ? `?store=${product.store_id}&modo=círculo` : '?modo=círculo'}`);
               }}
               className="aura-card"
             >
@@ -513,14 +513,14 @@ export default function ManadasMode({
                   <span className="aura-card__currency aura-card__currency--violet">/ud</span>
                 </div>
 
-                <div className="aura-manada-progress">
-                  <div className="aura-manada-progress__row">
-                    <span className="aura-manada-progress__left">
+                <div className="aura-circulo-progress">
+                  <div className="aura-circulo-progress__row">
+                    <span className="aura-circulo-progress__left">
                       <span>{joinedCount}/{targetCount}</span>
                       {grupo?.participantes && grupo.participantes.length > 0 && (
-                        <span className="aura-manada-avatars">
+                        <span className="aura-circulo-avatars">
                           {grupo.participantes.slice(0, 3).map((part) => (
-                            <span key={part.id} className="aura-manada-avatar">
+                            <span key={part.id} className="aura-circulo-avatar">
                               {part.iniciales}
                             </span>
                           ))}
@@ -528,18 +528,18 @@ export default function ManadasMode({
                       )}
                     </span>
                     <span
-                      className={`aura-manada-progress__time ${
-                        desbloqueadaParaMi ? 'aura-manada-progress__time--done' : ''
+                      className={`aura-circulo-progress__time ${
+                        desbloqueadaParaMi ? 'aura-circulo-progress__time--done' : ''
                       }`}
                     >
                       {estadoTexto}
                     </span>
                   </div>
 
-                  <div className="aura-manada-bar">
+                  <div className="aura-circulo-bar">
                     <div
-                      className={`aura-manada-bar__fill ${
-                        desbloqueadaParaMi ? 'aura-manada-bar__fill--done' : ''
+                      className={`aura-circulo-bar__fill ${
+                        desbloqueadaParaMi ? 'aura-circulo-bar__fill--done' : ''
                       }`}
                       style={{ width: `${progressPercent}%` }}
                     />
@@ -567,15 +567,15 @@ export default function ManadasMode({
           );
         })}
 
-        {filteredManadaProducts.length === 0 && (
+        {filteredCirculoProducts.length === 0 && (
           <div className="aura-empty">
             <Compass size={30} className="aura-empty__icon" />
-            <h4 className="aura-empty__title">Sin manadas activas</h4>
+            <h4 className="aura-empty__title">Sin círculos activos</h4>
             <p className="aura-empty__desc">
               {activeFilters.favorites
                 ? 'Aún no tienes productos mayoristas en favoritos.'
                 : activeFilters.followedStores
-                ? 'Tus vitrinas seguidas no tienen manadas activas.'
+                ? 'Tus vitrinas seguidas no tienen círculos activos.'
                 : 'Los productos al mayor de las tiendas aparecerán aquí.'}
             </p>
             {(selectedCategory !== 'all' ||
@@ -607,15 +607,15 @@ export default function ManadasMode({
         )}
       </div>
 
-      {/* Modal de Compra en Manada */}
-      <ManadaJoinModal
+      {/* Modal de Compra en Círculo */}
+      <CirculoJoinModal
         producto={productoEnModal}
         tienda={productoEnModal?.store_id ? storesMap.get(productoEnModal.store_id) : undefined}
         grupo={grupoModal}
         miembro={miembroModal}
         tasa={tasa}
         onClose={() => setProductoEnModal(null)}
-        onActualizado={recargarManadas}
+        onActualizado={recargarCirculos}
       />
     </div>
   );

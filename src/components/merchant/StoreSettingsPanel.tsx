@@ -362,7 +362,7 @@ export default function StoreSettingsPanel({ store, onStoreUpdated }: Props) {
           {acceptsCashea ? (
             <div className="aura-settings__inline-row">
               <p className="aura-settings__hint">
-                Tus productos ya muestran la señal de Cashea en Radar y Relámpago. Si dejaste de aceptarlo, desactívalo aquí de inmediato.
+                Tus productos ya muestran la señal de Cashea en Explorar y Rebajas. Si dejaste de aceptarlo, desactívalo aquí de inmediato.
               </p>
               <button
                 type="button"

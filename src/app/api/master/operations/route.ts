@@ -98,11 +98,11 @@ export async function GET(req: NextRequest) {
           String(r.payment_type || '').includes('full')
       );
 
-      const isManada =
-        r.aura_fee_mode === 'manadas' || String(r.payment_type || '').includes('manada');
+      const isCirculo =
+        r.aura_fee_mode === 'circulos' || String(r.payment_type || '').includes('circulo');
 
-      const channel: 'spidi' | 'manada' | 'free_3h' = isManada
-        ? 'manada'
+      const channel: 'spidi' | 'circulo' | 'free_3h' = isCirculo
+        ? 'circulo'
         : hasSpidi
         ? 'spidi'
         : 'free_3h';

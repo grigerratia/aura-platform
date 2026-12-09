@@ -192,7 +192,7 @@ export default async function ProductPage({
               originalPriceUSD={originalPriceUSD}
               displayDiscount={displayDiscount}
               hasDiscount={hasDiscount}
-              initialMode={modoParam === 'manada' ? 'manada' : 'individual'}
+              initialMode={modoParam === 'circulo' ? 'circulo' : 'individual'}
             />
 
             {product.variants && product.variants.length > 0 ? (

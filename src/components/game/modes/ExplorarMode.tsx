@@ -14,12 +14,12 @@ import {
   MapPin,
   Star,
   Heart,
-  Radar as RadarIcon,
+  Compass as ExplorarIcon,
   Store as StoreIcon,
-  Megaphone,
+  MessageSquarePlus as EncargoIcon,
 } from 'lucide-react';
 import { useGameSound } from '@/hooks/useGameSound';
-import { useMegaphoneStore } from '@/store/useMegaphoneStore';
+import { useEncargoStore } from '@/store/useEncargoStore';
 import { matchProductCategory } from '@/lib/categories';
 import {
   CUMANA_CENTER,
@@ -38,7 +38,7 @@ import {
   loadTasteProfile,
   getSessionSeed,
   selectHeroProducts,
-  rankRadarProducts,
+  rankExplorarProducts,
   recordSearchSignal,
   recordCategorySignal,
   recordProductFavorite,
@@ -52,7 +52,7 @@ interface Props {
   onSelectProduct: (p: Product) => void;
   tasa?: number;
   selectedCity?: string;
-  onOpenRelampago?: () => void;
+  onOpenRebajas?: () => void;
 }
 
 export interface ActiveFiltersState {
@@ -63,13 +63,13 @@ export interface ActiveFiltersState {
   cashea?: boolean;
 }
 
-export default function RadarMode({
+export default function ExplorarMode({
   products,
   stores = [],
   onSelectProduct,
   tasa = 500,
   selectedCity = 'Cumaná',
-  onOpenRelampago,
+  onOpenRebajas,
 }: Props) {
   const { playTap } = useGameSound();
   const {
@@ -146,7 +146,7 @@ export default function RadarMode({
 
   const [selectedStoreId, setSelectedStoreId] = useState<string | null>(null);
   const [showStoresModal, setShowStoresModal] = useState(false);
-  const { openMegaphoneWithQuery } = useMegaphoneStore();
+  const { openEncargoWithQuery } = useEncargoStore();
 
   const selectedStore = useMemo(() => {
     return selectedStoreId ? storesById.get(selectedStoreId) : null;
@@ -210,7 +210,7 @@ export default function RadarMode({
     setActiveQuery('');
   };
 
-  // 4. Filtrado y ordenamiento de productos en Radar (con deduplicación para evitar duplicados como "Camisa Cubo")
+  // 4. Filtrado y ordenamiento de productos en Explorar (con deduplicación para evitar duplicados como "Camisa Cubo")
   const filteredProducts = useMemo(() => {
     const q = activeQuery.trim();
 
@@ -228,7 +228,7 @@ export default function RadarMode({
 
     let list = deduplicatedList;
 
-    // DISTINCIÓN OFICIAL: Radar muestra productos a precio regular (y ofertas cuya vigencia ya expiró).
+    // DISTINCIÓN OFICIAL: Explorar muestra productos a precio regular (y ofertas cuya vigencia ya expiró).
     list = list
       .filter((p) => !hasActiveFlashDiscount(p))
       .map((p) => getEffectiveProduct(p));
@@ -285,7 +285,7 @@ export default function RadarMode({
     }
 
     // Ordenamiento inteligente congelado a la sesión (evita que tarjetas salten al desmarcar favoritos)
-    return rankRadarProducts(list, tasteProfile, {
+    return rankExplorarProducts(list, tasteProfile, {
       near: activeFilters.near,
       rating: activeFilters.rating,
       hasExplicitQuery: Boolean(q),
@@ -384,24 +384,24 @@ export default function RadarMode({
             <div className="aura-hero__left">
               <div className="aura-hero__meta">
                 <span>{selectedCity}</span>
-                {flashOffersCount > 0 && onOpenRelampago && (
+                {flashOffersCount > 0 && onOpenRebajas && (
                   <>
                     <span className="aura-hero__sep" aria-hidden="true">·</span>
                     <button
                       type="button"
                       onClick={() => {
                         playTap();
-                        onOpenRelampago();
+                        onOpenRebajas();
                       }}
                       className="aura-hero__flash"
                     >
-                      {flashOffersCount} en Relámpago
+                      {flashOffersCount} en Rebajas
                     </button>
                   </>
                 )}
               </div>
 
-              <h1 className="aura-hero__title">Stock real. Hoy mismo.</h1>
+              <h1 className="aura-hero__title">Ahorro a la vista.</h1>
 
               {heroProducts.length > 0 && (
                 <div className="aura-hero__index" role="list">
@@ -481,7 +481,7 @@ export default function RadarMode({
             onTouchEnd={handleHeroTouchEnd}
           >
             <div className="aura-hero__mhead">
-              <h1 className="aura-hero__mtitle">Stock real. Hoy mismo.</h1>
+              <h1 className="aura-hero__mtitle">Ahorro a la vista.</h1>
               {heroProducts.length > 1 && (
                 <div className="aura-hero__mnums" role="tablist" aria-label="Destacados">
                   {heroProducts.map((item, idx) => (
@@ -523,16 +523,16 @@ export default function RadarMode({
                     </span>
                   </button>
 
-                  {flashOffersCount > 0 && onOpenRelampago && (
+                  {flashOffersCount > 0 && onOpenRebajas && (
                     <button
                       type="button"
                       onClick={() => {
                         playTap();
-                        onOpenRelampago();
+                        onOpenRebajas();
                       }}
                       className="aura-hero__mflash"
                     >
-                      <span>{flashOffersCount} en Relámpago</span>
+                      <span>{flashOffersCount} en Rebajas</span>
                       <ArrowRight size={12} />
                     </button>
                   )}
@@ -565,9 +565,9 @@ export default function RadarMode({
       <header className="aura-mode__header">
         <div className="aura-mode__heading">
           <span className="aura-mode__icon aura-mode__icon--emerald" aria-hidden="true">
-            <RadarIcon size={16} />
+            <ExplorarIcon size={16} />
           </span>
-          <h2 className="aura-mode__title">Radar</h2>
+          <h2 className="aura-mode__title">Explorar</h2>
         </div>
 
         <div className="aura-mode__actions">
@@ -575,16 +575,16 @@ export default function RadarMode({
             type="button"
             onClick={() => {
               playTap();
-              openMegaphoneWithQuery(
+              openEncargoWithQuery(
                 activeQuery || inputValue,
                 selectedCategory !== 'all' ? selectedCategory : 'moda'
               );
             }}
             className="aura-pill-btn"
-            title="Preguntar con El Megáfono"
+            title="Preguntar con El Encargo"
           >
-            <Megaphone size={14} className="aura-icon--emerald" />
-            <span className="aura-pill-btn__label-desktop">Megáfono</span>
+            <EncargoIcon size={14} className="aura-icon--emerald" />
+            <span className="aura-pill-btn__label-desktop">Encargo</span>
           </button>
 
           <button
@@ -732,22 +732,22 @@ export default function RadarMode({
                 ? 'Aún no tienes productos guardados.'
                 : activeFilters.followedStores
                 ? 'No hay productos de tus vitrinas seguidas.'
-                : 'Prueba otro término o pregunta a las tiendas con El Megáfono.'}
+                : 'Prueba otro término o pregunta a las tiendas con El Encargo.'}
             </p>
             <div className="aura-empty__actions">
               <button
                 type="button"
                 onClick={() => {
                   playTap();
-                  openMegaphoneWithQuery(
+                  openEncargoWithQuery(
                     activeQuery || inputValue,
                     selectedCategory !== 'all' ? selectedCategory : 'moda'
                   );
                 }}
                 className="aura-btn aura-btn--primary"
               >
-                <Megaphone size={14} />
-                <span>Usar El Megáfono</span>
+                <EncargoIcon size={14} />
+                <span>Usar El Encargo</span>
               </button>
 
               {(selectedStoreId ||
@@ -893,8 +893,8 @@ export default function RadarMode({
                             isSelected ? 'aura-btn--primary' : 'aura-btn--secondary'
                           }`}
                         >
-                          <RadarIcon size={12} />
-                          <span>{isSelected ? 'Activa en Radar' : 'Filtrar'}</span>
+                          <ExplorarIcon size={12} />
+                          <span>{isSelected ? 'Activa en Explorar' : 'Filtrar'}</span>
                         </button>
 
                         <Link

@@ -3,7 +3,7 @@ import { getServerAuthUser } from '@/lib/serverAuth';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import {
   buildSpidiIdentifier,
-  computeManadaAuraFeeUsd,
+  computeCirculoAuraFeeUsd,
   computePhaseAmountUsd,
   computeSplitBreakdownUsd,
   createSpidiButtonSession,
@@ -64,10 +64,10 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const isManada = reservation.aura_fee_mode === 'manadas';
-    if (isManada && phase !== 'aura_fee') {
+    const isCirculo = reservation.aura_fee_mode === 'circulos';
+    if (isCirculo && phase !== 'aura_fee') {
       return NextResponse.json(
-        { error: 'En Manadas el pago mayorista se realiza directo en la tienda.' },
+        { error: 'En Circulos el pago mayorista se realiza directo en la tienda.' },
         { status: 400 }
       );
     }
@@ -215,15 +215,15 @@ export async function POST(req: NextRequest) {
           { status: 409 }
         );
       }
-      const rawFeeUsd = isManada
+      const rawFeeUsd = isCirculo
         ? Number(reservation.unlock_fee_usd) > 0
           ? Number(reservation.unlock_fee_usd)
-          : computeManadaAuraFeeUsd(priceUsd, pricing)
+          : computeCirculoAuraFeeUsd(priceUsd, pricing)
         : computePhaseAmountUsd(priceUsd, 'aura_fee', legacyStoreMode);
 
       const feeCents = Math.round(rawFeeUsd * 100);
 
-      // Si la Billetera Aura cubre el 100% de la tarifa de Manada, pagar directo en servidor sin SPIDI
+      // Si la Billetera Aura cubre el 100% de la tarifa de Círculo, pagar directo en servidor sin SPIDI
       if (walletUserId && availableWalletCents >= feeCents && feeCents > 0) {
         const nowIso = new Date().toISOString();
         const newCredit = Number(((availableWalletCents - feeCents) / 100).toFixed(2));
@@ -249,7 +249,7 @@ export async function POST(req: NextRequest) {
           paid_with_wallet: true,
           updated_at: nowIso,
         };
-        if (isManada) {
+        if (isCirculo) {
           resUpdate.status = 'confirmed';
           resUpdate.current_step = 'OPTION_A_TICKET';
         }
@@ -277,7 +277,7 @@ export async function POST(req: NextRequest) {
       phase === 'split_payment'
         ? `${splitMode === 'full_100' ? 'Compra total' : 'Apartado 7 días'} Aura: ${prodLabel}`.slice(0, 120)
         : phase === 'aura_fee'
-        ? `${isManada ? 'Desbloqueo Manada' : 'Desbloqueo Aura'}: ${prodLabel}`.slice(0, 100)
+        ? `${isCirculo ? 'Desbloqueo Círculo' : 'Desbloqueo Aura'}: ${prodLabel}`.slice(0, 100)
         : `Apartado en tienda: ${prodLabel}`.slice(0, 100);
 
     const config = getSpidiConfig();

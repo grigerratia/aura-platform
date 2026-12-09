@@ -4,16 +4,16 @@ import { useState, useEffect, useCallback } from 'react';
 import { Product, Store } from '@/types';
 import { Clock, Users, Lock, CheckCircle2 } from 'lucide-react';
 import ProductBottomSheet from '@/components/game/ProductBottomSheet';
-import ManadaJoinModal from '@/components/game/ManadaJoinModal';
+import CirculoJoinModal from '@/components/game/CirculoJoinModal';
 import WaitlistModal from '@/components/WaitlistModal';
 import { supabase } from '@/lib/supabase';
 import {
-  GrupoManada,
-  MiembroManada,
-  claveProductoManada,
-  obtenerEstadoManadas,
-  formatearTiempoRestanteManada,
-} from '@/lib/manadas';
+  GrupoCirculo,
+  MiembroCirculo,
+  claveProductoCirculo,
+  obtenerEstadoCirculos,
+  formatearTiempoRestanteCirculo,
+} from '@/lib/circulos';
 
 interface Props {
   product: Product;
@@ -23,7 +23,7 @@ interface Props {
   originalPriceUSD: number;
   displayDiscount: number;
   hasDiscount: boolean;
-  initialMode: 'manada' | 'individual';
+  initialMode: 'circulo' | 'individual';
 }
 
 export default function ProductActions({
@@ -37,15 +37,15 @@ export default function ProductActions({
   initialMode,
 }: Props) {
   const hasWholesale = Boolean(product.is_wholesale && Number(product.wholesale_price_usd || 0) > 0);
-  const [buyMode, setBuyMode] = useState<'manada' | 'individual'>(
-    hasWholesale && initialMode === 'manada' ? 'manada' : hasWholesale ? 'manada' : 'individual'
+  const [buyMode, setBuyMode] = useState<'circulo' | 'individual'>(
+    hasWholesale && initialMode === 'circulo' ? 'circulo' : hasWholesale ? 'circulo' : 'individual'
   );
 
   const [isReserveModalOpen, setIsReserveModalOpen] = useState(false);
-  const [isManadaModalOpen, setIsManadaModalOpen] = useState(false);
+  const [isCirculoModalOpen, setIsCirculoModalOpen] = useState(false);
   const [isWaitlistModalOpen, setIsWaitlistModalOpen] = useState(false);
-  const [grupoManada, setGrupoManada] = useState<GrupoManada | undefined>(undefined);
-  const [miembroManada, setMiembroManada] = useState<MiembroManada | undefined>(undefined);
+  const [grupoCirculo, setGrupoCirculo] = useState<GrupoCirculo | undefined>(undefined);
+  const [miembroCirculo, setMiembroCirculo] = useState<MiembroCirculo | undefined>(undefined);
 
   const isOutOfStock =
     product.stock_status === 'sold_out' ||
@@ -57,37 +57,37 @@ export default function ProductActions({
     storeId: product.storeId || store.id,
   };
 
-  const cargarManada = useCallback(async () => {
+  const cargarCirculo = useCallback(async () => {
     if (!hasWholesale) return;
     try {
       const {
         data: { session },
       } = await supabase.auth.getSession();
-      const estado = await obtenerEstadoManadas(session?.user?.id || null);
-      const clave = claveProductoManada(productWithStore.store_id, product.id);
+      const estado = await obtenerEstadoCirculos(session?.user?.id || null);
+      const clave = claveProductoCirculo(productWithStore.store_id, product.id);
       const g = estado.gruposPorProducto[clave];
-      setGrupoManada(g);
-      setMiembroManada(g ? estado.miembrosPorGrupo[g.id] : undefined);
+      setGrupoCirculo(g);
+      setMiembroCirculo(g ? estado.miembrosPorGrupo[g.id] : undefined);
     } catch {}
   }, [hasWholesale, product.id, productWithStore.store_id]);
 
   useEffect(() => {
-    cargarManada();
-  }, [cargarManada]);
+    cargarCirculo();
+  }, [cargarCirculo]);
 
   const wholesalePrice = Number(product.wholesale_price_usd || currentUSD);
-  const minUnits = Math.max(2, Number(grupoManada?.target_units || product.wholesale_min_units || 6));
-  const joinedUnits = Number(grupoManada?.current_units || 0);
+  const minUnits = Math.max(2, Number(grupoCirculo?.target_units || product.wholesale_min_units || 6));
+  const joinedUnits = Number(grupoCirculo?.current_units || 0);
   const remaining = Math.max(0, minUnits - joinedUnits);
   const progressPct = Math.min(100, Math.round((joinedUnits / minUnits) * 100));
   const savingsUsd = Math.max(0, Number((originalPriceUSD - wholesalePrice).toFixed(2)));
 
   const desbloqueadaParaMi =
-    grupoManada?.status === 'UNLOCKED' && Boolean(miembroManada?.pin_code);
+    grupoCirculo?.status === 'UNLOCKED' && Boolean(miembroCirculo?.pin_code);
   const pendientePagoAura =
     desbloqueadaParaMi &&
-    Number(miembroManada?.unlock_fee_usd ?? 0) > 0 &&
-    miembroManada?.aura_fee_status !== 'paid';
+    Number(miembroCirculo?.unlock_fee_usd ?? 0) > 0 &&
+    miembroCirculo?.aura_fee_status !== 'paid';
 
   const wholesaleVes = (wholesalePrice * tasa).toLocaleString('es-VE', {
     minimumFractionDigits: 2,
@@ -98,17 +98,17 @@ export default function ProductActions({
     maximumFractionDigits: 2,
   });
 
-  const manadaBtnText = pendientePagoAura
+  const circuloBtnText = pendientePagoAura
     ? 'Liberar PIN'
     : desbloqueadaParaMi
-    ? `Ver PIN #${miembroManada?.pin_code}`
-    : miembroManada
-    ? `Mi cupo (${miembroManada.units_requested})`
+    ? `Ver PIN #${miembroCirculo?.pin_code}`
+    : miembroCirculo
+    ? `Mi cupo (${miembroCirculo.units_requested})`
     : joinedUnits > 0
-    ? 'Unirme a la manada'
-    : 'Abrir manada';
+    ? 'Unirme al círculo'
+    : 'Abrir círculo';
 
-  const manadaStateLabel = pendientePagoAura
+  const circuloStateLabel = pendientePagoAura
     ? 'Meta lista'
     : desbloqueadaParaMi
     ? 'PIN activo'
@@ -116,8 +116,8 @@ export default function ProductActions({
     ? 'Nueva'
     : remaining === 1
     ? 'Falta 1'
-    : grupoManada?.expires_at
-    ? formatearTiempoRestanteManada(grupoManada.expires_at)
+    : grupoCirculo?.expires_at
+    ? formatearTiempoRestanteCirculo(grupoCirculo.expires_at)
     : `Faltan ${remaining}`;
 
   return (
@@ -127,13 +127,13 @@ export default function ProductActions({
           <button
             type="button"
             role="tab"
-            aria-selected={buyMode === 'manada'}
-            onClick={() => setBuyMode('manada')}
+            aria-selected={buyMode === 'circulo'}
+            onClick={() => setBuyMode('circulo')}
             className={`ui-segment__btn ui-segment__btn--aurora ${
-              buyMode === 'manada' ? 'ui-segment__btn--active' : ''
+              buyMode === 'circulo' ? 'ui-segment__btn--active' : ''
             }`}
           >
-            <span className="ui-segment__label">Manada · {minUnits} uds</span>
+            <span className="ui-segment__label">Círculo · {minUnits} uds</span>
             <span className="ui-segment__price">${wholesalePrice.toFixed(2)}</span>
           </button>
 
@@ -152,7 +152,7 @@ export default function ProductActions({
         </div>
       )}
 
-      {buyMode === 'manada' && hasWholesale && !isOutOfStock ? (
+      {buyMode === 'circulo' && hasWholesale && !isOutOfStock ? (
         <>
           <div className="pdp-price">
             <div className="pdp-price__row">
@@ -172,15 +172,15 @@ export default function ProductActions({
             <span className="pdp-price__ves">Bs. {wholesaleVes}</span>
           </div>
 
-          <div className="pdp-manada">
-            <div className="pdp-manada__row">
-              <span className="pdp-manada__left">
+          <div className="pdp-circulo">
+            <div className="pdp-circulo__row">
+              <span className="pdp-circulo__left">
                 <span>
                   {joinedUnits}/{minUnits}
                 </span>
-                {grupoManada?.participantes && grupoManada.participantes.length > 0 && (
+                {grupoCirculo?.participantes && grupoCirculo.participantes.length > 0 && (
                   <span className="pdp-avatars">
-                    {grupoManada.participantes.slice(0, 4).map((part) => (
+                    {grupoCirculo.participantes.slice(0, 4).map((part) => (
                       <span key={part.id} className="pdp-avatar" title={part.iniciales}>
                         {part.iniciales}
                       </span>
@@ -188,17 +188,17 @@ export default function ProductActions({
                   </span>
                 )}
               </span>
-              <span className="pdp-manada__state">{manadaStateLabel}</span>
+              <span className="pdp-circulo__state">{circuloStateLabel}</span>
             </div>
 
-            <div className="pdp-manada__bar">
-              <div className="pdp-manada__fill" style={{ width: `${progressPct}%` }} />
+            <div className="pdp-circulo__bar">
+              <div className="pdp-circulo__fill" style={{ width: `${progressPct}%` }} />
             </div>
           </div>
 
           <button
             type="button"
-            onClick={() => setIsManadaModalOpen(true)}
+            onClick={() => setIsCirculoModalOpen(true)}
             className={`ui-btn ${pendientePagoAura ? 'ui-btn--celestial' : 'ui-btn--aurora'}`}
           >
             {pendientePagoAura ? (
@@ -208,7 +208,7 @@ export default function ProductActions({
             ) : (
               <Users size={16} />
             )}
-            <span>{manadaBtnText}</span>
+            <span>{circuloBtnText}</span>
           </button>
         </>
       ) : (
@@ -259,14 +259,14 @@ export default function ProductActions({
         tasa={tasa}
       />
 
-      <ManadaJoinModal
-        producto={isManadaModalOpen ? productWithStore : null}
+      <CirculoJoinModal
+        producto={isCirculoModalOpen ? productWithStore : null}
         tienda={store}
-        grupo={grupoManada}
-        miembro={miembroManada}
+        grupo={grupoCirculo}
+        miembro={miembroCirculo}
         tasa={tasa}
-        onClose={() => setIsManadaModalOpen(false)}
-        onActualizado={cargarManada}
+        onClose={() => setIsCirculoModalOpen(false)}
+        onActualizado={cargarCirculo}
       />
 
       <WaitlistModal

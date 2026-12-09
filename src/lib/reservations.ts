@@ -223,7 +223,7 @@ Por favor confírmenme cuando verifiquen la reserva. ¡Muchas gracias!`;
 
   // Mensaje de retiro en tienda con Split Payment
   const splitFee = reservation.unlock_fee_usd && reservation.unlock_fee_usd > 0
-    ? `\n🔒 *Pase Aura Desbloqueado:* $${reservation.unlock_fee_usd.toFixed(2)} USD (Garantía Billetera activa)\n💵 *Saldo a pagar en caja del local:* $${(reservation.store_pay_balance_usd ?? reservation.price_usd).toFixed(2)} USD`
+    ? `\n🔒 *Reserva Aura Desbloqueado:* $${reservation.unlock_fee_usd.toFixed(2)} USD (Garantía Billetera activa)\n💵 *Saldo a pagar en caja del local:* $${(reservation.store_pay_balance_usd ?? reservation.price_usd).toFixed(2)} USD`
     : `\n💰 *Total a pagar en caja:* $${reservation.price_usd.toFixed(2)} USD / Bs. ${reservation.price_ves.toLocaleString('es-VE', { minimumFractionDigits: 2 })}`;
 
   const message = `🎟️ *TICKET DE RESERVA AURA #${reservation.pin}*

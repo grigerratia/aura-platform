@@ -69,7 +69,7 @@ export default function TabLostDemand() {
             store_name: r.store_name,
             product_id: r.product_id,
             product_name: r.product_name,
-            category: 'Radar',
+            category: 'Explorar',
             selected_variant: r.selected_size,
             customer_phone: r.customer_phone,
             reason: 'OUT_OF_STOCK (Botón Rojo)',

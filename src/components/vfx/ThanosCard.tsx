@@ -14,7 +14,7 @@ interface ThanosCardProps {
 
 /**
  * ThanosCard
- * Envolvente para tarjetas de producto en cuadrícula (Radar, Relámpago, etc.).
+ * Envolvente para tarjetas de producto en cuadrícula (Explorar, Rebajas, etc.).
  * Transiciones GPU ultra-livianas (clipPath, opacity y scale) sin sobrecarga de partículas.
  */
 export default function ThanosCard({

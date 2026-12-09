@@ -8,23 +8,23 @@ import TopHUD from './TopHUD';
 import BottomDock, { GameMode } from './BottomDock';
 import SmokeTransition from './SmokeTransition';
 import WelcomePortal from './WelcomePortal';
-import RadarMode from './modes/RadarMode';
-import RelampagoMode from './modes/RelampagoMode';
-import ManadasMode from './modes/ManadasMode';
-import PasesMode from './modes/PasesMode';
+import ExplorarMode from './modes/ExplorarMode';
+import RebajasMode from './modes/RebajasMode';
+import CirculosMode from './modes/CirculosMode';
+import ReservasMode from './modes/ReservasMode';
 import ProductBottomSheet from './ProductBottomSheet';
 import PurchaseCelebrationModal from './PurchaseCelebrationModal';
 import WalletModal from '../WalletModal';
 import { useReservations, recordCompletedPurchase } from '@/store/useReservations';
 import { supabase } from '@/lib/supabase';
 import { purgeClientUserCache } from '@/lib/clientAuth';
-import { useMegaphoneStore } from '@/store/useMegaphoneStore';
+import { useEncargoStore } from '@/store/useEncargoStore';
 import { useGameSound } from '@/hooks/useGameSound';
-import MegaphoneGlobalListener from './MegaphoneGlobalListener';
-import MegaphoneFloatingCapsule from './MegaphoneFloatingCapsule';
-import MegaphoneRadarPanel from './MegaphoneRadarPanel';
+import EncargoGlobalListener from './EncargoGlobalListener';
+import EncargoFloatingCapsule from './EncargoFloatingCapsule';
+import EncargoPanel from './EncargoPanel';
 import WaitlistNotificationListener from './WaitlistNotificationListener';
-import ManadaUnlockedListener from './ManadaUnlockedListener';
+import CirculoUnlockedListener from './CirculoUnlockedListener';
 import { useFeedback } from '@/components/ui/FeedbackProvider';
 
 interface Props {
@@ -72,7 +72,7 @@ export default function AuraGameShell({
   // Suscripción en tiempo real a inventario para apagar productos agotados al instante (Botón Rojo o Amarillo)
   useEffect(() => {
     const channel = supabase
-      .channel('radar_live_stock_sync')
+      .channel('explorar_live_stock_sync')
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'store_products' },
@@ -104,23 +104,23 @@ export default function AuraGameShell({
     };
   }, []);
 
-  // Modo de navegación activo: abre directo en Radar (catálogo) y se sincroniza con ?modo=
-  const [activeMode, setActiveMode] = useState<GameMode>('radar');
+  // Modo de navegación activo: abre directo en Explorar (catálogo) y se sincroniza con ?modo=
+  const [activeMode, setActiveMode] = useState<GameMode>('explorar');
 
-  const [manadaDeepLinkId, setManadaDeepLinkId] = useState<string | null>(null);
+  const [circuloDeepLinkId, setCirculoDeepLinkId] = useState<string | null>(null);
 
   const navigateMode = useCallback((nextMode: GameMode, pushHistory = true) => {
     setActiveMode(nextMode);
     if (typeof window === 'undefined') return;
     try {
       const url = new URL(window.location.href);
-      if (nextMode === 'radar') {
+      if (nextMode === 'explorar') {
         url.searchParams.delete('modo');
       } else {
         url.searchParams.set('modo', nextMode);
       }
-      if (nextMode !== 'manadas') {
-        url.searchParams.delete('manada');
+      if (nextMode !== 'circulos') {
+        url.searchParams.delete('circulo');
       }
       const nextUrl = url.pathname + (url.search ? url.search : '') + url.hash;
       const currentUrl = window.location.pathname + window.location.search + window.location.hash;
@@ -134,24 +134,24 @@ export default function AuraGameShell({
     } catch {}
   }, []);
 
-  // Sincronizar URL inicial (?modo= / ?manada=) y botón Atrás del navegador (popstate)
+  // Sincronizar URL inicial (?modo= / ?circulo=) y botón Atrás del navegador (popstate)
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
-    const validModes: GameMode[] = ['portal', 'radar', 'relampago', 'manadas', 'pases'];
+    const validModes: GameMode[] = ['portal', 'explorar', 'rebajas', 'circulos', 'reservas'];
     const syncFromUrl = () => {
       const params = new URLSearchParams(window.location.search);
-      const manadaId = params.get('manada');
-      if (manadaId) {
-        setManadaDeepLinkId(manadaId);
-        setActiveMode('manadas');
+      const circuloId = params.get('circulo');
+      if (circuloId) {
+        setCirculoDeepLinkId(circuloId);
+        setActiveMode('circulos');
         return;
       }
       const modoParam = params.get('modo') as GameMode | null;
       if (modoParam && validModes.includes(modoParam)) {
         setActiveMode(modoParam);
       } else {
-        setActiveMode('radar');
+        setActiveMode('explorar');
       }
     };
 
@@ -206,13 +206,13 @@ export default function AuraGameShell({
     const resetOnSignOut = () => {
       purgeClientUserCache();
       clearActiveReservation();
-      useMegaphoneStore.getState().clearActiveMegaphone();
+      useEncargoStore.getState().clearActiveEncargo();
       setCurrentTrustScore(0);
       setWalletCredit(0);
       setSelectedProduct(null);
       setCelebratedReservation(null);
       setIsWalletOpen(false);
-      navigateMode('radar', false);
+      navigateMode('explorar', false);
     };
 
     window.addEventListener('aura_user_signed_out', resetOnSignOut);
@@ -305,7 +305,7 @@ export default function AuraGameShell({
       (p) => p.id === activeReservation.product_id || p.name === activeReservation.product_name
     );
     if (target) {
-      navigateMode('pases');
+      navigateMode('reservas');
       setSelectedProduct(target);
     }
   }, [activeReservation, productsList]);
@@ -469,7 +469,7 @@ export default function AuraGameShell({
         selectedCity={selectedCity}
         onSelectCity={setSelectedCity}
         tasa={initialTasa}
-        onGoHome={() => navigateMode('radar')}
+        onGoHome={() => navigateMode('explorar')}
       />
 
       {/* 3. ÁREA CENTRAL CON TRANSICIÓN DE HUMO / MATERIALIZACIÓN */}
@@ -477,43 +477,43 @@ export default function AuraGameShell({
         <SmokeTransition modeKey={activeMode}>
           {activeMode === 'portal' ? (
             <WelcomePortal onSelectMode={(mode) => navigateMode(mode)} />
-          ) : activeMode === 'radar' ? (
-            <RadarMode
+          ) : activeMode === 'explorar' ? (
+            <ExplorarMode
               products={cityProducts}
               stores={cityStores}
               onSelectProduct={(p) => setSelectedProduct(p)}
               tasa={initialTasa}
               selectedCity={selectedCity}
-              onOpenRelampago={() => navigateMode('relampago')}
+              onOpenRebajas={() => navigateMode('rebajas')}
             />
-          ) : activeMode === 'relampago' ? (
-            <RelampagoMode
+          ) : activeMode === 'rebajas' ? (
+            <RebajasMode
               products={cityProducts}
               stores={cityStores}
               onSelectProduct={(p) => setSelectedProduct(p)}
               tasa={initialTasa}
               selectedCity={selectedCity}
             />
-          ) : activeMode === 'manadas' ? (
-            <ManadasMode
+          ) : activeMode === 'circulos' ? (
+            <CirculosMode
               products={cityProducts}
               stores={cityStores}
               onSelectProduct={(p) => setSelectedProduct(p)}
               tasa={initialTasa}
-              initialManadaGroupId={manadaDeepLinkId}
-              onInitialManadaHandled={() => {
-                setManadaDeepLinkId(null);
+              initialCirculoGroupId={circuloDeepLinkId}
+              onInitialCirculoHandled={() => {
+                setCirculoDeepLinkId(null);
                 if (typeof window !== 'undefined') {
                   const url = new URL(window.location.href);
-                  url.searchParams.delete('manada');
+                  url.searchParams.delete('circulo');
                   window.history.replaceState({}, '', url.toString());
                 }
               }}
             />
           ) : (
-            <PasesMode
+            <ReservasMode
               onOpenWallet={() => setIsWalletOpen(true)}
-              onExploreRadar={() => navigateMode('radar')}
+              onExploreExplorar={() => navigateMode('explorar')}
               tasa={initialTasa}
             />
           )}
@@ -551,21 +551,21 @@ export default function AuraGameShell({
         onClose={() => setCelebratedReservation(null)}
         onViewPases={() => {
           setCelebratedReservation(null);
-          setActiveMode('pases');
+          setActiveMode('reservas');
         }}
       />
 
-      {/* 8. EL MEGÁFONO Y NOTIFICACIONES DE LISTA DE ESPERA */}
-      <MegaphoneGlobalListener />
-      <MegaphoneFloatingCapsule hasActiveReservation={!!activeReservation && !selectedProduct} />
-      <MegaphoneRadarPanel bcvRate={initialTasa} />
-      <ManadaUnlockedListener
+      {/* 8. EL ENCARGO Y NOTIFICACIONES DE LISTA DE ESPERA */}
+      <EncargoGlobalListener />
+      <EncargoFloatingCapsule hasActiveReservation={!!activeReservation && !selectedProduct} />
+      <EncargoPanel bcvRate={initialTasa} />
+      <CirculoUnlockedListener
         stores={storesList}
         tasa={initialTasa}
-        onGoToPases={() => setActiveMode('pases')}
-        onOpenManada={(groupId) => {
-          setManadaDeepLinkId(groupId);
-          setActiveMode('manadas');
+        onGoToPases={() => setActiveMode('reservas')}
+        onOpenCirculo={(groupId) => {
+          setCirculoDeepLinkId(groupId);
+          setActiveMode('circulos');
         }}
       />
       <WaitlistNotificationListener
@@ -578,7 +578,7 @@ export default function AuraGameShell({
             );
             return yaExiste ? prev : [productoRepuesto, ...prev];
           });
-          setActiveMode('radar');
+          setActiveMode('explorar');
           setSelectedProduct(productoRepuesto);
         }}
       />

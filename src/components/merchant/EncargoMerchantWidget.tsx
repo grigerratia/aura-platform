@@ -3,12 +3,12 @@
 import { useFeedback } from '@/components/ui/FeedbackProvider';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
-import { Store, MegaphoneRequest } from '@/types';
-import { fetchOpenRequestsForStore, submitMegaphoneQuote } from '@/lib/megaphone';
+import { Store, EncargoRequest } from '@/types';
+import { fetchOpenRequestsForStore, submitEncargoQuote } from '@/lib/encargo';
 import { useGameSound } from '@/hooks/useGameSound';
-import './MegaphoneMerchantWidget.css';
+import './EncargoMerchantWidget.css';
 import {
-  Megaphone,
+  MessageSquarePlus as EncargoIcon,
   Radio,
   Clock,
   Send,
@@ -29,23 +29,23 @@ import {
   ArrowRight,
 } from 'lucide-react';
 
-interface MegaphoneMerchantWidgetProps {
+interface EncargoMerchantWidgetProps {
   store: Store;
   bcvRate?: number;
   onQuoteSubmitted?: (productId?: string) => void;
   onNavigateToReservations?: (pin?: string) => void;
 }
 
-export default function MegaphoneMerchantWidget({
+export default function EncargoMerchantWidget({
   store,
   bcvRate = 1,
   onQuoteSubmitted,
   onNavigateToReservations,
-}: MegaphoneMerchantWidgetProps) {
+}: EncargoMerchantWidgetProps) {
   const { toast } = useFeedback();
   const { playTap, playAlertChime, playUnlockSuccess } = useGameSound();
 
-  const [requests, setRequests] = useState<(MegaphoneRequest & { alreadyQuoted?: boolean })[]>([]);
+  const [requests, setRequests] = useState<(EncargoRequest & { alreadyQuoted?: boolean })[]>([]);
   const [acceptedQuotes, setAcceptedQuotes] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -69,7 +69,7 @@ export default function MegaphoneMerchantWidget({
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
 
   // Estado de cuota
-  const quotaUsed = store.megaphone_quota_used ?? 0;
+  const quotaUsed = store.encargo_quota_used ?? 0;
   const isBasicPlan = !store.plan_tier || store.plan_tier === 'VITRINA_20';
   const isUnlimited = store.plan_tier === 'ACELERADOR_45' || store.plan_tier === 'DOMINIO_80';
 
@@ -80,7 +80,7 @@ export default function MegaphoneMerchantWidget({
       const openList = await fetchOpenRequestsForStore(store.id, store.category);
       setRequests(openList);
     } catch (err) {
-      console.warn('Error cargando solicitudes de Megáfono:', err);
+      console.warn('Error cargando solicitudes de Encargo:', err);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -92,7 +92,7 @@ export default function MegaphoneMerchantWidget({
     if (!store.id) return;
     try {
       const { data } = await supabase
-        .from('megaphone_quotes')
+        .from('encargo_quotes')
         .select('*')
         .eq('store_id', store.id)
         .eq('status', 'ACCEPTED_BY_BUYER')
@@ -102,7 +102,7 @@ export default function MegaphoneMerchantWidget({
       if (data && data.length > 0) {
         const reqIds = data.map((d: any) => d.request_id);
         const { data: reqs } = await supabase
-          .from('megaphone_requests')
+          .from('encargo_requests')
           .select('id, query_text')
           .in('id', reqIds);
 
@@ -150,7 +150,7 @@ export default function MegaphoneMerchantWidget({
     }
   }, [store.id]);
 
-  // Validar y entregar directamente desde El Megáfono
+  // Validar y entregar directamente desde El Encargo
   const handleDirectValidate = async (quote: any) => {
     setValidatingQuoteId(quote.id);
     playTap();
@@ -175,9 +175,9 @@ export default function MegaphoneMerchantWidget({
 
       // 2. Actualizar estado de la cotización para archivarla
       try {
-        await supabase.from('megaphone_quotes').update({ status: 'COMPLETED' }).eq('id', quote.id);
+        await supabase.from('encargo_quotes').update({ status: 'COMPLETED' }).eq('id', quote.id);
       } catch {
-        await supabase.from('megaphone_quotes').update({ status: 'REJECTED' }).eq('id', quote.id);
+        await supabase.from('encargo_quotes').update({ status: 'REJECTED' }).eq('id', quote.id);
       }
 
       // 3. Disparar evento para clientes en vivo
@@ -202,9 +202,9 @@ export default function MegaphoneMerchantWidget({
     playTap();
     try {
       try {
-        await supabase.from('megaphone_quotes').update({ status: 'REJECTED' }).eq('id', quoteId);
+        await supabase.from('encargo_quotes').update({ status: 'REJECTED' }).eq('id', quoteId);
       } catch {
-        await supabase.from('megaphone_quotes').update({ status: 'CANCELLED' }).eq('id', quoteId);
+        await supabase.from('encargo_quotes').update({ status: 'CANCELLED' }).eq('id', quoteId);
       }
       setAcceptedQuotes((prev) => prev.filter((q) => q.id !== quoteId));
       setSuccessMessage('✓ Cotización archivada.');
@@ -218,22 +218,22 @@ export default function MegaphoneMerchantWidget({
     loadAcceptedQuotes();
   }, [loadRequests, loadAcceptedQuotes]);
 
-  // 2. Suscripción Realtime en Supabase a la tabla megaphone_requests y megaphone_quotes
+  // 2. Suscripción Realtime en Supabase a la tabla encargo_requests y encargo_quotes
   useEffect(() => {
     if (!store.id) return;
 
     const channel = supabase
-      .channel(`megaphone_merchant_live_${store.id}`)
+      .channel(`encargo_merchant_live_${store.id}`)
       .on(
         'postgres_changes',
         {
           event: '*',
           schema: 'public',
-          table: 'megaphone_requests',
+          table: 'encargo_requests',
         },
         (payload) => {
           if (payload.eventType === 'INSERT') {
-            const newReq = payload.new as MegaphoneRequest;
+            const newReq = payload.new as EncargoRequest;
             if (newReq.status === 'OPEN') {
               playAlertChime();
             }
@@ -246,7 +246,7 @@ export default function MegaphoneMerchantWidget({
         {
           event: '*',
           schema: 'public',
-          table: 'megaphone_quotes',
+          table: 'encargo_quotes',
           filter: `store_id=eq.${store.id}`,
         },
         (payload) => {
@@ -292,7 +292,7 @@ export default function MegaphoneMerchantWidget({
     setUploadingImage(true);
     try {
       const ext = file.name.split('.').pop() || 'jpg';
-      const cleanPath = `megaphone/${store.id}/${Date.now()}.${ext}`;
+      const cleanPath = `encargo/${store.id}/${Date.now()}.${ext}`;
 
       const { data, error } = await supabase.storage
         .from('product-images')
@@ -350,7 +350,7 @@ export default function MegaphoneMerchantWidget({
     playTap();
 
     try {
-      const res = await submitMegaphoneQuote({
+      const res = await submitEncargoQuote({
         requestId,
         storeId: store.id,
         priceUsd: priceNum,
@@ -401,10 +401,10 @@ export default function MegaphoneMerchantWidget({
       <div className="aura-mega-head">
         <div className="aura-mega-head__left">
           <div className="aura-mega-head__icon">
-            <Megaphone size={16} />
+            <EncargoIcon size={16} />
           </div>
           <div className="aura-mega-head__title-row">
-            <h4 className="aura-mega-head__title">El Megáfono</h4>
+            <h4 className="aura-mega-head__title">El Encargo</h4>
             <span className="aura-mega-pill aura-mega-pill--emerald">
               {activeCount} {activeCount === 1 ? 'solicitud' : 'solicitudes'}
             </span>
@@ -563,7 +563,7 @@ export default function MegaphoneMerchantWidget({
         </div>
       ) : requests.length === 0 ? (
         <div className="aura-mega-empty">
-          <Megaphone size={22} />
+          <EncargoIcon size={22} />
           <span>No hay solicitudes pendientes.</span>
         </div>
       ) : (
@@ -799,14 +799,14 @@ export default function MegaphoneMerchantWidget({
                 <span className="aura-mega-pill aura-mega-pill--amber">$45/mes</span>
               </div>
               <p className="aura-mega-modal__desc">
-                Desbloquea respuestas ilimitadas en El Megáfono sin el tope mensual de 5 cotizaciones.
+                Desbloquea respuestas ilimitadas en El Encargo sin el tope mensual de 5 cotizaciones.
               </p>
             </div>
 
             <div className="aura-mega-perks">
               <div className="aura-mega-perk">
                 <Check size={14} className="aura-mega-emerald" />
-                <span>Respuestas ilimitadas en Radar</span>
+                <span>Respuestas ilimitadas en Explorar</span>
               </div>
               <div className="aura-mega-perk">
                 <Check size={14} className="aura-mega-emerald" />
@@ -824,7 +824,7 @@ export default function MegaphoneMerchantWidget({
 
             <a
               href={`https://wa.me/${(process.env.NEXT_PUBLIC_AURA_SUPPORT_WHATSAPP || '584140857379').replace(/\D/g, '')}?text=${encodeURIComponent(
-                `Hola equipo Aura, soy de la vitrina "${store.name}". Quiero subir al Plan Acelerador ($45/mes) para tener cotizaciones ilimitadas en El Megáfono.`
+                `Hola equipo Aura, soy de la vitrina "${store.name}". Quiero subir al Plan Acelerador ($45/mes) para tener cotizaciones ilimitadas en El Encargo.`
               )}`}
               target="_blank"
               rel="noopener noreferrer"

@@ -200,7 +200,7 @@ export default function PurchaseCelebrationModal({
           <div className="ui-mstack ui-mstack--sm">
             <button type="button" onClick={handleGoToPases} className="ui-btn ui-btn--celestial">
               <Ticket size={15} />
-              <span>Ver Mis Pases</span>
+              <span>Ver Reservas</span>
             </button>
             <button type="button" onClick={handleClose} className="ui-btn ui-btn--soft">
               Seguir explorando

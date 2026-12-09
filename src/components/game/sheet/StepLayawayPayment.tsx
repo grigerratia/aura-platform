@@ -275,7 +275,7 @@ export default function StepLayawayPayment({
           )}
 
           <p className="aura-step__subtitle" style={{ textAlign: 'center', margin: 0 }}>
-            Completa tu pago en SPIDI (Pago Móvil, Débito Inmediato o Cripto). Tu pase se activará automáticamente al confirmar.
+            Completa tu pago en SPIDI (Pago Móvil, Débito Inmediato o Cripto). Tu reserva se activará automáticamente al confirmar.
           </p>
 
           <a

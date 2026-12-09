@@ -997,10 +997,10 @@ export default function BusinessRegisterPage() {
                   <p className="font-bold text-[#2f3740]">Condiciones comerciales de Aura</p>
                   <ul className="space-y-1 text-[11px] text-[#6c7682] list-disc pl-4">
                     <li>
-                      <strong className="text-[#2f3740]">Compras en Manada (Mayorista):</strong> tu tienda fija el precio al mayor y cobra el <strong className="text-[#1b7369]">100% directo en caja</strong>. Aura suma un <strong className="text-[#2f3740]">3% de tarifa de servicio</strong> (mín. $0.50 USD) asumido por cada comprador al desbloquear su PIN.
+                      <strong className="text-[#2f3740]">Compras en Círculo (Mayorista):</strong> tu tienda fija el precio al mayor y cobra el <strong className="text-[#1b7369]">100% directo en caja</strong>. Aura suma un <strong className="text-[#2f3740]">3% de tarifa de servicio</strong> (mín. $0.50 USD) asumido por cada comprador al desbloquear su PIN.
                     </li>
                     <li>
-                      <strong className="text-[#2f3740]">Reservas y apartados en Radar:</strong> se rigen por el precio publicado y los comprobantes validados en Mostrador.
+                      <strong className="text-[#2f3740]">Reservas y apartados en Explorar:</strong> se rigen por el precio publicado y los comprobantes validados en Mostrador.
                     </li>
                   </ul>
                   <label className="flex items-start gap-2.5 pt-2 cursor-pointer text-[11px] text-[#2f3740]">
@@ -1009,7 +1009,7 @@ export default function BusinessRegisterPage() {
                       required
                       className="mt-0.5 w-4 h-4 accent-emerald-500 cursor-pointer shrink-0"
                     />
-                    <span>He leído y acepto las condiciones de operación y el esquema de tarifa al comprador en Manadas (+3%).</span>
+                    <span>He leído y acepto las condiciones de operación y el esquema de tarifa al comprador en Circulos (+3%).</span>
                   </label>
                 </div>
               </div>

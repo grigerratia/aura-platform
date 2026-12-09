@@ -83,19 +83,19 @@
   transform: scale(1.08);
 }
 
-.aura-dock__btn--radar.aura-dock__btn--active {
+.aura-dock__btn--explorar.aura-dock__btn--active {
   color: var(--aura-sky);
 }
 
-.aura-dock__btn--relampago.aura-dock__btn--active {
+.aura-dock__btn--rebajas.aura-dock__btn--active {
   color: var(--aura-sun);
 }
 
-.aura-dock__btn--manadas.aura-dock__btn--active {
+.aura-dock__btn--circulos.aura-dock__btn--active {
   color: var(--aura-aurora);
 }
 
-.aura-dock__btn--pases.aura-dock__btn--active {
+.aura-dock__btn--reservas.aura-dock__btn--active {
   color: var(--aura-sky-ink);
 }
 
@@ -242,22 +242,22 @@
   transform: scale(1.06);
 }
 
-.aura-portal__card--radar .aura-portal__icon {
+.aura-portal__card--explorar .aura-portal__icon {
   background: var(--aura-sky-soft);
   color: var(--aura-sky);
 }
 
-.aura-portal__card--relampago .aura-portal__icon {
+.aura-portal__card--rebajas .aura-portal__icon {
   background: var(--aura-sun-soft);
   color: var(--aura-sun);
 }
 
-.aura-portal__card--manadas .aura-portal__icon {
+.aura-portal__card--circulos .aura-portal__icon {
   background: var(--aura-aurora-soft);
   color: var(--aura-aurora);
 }
 
-.aura-portal__card--pases .aura-portal__icon {
+.aura-portal__card--reservas .aura-portal__icon {
   background: var(--aura-gradient-soft);
   color: var(--aura-sky-ink);
 }

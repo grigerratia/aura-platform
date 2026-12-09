@@ -2,16 +2,16 @@
 
 import { useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { useMegaphoneStore } from '@/store/useMegaphoneStore';
+import { useEncargoStore } from '@/store/useEncargoStore';
 import { useGameSound } from '@/hooks/useGameSound';
-import { Megaphone, Sparkles, ChevronRight, X, Loader2, CheckCircle2 } from 'lucide-react';
+import { MessageSquarePlus as EncargoIcon, Sparkles, ChevronRight, X, Loader2, CheckCircle2 } from 'lucide-react';
 import { useFeedback } from '@/components/ui/FeedbackProvider';
 
 interface Props {
   hasActiveReservation?: boolean;
 }
 
-export default function MegaphoneFloatingCapsule({ hasActiveReservation = false }: Props) {
+export default function EncargoFloatingCapsule({ hasActiveReservation = false }: Props) {
   const { confirm } = useFeedback();
   const { playTap, playSweep } = useGameSound();
   const {
@@ -19,18 +19,18 @@ export default function MegaphoneFloatingCapsule({ hasActiveReservation = false 
     quotes,
     isPanelOpen,
     setIsPanelOpen,
-    clearActiveMegaphone,
+    clearActiveEncargo,
     step,
     winnerReservation,
-  } = useMegaphoneStore();
+  } = useEncargoStore();
 
   useEffect(() => {
     const handleTicketFinished = () => {
-      clearActiveMegaphone();
+      clearActiveEncargo();
     };
     window.addEventListener('aura_ticket_completed', handleTicketFinished);
     return () => window.removeEventListener('aura_ticket_completed', handleTicketFinished);
-  }, [clearActiveMegaphone]);
+  }, [clearActiveEncargo]);
 
   if (!activeRequest || isPanelOpen) return null;
 
@@ -54,13 +54,13 @@ export default function MegaphoneFloatingCapsule({ hasActiveReservation = false 
       >
         <div className="aura-capsule__left">
           <div className="aura-capsule__icon">
-            <Megaphone size={16} />
+            <EncargoIcon size={16} />
             {quoteCount > 0 && <span className="aura-capsule__dot" />}
           </div>
           <div className="aura-capsule__info">
             <div className="aura-capsule__row">
               <span className="aura-capsule__query">{activeRequest.query_text}</span>
-              <span className="aura-capsule__tag">{isWinner ? 'Listo' : 'Megáfono'}</span>
+              <span className="aura-capsule__tag">{isWinner ? 'Listo' : 'Encargo'}</span>
             </div>
             {isWinner ? (
               <span className="aura-capsule__status">
@@ -93,12 +93,12 @@ export default function MegaphoneFloatingCapsule({ hasActiveReservation = false 
               if (
                 await confirm({
                   title: 'Cerrar búsqueda',
-                  message: '¿Descartar esta búsqueda del Megáfono?',
+                  message: '¿Descartar esta búsqueda del Encargo?',
                   confirmText: 'Cerrar',
                   danger: true,
                 })
               ) {
-                clearActiveMegaphone();
+                clearActiveEncargo();
               }
             }}
             aria-label="Cerrar"

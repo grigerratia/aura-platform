@@ -40,7 +40,7 @@ export default function StepStockConfirmed({
             {stockConfirmationType === 'yellow' ? 'Últimas unidades disponibles' : 'Disponible para retirar'}
           </h4>
           <p className="aura-alert__desc">
-            {storeName} · Elige cómo concretar tu compra. Los datos exactos de contacto aparecen al confirmar tu pase.
+            {storeName} · Elige cómo concretar tu compra. Los datos exactos de contacto aparecen al confirmar tu reserva.
           </p>
         </div>
       </div>

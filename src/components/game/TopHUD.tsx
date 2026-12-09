@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { purgeClientUserCache } from '@/lib/clientAuth';
-import { useMegaphoneStore } from '@/store/useMegaphoneStore';
+import { useEncargoStore } from '@/store/useEncargoStore';
 import { useReservations } from '@/store/useReservations';
 import { AURA_LEVELS, resolveAuraLevel } from '@/lib/auraPoints';
 import { useGameSound } from '@/hooks/useGameSound';
@@ -201,7 +201,7 @@ export default function TopHUD({
     setSaldoBilletera(0);
     purgeClientUserCache();
     useReservations.getState().clearActiveReservation();
-    useMegaphoneStore.getState().clearActiveMegaphone();
+    useEncargoStore.getState().clearActiveEncargo();
     try {
       await supabase.auth.signOut();
     } catch (err) {

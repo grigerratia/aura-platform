@@ -15,7 +15,7 @@ import {
 interface OperationRow {
   id: string;
   pin: string;
-  channel: 'spidi' | 'manada' | 'free_3h';
+  channel: 'spidi' | 'circulo' | 'free_3h';
   paymentType: string;
   productName: string;
   storeName: string;
@@ -38,7 +38,7 @@ export default function TabPayments({ onRefresh }: { onRefresh?: () => void }) {
   const [operations, setOperations] = useState<OperationRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [channelFilter, setChannelFilter] = useState<'all' | 'spidi' | 'free_3h' | 'manada'>('all');
+  const [channelFilter, setChannelFilter] = useState<'all' | 'spidi' | 'free_3h' | 'circulo'>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | 'completed' | 'active' | 'cancelled'>('all');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -163,7 +163,7 @@ export default function TabPayments({ onRefresh }: { onRefresh?: () => void }) {
 
   const channelLabel = (c: OperationRow['channel']) => {
     if (c === 'spidi') return 'SPIDI';
-    if (c === 'manada') return 'Manada';
+    if (c === 'circulo') return 'Círculo';
     return 'Retiro 3h';
   };
 
@@ -246,7 +246,7 @@ export default function TabPayments({ onRefresh }: { onRefresh?: () => void }) {
                 ['all', 'Todas'],
                 ['spidi', 'SPIDI'],
                 ['free_3h', 'Retiro 3h'],
-                ['manada', 'Manadas'],
+                ['circulo', 'Circulos'],
               ] as const).map(([key, label]) => (
                 <button
                   key={key}
@@ -325,7 +325,7 @@ export default function TabPayments({ onRefresh }: { onRefresh?: () => void }) {
                           className={`aura-settings__tag ${
                             op.channel === 'spidi'
                               ? 'aura-settings__tag--ok'
-                              : op.channel === 'manada'
+                              : op.channel === 'circulo'
                               ? 'aura-settings__tag--warn'
                               : 'aura-settings__tag--muted'
                           }`}

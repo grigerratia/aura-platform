@@ -310,7 +310,7 @@ export async function settleSession(
     };
     if (transactionUrl) updateAuraPayload.spidi_transaction_url = transactionUrl;
 
-    if (resMeta?.aura_fee_mode === 'manadas') {
+    if (resMeta?.aura_fee_mode === 'circulos') {
       updateAuraPayload.status = 'confirmed';
       updateAuraPayload.current_step = 'OPTION_A_TICKET';
     }

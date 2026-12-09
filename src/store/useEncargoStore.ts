@@ -1,9 +1,9 @@
 import { create } from 'zustand';
-import { MegaphoneRequest, MegaphoneQuote, Store } from '@/types';
+import { EncargoRequest, EncargoQuote, Store } from '@/types';
 
-interface MegaphoneState {
-  activeRequest: MegaphoneRequest | null;
-  quotes: MegaphoneQuote[];
+interface EncargoState {
+  activeRequest: EncargoRequest | null;
+  quotes: EncargoQuote[];
   isPanelOpen: boolean;
   step: 'EMIT' | 'SCANNING' | 'WINNER_REVEALED';
   hasUnreadQuotes: boolean;
@@ -13,26 +13,26 @@ interface MegaphoneState {
   initialCategory: string;
 
   // Actions
-  setActiveRequest: (req: MegaphoneRequest | null) => void;
-  setQuotes: (quotes: MegaphoneQuote[]) => void;
+  setActiveRequest: (req: EncargoRequest | null) => void;
+  setQuotes: (quotes: EncargoQuote[]) => void;
   setIsPanelOpen: (isOpen: boolean) => void;
   setStep: (step: 'EMIT' | 'SCANNING' | 'WINNER_REVEALED') => void;
   setWinner: (store: Partial<Store>, reservation: any) => void;
   setHasUnreadQuotes: (hasUnread: boolean) => void;
-  openMegaphoneWithQuery: (query?: string, category?: string) => void;
-  clearActiveMegaphone: () => void;
+  openEncargoWithQuery: (query?: string, category?: string) => void;
+  clearActiveEncargo: () => void;
 }
 
-const STORAGE_REQUEST_KEY = 'aura_active_megaphone_request';
-const STORAGE_WINNER_KEY = 'aura_active_megaphone_winner';
+const STORAGE_REQUEST_KEY = 'aura_active_encargo_request';
+const STORAGE_WINNER_KEY = 'aura_active_encargo_winner';
 
 // Helper para restaurar solicitud activa de localStorage
-const loadInitialRequest = (): MegaphoneRequest | null => {
+const loadInitialRequest = (): EncargoRequest | null => {
   if (typeof window === 'undefined') return null;
   try {
     const raw = localStorage.getItem(STORAGE_REQUEST_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as MegaphoneRequest;
+    const parsed = JSON.parse(raw) as EncargoRequest;
 
     // Verificar si expiró (30 min)
     if (!parsed.expires_at || new Date(parsed.expires_at).getTime() < Date.now()) {
@@ -67,7 +67,7 @@ const loadInitialWinner = (): { store: Partial<Store>; reservation: any } | null
 const initialReq = loadInitialRequest();
 const initialWinner = loadInitialWinner();
 
-export const useMegaphoneStore = create<MegaphoneState>((set) => ({
+export const useEncargoStore = create<EncargoState>((set) => ({
   activeRequest: initialReq,
   quotes: [],
   isPanelOpen: false,
@@ -78,7 +78,7 @@ export const useMegaphoneStore = create<MegaphoneState>((set) => ({
   initialQuery: initialReq?.query_text || '',
   initialCategory: initialReq?.category_id || 'moda',
 
-  setActiveRequest: (req: MegaphoneRequest | null) => {
+  setActiveRequest: (req: EncargoRequest | null) => {
     if (typeof window !== 'undefined') {
       if (req) {
         localStorage.setItem(STORAGE_REQUEST_KEY, JSON.stringify(req));
@@ -95,7 +95,7 @@ export const useMegaphoneStore = create<MegaphoneState>((set) => ({
     });
   },
 
-  setQuotes: (quotes: MegaphoneQuote[]) => {
+  setQuotes: (quotes: EncargoQuote[]) => {
     set((state) => {
       // Si llegan nuevas cotizaciones y el panel está cerrado, marcar no leído
       const isNewArrival = quotes.length > state.quotes.length && !state.isPanelOpen;
@@ -133,7 +133,7 @@ export const useMegaphoneStore = create<MegaphoneState>((set) => ({
 
   setHasUnreadQuotes: (hasUnread: boolean) => set({ hasUnreadQuotes: hasUnread }),
 
-  openMegaphoneWithQuery: (query?: string, category?: string) => {
+  openEncargoWithQuery: (query?: string, category?: string) => {
     set((state) => ({
       isPanelOpen: true,
       initialQuery: query || state.initialQuery,
@@ -147,7 +147,7 @@ export const useMegaphoneStore = create<MegaphoneState>((set) => ({
     }));
   },
 
-  clearActiveMegaphone: () => {
+  clearActiveEncargo: () => {
     if (typeof window !== 'undefined') {
       localStorage.removeItem(STORAGE_REQUEST_KEY);
       localStorage.removeItem(STORAGE_WINNER_KEY);

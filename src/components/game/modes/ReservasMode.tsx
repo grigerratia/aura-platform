@@ -29,15 +29,15 @@ import {
 import { LogIn as AuraLogInIcon, UserPlus as AuraUserPlusIcon } from 'lucide-react';
 import QRCodeView from '@/components/QRCodeView';
 import { useFeedback } from '@/components/ui/FeedbackProvider';
-import './PasesMode.css';
+import './ReservasMode.css';
 
 interface Props {
   onOpenWallet: () => void;
-  onExploreRadar: () => void;
+  onExploreExplorar: () => void;
   tasa?: number;
 }
 
-export default function PasesMode({ onOpenWallet, onExploreRadar, tasa = 0 }: Props) {
+export default function ReservasMode({ onOpenWallet, onExploreExplorar, tasa = 0 }: Props) {
   const { toast, confirm } = useFeedback();
   const { removeActiveReservation, activeReservations: storeActiveReservations } = useReservations();
   const { playTap } = useGameSound();
@@ -126,7 +126,7 @@ export default function PasesMode({ onOpenWallet, onExploreRadar, tasa = 0 }: Pr
           localStorage.setItem('aura_completed_tickets', JSON.stringify(cleanCompleted.slice(0, 25)));
         }
 
-        // 2. Pases activos del usuario (con datos de producto y tienda, más fallback limpio)
+        // 2. Reservas activas del usuario (con datos de producto y tienda, más fallback limpio)
         const ACTIVE_STATUSES = [
           'pending',
           'pendiente',
@@ -265,7 +265,7 @@ export default function PasesMode({ onOpenWallet, onExploreRadar, tasa = 0 }: Pr
 
         if (dbActive) {
           dbActive.forEach((r: any) => {
-            if (r.aura_fee_mode === 'manadas' && Number(r.unlock_fee_usd || 0) > 0 && r.aura_fee_status !== 'paid') return;
+            if (r.aura_fee_mode === 'circulos' && Number(r.unlock_fee_usd || 0) > 0 && r.aura_fee_status !== 'paid') return;
             if (r.expires_at && new Date(r.expires_at).getTime() <= nowMs) return;
             const pinKey = String(r.pin_code || r.pin || r.id || '');
             if (!pinKey) return;
@@ -315,7 +315,7 @@ export default function PasesMode({ onOpenWallet, onExploreRadar, tasa = 0 }: Pr
         return;
       }
 
-      // Sin sesión: no exponer pases locales ni datos del usuario anterior
+      // Sin sesión: no exponer reservas locales ni datos del usuario anterior
       setActiveList([]);
       setCompletedTickets([]);
       setTrustScore(0);
@@ -541,18 +541,18 @@ export default function PasesMode({ onOpenWallet, onExploreRadar, tasa = 0 }: Pr
 
   if (authChecked && !currentUserId) {
     return (
-      <div className="aura-pases">
+      <div className="aura-reservas">
         <header className="aura-pases__head">
           <div className="aura-pases__heading">
             <span className="aura-pases__icon-badge" aria-hidden="true">
               <Ticket size={16} />
             </span>
-            <h2 className="aura-pases__title">Mis Pases</h2>
+            <h2 className="aura-pases__title">Reservas</h2>
           </div>
         </header>
 
         <section
-          className="aura-pases-card"
+          className="aura-reservas-card"
           style={{
             display: 'flex',
             flexDirection: 'column',
@@ -567,7 +567,7 @@ export default function PasesMode({ onOpenWallet, onExploreRadar, tasa = 0 }: Pr
           </span>
           <div>
             <h3 style={{ margin: '0 0 6px', fontSize: '1.05rem', fontWeight: 700 }}>
-              Inicia sesión para ver tus pases
+              Inicia sesión para ver tus reservas
             </h3>
             <p style={{ margin: 0, fontSize: '0.88rem', opacity: 0.78, maxWidth: 340 }}>
               Aquí aparecerán tus apartados activos, historial de compras, Puntos Aura y saldo de Billetera.
@@ -597,14 +597,14 @@ export default function PasesMode({ onOpenWallet, onExploreRadar, tasa = 0 }: Pr
   }
 
   return (
-    <div className="aura-pases">
+    <div className="aura-reservas">
       {/* 1. Encabezado */}
       <header className="aura-pases__head">
         <div className="aura-pases__heading">
           <span className="aura-pases__icon-badge" aria-hidden="true">
             <Ticket size={16} />
           </span>
-          <h2 className="aura-pases__title">Mis Pases</h2>
+          <h2 className="aura-pases__title">Reservas</h2>
           {activeList.length > 0 && (
             <span className="aura-pases__count">{activeList.length}</span>
           )}
@@ -627,9 +627,9 @@ export default function PasesMode({ onOpenWallet, onExploreRadar, tasa = 0 }: Pr
         </button>
       </header>
 
-      {/* 2. Pases activos o estado vacío */}
+      {/* 2. Reservas activas o estado vacío */}
       {activeList.length > 0 ? (
-        <div className="aura-pases-list">
+        <div className="aura-reservas-list">
           {activeList.map((pass) => {
             const targetPin = pass.pin_code || pass.pin || '0000';
             const priceUsd = Number(pass.price_usd || pass.total_price || 0);
@@ -641,7 +641,7 @@ export default function PasesMode({ onOpenWallet, onExploreRadar, tasa = 0 }: Pr
                 ? Number((priceUsd * tasaRef).toFixed(2))
                 : 0;
 
-            const isManada = pass.aura_fee_mode === 'manadas';
+            const isCirculo = pass.aura_fee_mode === 'circulos';
             const isStorePaidViaSpidi =
               pass.spidi_split_status === 'paid' ||
               pass.spidi_split_status === 'accredited' ||
@@ -675,18 +675,18 @@ export default function PasesMode({ onOpenWallet, onExploreRadar, tasa = 0 }: Pr
               pass.status === 'PENDING_STOCK_CHECK';
 
             const statusBadge = isTrueReadyTicket
-              ? isManada
-                ? { cls: 'aura-pass__status--violet', label: 'Manada · 24h' }
+              ? isCirculo
+                ? { cls: 'aura-resv__status--violet', label: 'Círculo · 24h' }
                 : pass.payment_type === 'apartado_7d'
-                ? { cls: 'aura-pass__status--indigo', label: 'Apartado · 7 días' }
-                : { cls: 'aura-pass__status--emerald', label: 'Listo · 3h' }
+                ? { cls: 'aura-resv__status--indigo', label: 'Apartado · 7 días' }
+                : { cls: 'aura-resv__status--emerald', label: 'Listo · 3h' }
               : isApartadoPendingPayment
-              ? { cls: 'aura-pass__status--indigo', label: 'Pago pendiente' }
+              ? { cls: 'aura-resv__status--indigo', label: 'Pago pendiente' }
               : isStockConfirmedWaitingChoice
-              ? { cls: 'aura-pass__status--emerald', label: 'Stock confirmado' }
+              ? { cls: 'aura-resv__status--emerald', label: 'Stock confirmado' }
               : isWaitingStock
-              ? { cls: 'aura-pass__status--amber', label: 'Verificando stock' }
-              : { cls: 'aura-pass__status--neutral', label: 'Activa' };
+              ? { cls: 'aura-resv__status--amber', label: 'Verificando stock' }
+              : { cls: 'aura-resv__status--neutral', label: 'Activa' };
 
             const handleResume = () => {
               playTap();
@@ -707,42 +707,42 @@ export default function PasesMode({ onOpenWallet, onExploreRadar, tasa = 0 }: Pr
             };
 
             return (
-              <article key={pass.id || targetPin} className="aura-pases-card">
-                <div className="aura-pass__top">
-                  <span className={`aura-pass__status ${statusBadge.cls}`}>
-                    <span className="aura-pass__dot" />
+              <article key={pass.id || targetPin} className="aura-reservas-card">
+                <div className="aura-resv__top">
+                  <span className={`aura-resv__status ${statusBadge.cls}`}>
+                    <span className="aura-resv__dot" />
                     {statusBadge.label}
                   </span>
-                  <span className="aura-pass__pin-chip">#{targetPin}</span>
+                  <span className="aura-resv__pin-chip">#{targetPin}</span>
                 </div>
 
-                <div className="aura-pass__product">
-                  <div className="aura-pass__thumb">
+                <div className="aura-resv__product">
+                  <div className="aura-resv__thumb">
                     {pass.product_image ? (
                       <img src={pass.product_image} alt={pass.product_name} />
                     ) : (
-                      <span className="aura-pass__thumb-fallback">Aura</span>
+                      <span className="aura-resv__thumb-fallback">Aura</span>
                     )}
                   </div>
 
-                  <div className="aura-pass__meta">
-                    <h3 className="aura-pass__name">{pass.product_name}</h3>
-                    <div className="aura-pass__store">
+                  <div className="aura-resv__meta">
+                    <h3 className="aura-resv__name">{pass.product_name}</h3>
+                    <div className="aura-resv__store">
                       <Store size={12} className="aura-text-emerald" />
                       <span>{pass.store_name}</span>
                     </div>
                     {isTrueReadyTicket && pass.store_address && (
-                      <div className="aura-pass__addr">
+                      <div className="aura-resv__addr">
                         <MapPin size={10} />
                         <span>{pass.store_address}</span>
                       </div>
                     )}
                   </div>
 
-                  <div className="aura-pass__price">
-                    <span className="aura-pass__usd">${priceUsd.toFixed(2)}</span>
+                  <div className="aura-resv__price">
+                    <span className="aura-resv__usd">${priceUsd.toFixed(2)}</span>
                     {priceVes > 0 && (
-                      <span className="aura-pass__ves">{formatVes(priceVes)}</span>
+                      <span className="aura-resv__ves">{formatVes(priceVes)}</span>
                     )}
                   </div>
                 </div>
@@ -752,7 +752,7 @@ export default function PasesMode({ onOpenWallet, onExploreRadar, tasa = 0 }: Pr
                     href={pass.spidi_transaction_url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="aura-pass__resume"
+                    className="aura-resv__resume"
                     style={{ textDecoration: 'none', marginBottom: 8 }}
                   >
                     <ExternalLink size={13} />
@@ -761,16 +761,16 @@ export default function PasesMode({ onOpenWallet, onExploreRadar, tasa = 0 }: Pr
                 )}
 
                 {isTrueReadyTicket && (
-                  <div className="aura-pass__qr-box">
+                  <div className="aura-resv__qr-box">
                     <QRCodeView value={targetPin} size={124} />
                     <div>
-                      <span className="aura-pass__pin-label">PIN en mostrador</span>
-                      <span className="aura-pass__pin-big">#{targetPin}</span>
+                      <span className="aura-resv__pin-label">PIN en mostrador</span>
+                      <span className="aura-resv__pin-big">#{targetPin}</span>
                     </div>
-                    <div className="aura-pass__expiry">
+                    <div className="aura-resv__expiry">
                       <Clock size={12} className="aura-text-amber" />
                       <span>
-                        {isManada
+                        {isCirculo
                           ? 'Válido 24h en mostrador'
                           : pass.payment_type === 'apartado_7d'
                           ? 'Guardado 7 días en depósito'
@@ -781,17 +781,17 @@ export default function PasesMode({ onOpenWallet, onExploreRadar, tasa = 0 }: Pr
                 )}
 
                 {isStockConfirmedWaitingChoice && (
-                  <div className="aura-pass__action-box aura-pass__action-box--emerald">
+                  <div className="aura-resv__action-box aura-resv__action-box--emerald">
                     <div>
-                      <h4 className="aura-pass__action-title">Stock confirmado en tienda</h4>
-                      <p className="aura-pass__action-desc">
+                      <h4 className="aura-resv__action-title">Stock confirmado en tienda</h4>
+                      <p className="aura-resv__action-desc">
                         Elige retiro hoy gratis (3h) o apartado por 7 días.
                       </p>
                     </div>
                     <button
                       type="button"
                       onClick={handleResume}
-                      className="aura-pases-btn aura-pases-btn--primary aura-pases-btn--full"
+                      className="aura-reservas-btn aura-reservas-btn--primary aura-reservas-btn--full"
                     >
                       <span>Elegir retiro</span>
                       <ArrowRight size={14} />
@@ -800,10 +800,10 @@ export default function PasesMode({ onOpenWallet, onExploreRadar, tasa = 0 }: Pr
                 )}
 
                 {isApartadoPendingPayment && (
-                  <div className="aura-pass__action-box aura-pass__action-box--indigo">
+                  <div className="aura-resv__action-box aura-resv__action-box--indigo">
                     <div>
-                      <h4 className="aura-pass__action-title">Apartado en progreso</h4>
-                      <div className="aura-pass__steps-row">
+                      <h4 className="aura-resv__action-title">Apartado en progreso</h4>
+                      <div className="aura-resv__steps-row">
                         <span>
                           Paso 1 (5%):{' '}
                           <strong
@@ -825,7 +825,7 @@ export default function PasesMode({ onOpenWallet, onExploreRadar, tasa = 0 }: Pr
                     <button
                       type="button"
                       onClick={handleResume}
-                      className="aura-pases-btn aura-pases-btn--indigo aura-pases-btn--full"
+                      className="aura-reservas-btn aura-reservas-btn--indigo aura-reservas-btn--full"
                     >
                       <span>Completar pago</span>
                       <ArrowRight size={14} />
@@ -834,19 +834,19 @@ export default function PasesMode({ onOpenWallet, onExploreRadar, tasa = 0 }: Pr
                 )}
 
                 {isWaitingStock && (
-                  <div className="aura-pass__wait">
-                    <span className="aura-pass__dot aura-text-amber" />
+                  <div className="aura-resv__wait">
+                    <span className="aura-resv__dot aura-text-amber" />
                     <span>{pass.store_name} está verificando el estante.</span>
                   </div>
                 )}
 
-                <div className="aura-pass__footer">
+                <div className="aura-resv__footer">
                   {pass.store_whatsapp ? (
                     <a
                       href={`https://wa.me/${String(pass.store_whatsapp).replace(/[^0-9]/g, '')}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="aura-pass__wa"
+                      className="aura-resv__wa"
                     >
                       <span>WhatsApp tienda</span>
                       <ArrowRight size={12} />
@@ -858,7 +858,7 @@ export default function PasesMode({ onOpenWallet, onExploreRadar, tasa = 0 }: Pr
                   <button
                     type="button"
                     onClick={() => handleCancelPass(pass)}
-                    className="aura-pass__cancel"
+                    className="aura-resv__cancel"
                   >
                     {isApartadoPendingPayment && pass.aura_fee_status === 'paid'
                       ? 'Cancelar y reembolsar'
@@ -870,29 +870,29 @@ export default function PasesMode({ onOpenWallet, onExploreRadar, tasa = 0 }: Pr
           })}
         </div>
       ) : (
-        <div className="aura-pases-card aura-pases-empty">
-          <div className="aura-pases-empty__icon">
+        <div className="aura-reservas-card aura-reservas-empty">
+          <div className="aura-reservas-empty__icon">
             <Ticket size={22} />
           </div>
-          <h3 className="aura-pases-empty__title">Sin pases activos</h3>
-          <p className="aura-pases-empty__desc">
-            Aparta cualquier producto en Radar o Manadas sin pagar por adelantado.
+          <h3 className="aura-reservas-empty__title">Sin reservas activas</h3>
+          <p className="aura-reservas-empty__desc">
+            Aparta cualquier producto en Explorar o Circulos sin pagar por adelantado.
           </p>
           <button
             type="button"
             onClick={() => {
               playTap();
-              onExploreRadar();
+              onExploreExplorar();
             }}
-            className="aura-pases-btn aura-pases-btn--primary"
+            className="aura-reservas-btn aura-reservas-btn--primary"
           >
-            Explorar Radar
+            Explorar Explorar
           </button>
         </div>
       )}
 
       {/* 3. Reputación */}
-      <section className={`aura-pases-card aura-rep--${repTone}`}>
+      <section className={`aura-reservas-card aura-rep--${repTone}`}>
         <div className="aura-rep__top">
           <div className="aura-rep__left">
             <div className="aura-rep__icon">
@@ -922,7 +922,7 @@ export default function PasesMode({ onOpenWallet, onExploreRadar, tasa = 0 }: Pr
 
       {/* 4. Historial */}
       {uniqueCompletedTickets.length > 0 && (
-        <section className="aura-pases-card">
+        <section className="aura-reservas-card">
           <div className="aura-history__head">
             <span className="aura-history__title">
               <CheckCircle2 size={14} className="aura-text-emerald" />
@@ -953,7 +953,7 @@ export default function PasesMode({ onOpenWallet, onExploreRadar, tasa = 0 }: Pr
       )}
 
       {/* 5. Billetera */}
-      <section className="aura-pases-card aura-wallet-bar">
+      <section className="aura-reservas-card aura-wallet-bar">
         <div className="aura-wallet-bar__left">
           <div className="aura-rep__icon">
             <Wallet size={18} />
@@ -970,7 +970,7 @@ export default function PasesMode({ onOpenWallet, onExploreRadar, tasa = 0 }: Pr
             playTap();
             onOpenWallet();
           }}
-          className="aura-pases-btn aura-pases-btn--secondary"
+          className="aura-reservas-btn aura-reservas-btn--secondary"
         >
           Ver saldo
         </button>

@@ -59,9 +59,9 @@ export async function PUT(req: NextRequest) {
         { status: 400 }
       );
     }
-    if (normalized.manada_fee_rate < 0.005 || normalized.manada_fee_rate > 0.15) {
+    if (normalized.circulo_fee_rate < 0.005 || normalized.circulo_fee_rate > 0.15) {
       return NextResponse.json(
-        { error: 'La comisión de Manadas debe estar entre 0.5% y 15%.' },
+        { error: 'La comisión de Circulos debe estar entre 0.5% y 15%.' },
         { status: 400 }
       );
     }
@@ -103,7 +103,7 @@ export async function PUT(req: NextRequest) {
       aura_fee_min_usd: Number(normalized.aura_fee_min_usd.toFixed(2)),
       aura_fee_max_usd: Number(normalized.aura_fee_max_usd.toFixed(2)),
       store_deposit_rate: Number(normalized.store_deposit_rate.toFixed(4)),
-      manada_fee_rate: Number(normalized.manada_fee_rate.toFixed(4)),
+      circulo_fee_rate: Number(normalized.circulo_fee_rate.toFixed(4)),
       campaign_active: normalized.campaign_active,
       campaign_name: normalized.campaign_name,
       campaign_aura_fee_rate:
@@ -118,9 +118,9 @@ export async function PUT(req: NextRequest) {
         normalized.campaign_aura_fee_max_usd !== null
           ? Number(normalized.campaign_aura_fee_max_usd.toFixed(2))
           : null,
-      campaign_manada_fee_rate:
-        normalized.campaign_manada_fee_rate !== null
-          ? Number(normalized.campaign_manada_fee_rate.toFixed(4))
+      campaign_circulo_fee_rate:
+        normalized.campaign_circulo_fee_rate !== null
+          ? Number(normalized.campaign_circulo_fee_rate.toFixed(4))
           : null,
       campaign_starts_at: normalized.campaign_starts_at,
       campaign_ends_at: normalized.campaign_ends_at,

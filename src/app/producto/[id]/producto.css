@@ -313,8 +313,8 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Progreso Manada ultra limpio */
-.pdp-manada {
+/* Progreso Circulo ultra limpio */
+.pdp-circulo {
   background: var(--aura-aurora-soft);
   border-radius: var(--aura-radius-md);
   padding: 0.8rem 0.95rem;
@@ -323,14 +323,14 @@
   gap: 0.5rem;
 }
 
-.pdp-manada__row {
+.pdp-circulo__row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
 }
 
-.pdp-manada__left {
+.pdp-circulo__left {
   display: inline-flex;
   align-items: center;
   gap: 0.55rem;
@@ -340,13 +340,13 @@
   font-variant-numeric: tabular-nums;
 }
 
-.pdp-manada__state {
+.pdp-circulo__state {
   font-size: 0.75rem;
   font-weight: 600;
   color: var(--aura-sky-ink);
 }
 
-.pdp-manada__bar {
+.pdp-circulo__bar {
   width: 100%;
   height: 5px;
   border-radius: var(--aura-radius-xs);
@@ -354,7 +354,7 @@
   overflow: hidden;
 }
 
-.pdp-manada__fill {
+.pdp-circulo__fill {
   height: 100%;
   border-radius: var(--aura-radius-xs);
   background: var(--aura-gradient);

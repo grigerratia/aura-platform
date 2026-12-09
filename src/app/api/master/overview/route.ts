@@ -118,7 +118,7 @@ export async function GET(req: NextRequest) {
       } else if (
         !r.spidi_session_id &&
         !String(r.payment_type || '').includes('apartado') &&
-        r.aura_fee_mode !== 'manadas'
+        r.aura_fee_mode !== 'circulos'
       ) {
         free3hCount += 1;
       }

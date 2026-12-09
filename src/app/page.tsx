@@ -30,7 +30,7 @@ function sanitizarTiendaPublica(raw: Record<string, unknown>): Store {
   delete tiendaPublica.ad_credits_usd;
   delete tiendaPublica.special_plan;
   delete tiendaPublica.aura_plan_id;
-  delete tiendaPublica.megaphone_quota_used;
+  delete tiendaPublica.encargo_quota_used;
   delete tiendaPublica.pago_movil_info;
   return tiendaPublica as unknown as Store;
 }

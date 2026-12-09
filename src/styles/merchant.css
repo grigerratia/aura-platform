@@ -1,6 +1,6 @@
 /* ==========================================================================
    AURA DESIGN SYSTEM — COMERCIOS, MOSTRADOR POS Y MODALES (CSS PURO CENTRAL)
-   Sustituye dashboard.css, ProductFormModal.css, MegaphoneMerchantWidget.css,
+   Sustituye dashboard.css, ProductFormModal.css, EncargoMerchantWidget.css,
    mostrador.css y QrScannerModal.css.
    Reglas: marfil con retícula + halos turquesa/celeste, tinta grafito,
    cero morado, cero pastillas.
@@ -1506,7 +1506,7 @@
 }
 
 /* ==========================================================================
-   3. MEGÁFONO COMERCIO (MegaphoneMerchantWidget)
+   3. ENCARGO COMERCIO (EncargoMerchantWidget)
    ========================================================================== */
 .aura-mega {
   display: flex;

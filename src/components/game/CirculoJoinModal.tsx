@@ -31,30 +31,30 @@ import {
 } from 'lucide-react';
 import { Product, Store, Reservation } from '@/types';
 import {
-  GrupoManada,
-  MiembroManada,
-  unirseAManada,
-  salirDeManada,
-  formatearTiempoRestanteManada,
-  calcularTarifaAuraManada,
-} from '@/lib/manadas';
+  GrupoCirculo,
+  MiembroCirculo,
+  unirseACirculo,
+  salirDeCirculo,
+  formatearTiempoRestanteCirculo,
+  calcularTarifaAuraCirculo,
+} from '@/lib/circulos';
 import { supabase } from '@/lib/supabase';
 import { useGameSound } from '@/hooks/useGameSound';
 import { useReservations } from '@/store/useReservations';
 import QRCodeView from '@/components/QRCodeView';
-import './ManadaJoinModal.css';
+import './CirculoJoinModal.css';
 
 interface Props {
   producto: Product | null;
   tienda?: Store;
-  grupo?: GrupoManada;
-  miembro?: MiembroManada;
+  grupo?: GrupoCirculo;
+  miembro?: MiembroCirculo;
   tasa: number;
   onClose: () => void;
   onActualizado: () => void;
 }
 
-export default function ManadaJoinModal({
+export default function CirculoJoinModal({
   producto,
   tienda,
   grupo,
@@ -78,8 +78,8 @@ export default function ManadaJoinModal({
   const [confirmandoSalida, setConfirmandoSalida] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const [grupoLocal, setGrupoLocal] = useState<GrupoManada | undefined>(grupo);
-  const [miembroLocal, setMiembroLocal] = useState<MiembroManada | undefined>(miembro);
+  const [grupoLocal, setGrupoLocal] = useState<GrupoCirculo | undefined>(grupo);
+  const [miembroLocal, setMiembroLocal] = useState<MiembroCirculo | undefined>(miembro);
 
   // Estado de desbloqueo de tarifa Aura (3%)
   const [spidiLoading, setSpidiLoading] = useState(false);
@@ -191,7 +191,7 @@ export default function ManadaJoinModal({
 
   const faltantes = Math.max(0, metaUnidades - unidadesActuales);
   const porcentaje = Math.min(100, Math.round((unidadesActuales / metaUnidades) * 100));
-  const tiempoRestante = formatearTiempoRestanteManada(grupoLocal?.expires_at);
+  const tiempoRestante = formatearTiempoRestanteCirculo(grupoLocal?.expires_at);
   const participantes = grupoLocal?.participantes || [];
 
   const precioRegular = Number(producto.regular_price_usd || producto.price || 10);
@@ -214,7 +214,7 @@ export default function ManadaJoinModal({
   const tarifaAuraUsd =
     miembroLocal?.unlock_fee_usd !== null && miembroLocal?.unlock_fee_usd !== undefined
       ? Number(miembroLocal.unlock_fee_usd)
-      : calcularTarifaAuraManada(subtotalMayoristaConfirmado);
+      : calcularTarifaAuraCirculo(subtotalMayoristaConfirmado);
   const tarifaAuraVes = Math.round(tarifaAuraUsd * (tasa || 1));
   const requierePagoAura =
     estaDesbloqueada && tarifaAuraUsd > 0 && miembroLocal?.aura_fee_status !== 'paid';
@@ -226,9 +226,9 @@ export default function ManadaJoinModal({
   const zonaTienda = tienda?.zone || tienda?.address || 'Cumaná, Sucre';
   const whatsappTienda = String(tienda?.owner_whatsapp || tienda?.whatsapp || '').replace(/\D/g, '');
 
-  const enlaceDirectoManada =
+  const enlaceDirectoCirculo =
     typeof window !== 'undefined' && grupoLocal?.id
-      ? `${window.location.origin}/?manada=${grupoLocal.id}`
+      ? `${window.location.origin}/?circulo=${grupoLocal.id}`
       : typeof window !== 'undefined'
       ? window.location.origin
       : '';
@@ -240,7 +240,7 @@ export default function ManadaJoinModal({
     setErrorMsg(null);
     setConfirmandoSalida(false);
 
-    const resultado = await unirseAManada({
+    const resultado = await unirseACirculo({
       producto,
       tienda,
       usuarioId,
@@ -254,7 +254,7 @@ export default function ManadaJoinModal({
     setEnviando(false);
 
     if (!resultado.exito || !resultado.grupo || !resultado.miembro) {
-      setErrorMsg(resultado.error || 'No se pudo procesar tu cupo en la manada.');
+      setErrorMsg(resultado.error || 'No se pudo procesar tu cupo en el círculo.');
       return;
     }
 
@@ -265,14 +265,14 @@ export default function ManadaJoinModal({
     const feeResultado =
       resultado.miembro.unlock_fee_usd !== null && resultado.miembro.unlock_fee_usd !== undefined
         ? Number(resultado.miembro.unlock_fee_usd)
-        : calcularTarifaAuraManada(Number((precioMayorista * resultado.miembro.units_requested).toFixed(2)));
+        : calcularTarifaAuraCirculo(Number((precioMayorista * resultado.miembro.units_requested).toFixed(2)));
     const pinYaPagado = feeResultado <= 0 || resultado.miembro.aura_fee_status === 'paid';
 
     if (resultado.grupo.status === 'UNLOCKED' && resultado.miembro.pin_code && pinYaPagado) {
       playUnlockSuccess();
       const totalFinal = Number((precioMayorista * resultado.miembro.units_requested).toFixed(2));
       const reservaNueva: Reservation = {
-        id: resultado.miembro.reservation_id || `manada-${Date.now()}`,
+        id: resultado.miembro.reservation_id || `circulo-${Date.now()}`,
         user_id: usuarioId,
         pin: resultado.miembro.pin_code,
         pin_code: resultado.miembro.pin_code,
@@ -297,7 +297,7 @@ export default function ManadaJoinModal({
         customer_phone: telefonoCliente,
         status: 'confirmed',
         payment_type: 'reserva_3h',
-        aura_fee_mode: 'manadas',
+        aura_fee_mode: 'circulos',
         current_step: 'OPTION_A_TICKET',
         expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
         created_at: new Date().toISOString(),
@@ -311,7 +311,7 @@ export default function ManadaJoinModal({
   const marcarTarifaPagadaLocal = (feeUsd: number) => {
     if (!grupoLocal || !miembroLocal || !usuarioId || !producto) return;
     playUnlockSuccess();
-    const actualizado: MiembroManada = {
+    const actualizado: MiembroCirculo = {
       ...miembroLocal,
       aura_fee_status: 'paid',
       reservation_status: 'confirmed',
@@ -323,7 +323,7 @@ export default function ManadaJoinModal({
 
     const totalFinal = Number((precioMayorista * miembroLocal.units_requested).toFixed(2));
     const reservaConfirmada: Reservation = {
-      id: miembroLocal.reservation_id || `manada-${Date.now()}`,
+      id: miembroLocal.reservation_id || `circulo-${Date.now()}`,
       user_id: usuarioId,
       pin: miembroLocal.pin_code || '0000',
       pin_code: miembroLocal.pin_code || '0000',
@@ -348,7 +348,7 @@ export default function ManadaJoinModal({
       customer_phone: telefonoCliente,
       status: 'confirmed',
       payment_type: 'reserva_3h',
-      aura_fee_mode: 'manadas',
+      aura_fee_mode: 'circulos',
       aura_fee_status: 'paid',
       current_step: 'OPTION_A_TICKET',
       expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
@@ -358,7 +358,7 @@ export default function ManadaJoinModal({
     onActualizado();
   };
 
-  const iniciarPagoSpidiManada = async () => {
+  const iniciarPagoSpidiCirculo = async () => {
     if (!miembroLocal?.pin_code || !producto || spidiLoading) return;
     playTap();
     setSpidiLoading(true);
@@ -391,7 +391,7 @@ export default function ManadaJoinModal({
     }
   };
 
-  const verificarEstadoSpidiManada = async (silent = false) => {
+  const verificarEstadoSpidiCirculo = async (silent = false) => {
     if (!spidiSession?.sessionId || spidiChecking) return;
     if (!silent) setSpidiChecking(true);
     try {
@@ -410,10 +410,10 @@ export default function ManadaJoinModal({
   };
 
   checkSpidiRef.current = () => {
-    if (requierePagoAura) verificarEstadoSpidiManada(true);
+    if (requierePagoAura) verificarEstadoSpidiCirculo(true);
   };
 
-  const confirmarPagoManualManada = async () => {
+  const confirmarPagoManualCirculo = async () => {
     if (!miembroLocal?.pin_code || manualSubmitting) return;
     const cleanRef = manualRef.trim();
     if (cleanRef.length < 4) {
@@ -451,7 +451,7 @@ export default function ManadaJoinModal({
     if (!grupoLocal || !usuarioId) return;
     playTap();
     setEnviando(true);
-    const ok = await salirDeManada(grupoLocal.id, usuarioId);
+    const ok = await salirDeCirculo(grupoLocal.id, usuarioId);
     setEnviando(false);
 
     if (ok) {
@@ -460,15 +460,15 @@ export default function ManadaJoinModal({
       onActualizado();
       onClose();
     } else {
-      setErrorMsg('No se pudo salir de la manada en este momento.');
+      setErrorMsg('No se pudo salir del círculo en este momento.');
     }
   };
 
-  const textoInvitacion = `¡Únete a mi Manada en Aura Cumaná! "${producto.name}" en ${nombreTienda} a $${precioMayorista.toFixed(2)} c/u (normal $${precioRegular.toFixed(2)}). Faltan ${faltantes} ud(s). Entra aquí: ${enlaceDirectoManada}`;
+  const textoInvitacion = `¡Únete a mi Círculo en Aura Cumaná! "${producto.name}" en ${nombreTienda} a $${precioMayorista.toFixed(2)} c/u (normal $${precioRegular.toFixed(2)}). Faltan ${faltantes} ud(s). Entra aquí: ${enlaceDirectoCirculo}`;
 
   const copiarInvitacion = () => {
     playTap();
-    navigator.clipboard.writeText(enlaceDirectoManada || textoInvitacion);
+    navigator.clipboard.writeText(enlaceDirectoCirculo || textoInvitacion);
     setCopiado(true);
     setTimeout(() => setCopiado(false), 2500);
   };
@@ -538,7 +538,7 @@ export default function ManadaJoinModal({
             </div>
           </div>
 
-          {/* ESTADO A1: MANADA COMPLETA — PENDIENTE TARIFA AURA 3% */}
+          {/* ESTADO A1: CIRCULO COMPLETA — PENDIENTE TARIFA AURA 3% */}
           {requierePagoAura && miembroLocal?.pin_code ? (
             <div className="aura-mmodal-stack aura-mmodal-stack--center">
               <span className="aura-mmodal-badge aura-mmodal-badge--amber">
@@ -585,7 +585,7 @@ export default function ManadaJoinModal({
                     </a>
                     <button
                       type="button"
-                      onClick={() => verificarEstadoSpidiManada(false)}
+                      onClick={() => verificarEstadoSpidiCirculo(false)}
                       disabled={spidiChecking}
                       className="aura-mmodal-btn aura-mmodal-btn--secondary"
                     >
@@ -600,7 +600,7 @@ export default function ManadaJoinModal({
                 ) : (
                   <button
                     type="button"
-                    onClick={iniciarPagoSpidiManada}
+                    onClick={iniciarPagoSpidiCirculo}
                     disabled={spidiLoading}
                     className="aura-mmodal-btn aura-mmodal-btn--whatsapp"
                   >
@@ -652,7 +652,7 @@ export default function ManadaJoinModal({
                     />
                     <button
                       type="button"
-                      onClick={confirmarPagoManualManada}
+                      onClick={confirmarPagoManualCirculo}
                       disabled={manualSubmitting || manualRef.trim().length < 4}
                       className="aura-mmodal-btn aura-mmodal-btn--secondary"
                     >
@@ -706,7 +706,7 @@ export default function ManadaJoinModal({
                   href={`https://wa.me/${
                     whatsappTienda.startsWith('58') ? whatsappTienda : `58${whatsappTienda}`
                   }?text=${encodeURIComponent(
-                    `Hola ${nombreTienda}, nuestra Manada en Aura completó la meta para "${producto.name}" (${miembroLocal.units_requested} uds${
+                    `Hola ${nombreTienda}, nuestra Círculo en Aura completó la meta para "${producto.name}" (${miembroLocal.units_requested} uds${
                       miembroLocal.selected_variant && miembroLocal.selected_variant !== 'Estándar'
                         ? `, ${miembroLocal.selected_variant}`
                         : ''
@@ -726,7 +726,7 @@ export default function ManadaJoinModal({
                 onClick={onClose}
                 className="aura-mmodal-btn aura-mmodal-btn--secondary"
               >
-                Listo · Ver en Mis Pases
+                Listo · Ver en Reservas
               </button>
             </div>
           ) : (
@@ -795,7 +795,7 @@ export default function ManadaJoinModal({
                   <span className="aura-mmodal-prices__old">${precioRegular.toFixed(2)} USD</span>
                 </div>
                 <div className="aura-mmodal-prices__box aura-mmodal-prices__box--violet">
-                  <span className="aura-mmodal-prices__label">En Manada</span>
+                  <span className="aura-mmodal-prices__label">En Círculo</span>
                   <span className="aura-mmodal-prices__val">
                     ${precioMayorista.toFixed(2)}{' '}
                     <span className="aura-mmodal-prices__unit">/ud</span>
@@ -960,7 +960,7 @@ export default function ManadaJoinModal({
                         <span>
                           {unidadesDeOtros === 0
                             ? `Desbloquear lote (${unidadesClamped} uds)`
-                            : 'Completar Manada y generar PIN'}
+                            : 'Completar Círculo y generar PIN'}
                         </span>
                       </>
                     ) : (

@@ -37,7 +37,7 @@ export interface ActiveFiltersState {
   cashea?: boolean;
 }
 
-export default function RelampagoMode({
+export default function RebajasMode({
   products,
   stores = [],
   onSelectProduct,
@@ -258,7 +258,7 @@ export default function RelampagoMode({
           <span className="aura-mode__icon aura-mode__icon--rose" aria-hidden="true">
             <Zap size={16} />
           </span>
-          <h2 className="aura-mode__title">Relámpago</h2>
+          <h2 className="aura-mode__title">Rebajas</h2>
         </div>
 
         <div

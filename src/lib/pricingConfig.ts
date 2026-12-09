@@ -6,13 +6,13 @@ export interface PlatformPricingConfig {
   aura_fee_min_usd: number;
   aura_fee_max_usd: number;
   store_deposit_rate: number;
-  manada_fee_rate: number;
+  circulo_fee_rate: number;
   campaign_active: boolean;
   campaign_name: string | null;
   campaign_aura_fee_rate: number | null;
   campaign_aura_fee_min_usd: number | null;
   campaign_aura_fee_max_usd: number | null;
-  campaign_manada_fee_rate: number | null;
+  campaign_circulo_fee_rate: number | null;
   campaign_starts_at: string | null;
   campaign_ends_at: string | null;
   updated_at?: string | null;
@@ -23,7 +23,7 @@ export interface EffectivePricing {
   auraFeeMinUsd: number;
   auraFeeMaxUsd: number;
   storeDepositRate: number;
-  manadaFeeRate: number;
+  circuloFeeRate: number;
   isCampaignActive: boolean;
   activeCampaignName: string | null;
   campaignEndsAt: string | null;
@@ -42,13 +42,13 @@ export const DEFAULT_PRICING_CONFIG: PlatformPricingConfig = {
   aura_fee_min_usd: 0.5,
   aura_fee_max_usd: 25.0,
   store_deposit_rate: 0.3,
-  manada_fee_rate: 0.03,
+  circulo_fee_rate: 0.03,
   campaign_active: false,
   campaign_name: null,
   campaign_aura_fee_rate: null,
   campaign_aura_fee_min_usd: null,
   campaign_aura_fee_max_usd: null,
-  campaign_manada_fee_rate: null,
+  campaign_circulo_fee_rate: null,
   campaign_starts_at: null,
   campaign_ends_at: null,
   updated_at: null,
@@ -72,13 +72,13 @@ export function normalizePricingConfig(raw?: Partial<PlatformPricingConfig> | nu
     aura_fee_min_usd: Math.max(0.5, numOr(raw.aura_fee_min_usd, DEFAULT_PRICING_CONFIG.aura_fee_min_usd)),
     aura_fee_max_usd: Math.max(0.5, numOr(raw.aura_fee_max_usd, DEFAULT_PRICING_CONFIG.aura_fee_max_usd)),
     store_deposit_rate: numOr(raw.store_deposit_rate, DEFAULT_PRICING_CONFIG.store_deposit_rate),
-    manada_fee_rate: numOr(raw.manada_fee_rate, DEFAULT_PRICING_CONFIG.manada_fee_rate),
+    circulo_fee_rate: numOr(raw.circulo_fee_rate, DEFAULT_PRICING_CONFIG.circulo_fee_rate),
     campaign_active: Boolean(raw.campaign_active),
     campaign_name: raw.campaign_name ? String(raw.campaign_name).trim() : null,
     campaign_aura_fee_rate: optNum(raw.campaign_aura_fee_rate),
     campaign_aura_fee_min_usd: optNum(raw.campaign_aura_fee_min_usd),
     campaign_aura_fee_max_usd: optNum(raw.campaign_aura_fee_max_usd),
-    campaign_manada_fee_rate: optNum(raw.campaign_manada_fee_rate),
+    campaign_circulo_fee_rate: optNum(raw.campaign_circulo_fee_rate),
     campaign_starts_at: raw.campaign_starts_at ? String(raw.campaign_starts_at) : null,
     campaign_ends_at: raw.campaign_ends_at ? String(raw.campaign_ends_at) : null,
     updated_at: raw.updated_at ? String(raw.updated_at) : null,
@@ -117,16 +117,16 @@ export function resolveEffectivePricing(
       ? c.campaign_aura_fee_max_usd
       : c.aura_fee_max_usd
   );
-  const manadaFeeRate = promoLive && c.campaign_manada_fee_rate !== null
-    ? c.campaign_manada_fee_rate
-    : c.manada_fee_rate;
+  const circuloFeeRate = promoLive && c.campaign_circulo_fee_rate !== null
+    ? c.campaign_circulo_fee_rate
+    : c.circulo_fee_rate;
 
   return {
     auraFeeRate,
     auraFeeMinUsd,
     auraFeeMaxUsd,
     storeDepositRate: c.store_deposit_rate,
-    manadaFeeRate,
+    circuloFeeRate,
     isCampaignActive: promoLive,
     activeCampaignName: promoLive ? c.campaign_name || 'Campaña activa' : null,
     campaignEndsAt: promoLive ? c.campaign_ends_at : null,
@@ -176,9 +176,9 @@ export function computeSplitBreakdownWithConfig(
   };
 }
 
-export function computeManadaFeeWithConfig(
+export function computeCirculoFeeWithConfig(
   subtotalUsd: number,
   pricing: EffectivePricing = DEFAULT_EFFECTIVE_PRICING
 ): number {
-  return Math.max(0.5, Number((subtotalUsd * pricing.manadaFeeRate).toFixed(2)));
+  return Math.max(0.5, Number((subtotalUsd * pricing.circuloFeeRate).toFixed(2)));
 }

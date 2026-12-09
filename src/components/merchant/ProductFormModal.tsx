@@ -358,7 +358,7 @@ export default function ProductFormModal({
                   onChange={(e) => setFormData({ ...formData, has_discount: e.target.checked })}
                 />
                 <Zap size={14} className="aura-text-amber" />
-                <span>Publicar con descuento en Relámpago</span>
+                <span>Publicar con descuento en Rebajas</span>
               </label>
 
               {formData.has_discount && (
@@ -406,7 +406,7 @@ export default function ProductFormModal({
                     </div>
                   </div>
                   <p className="aura-pform__note">
-                    Aparecerá en Relámpago. Si eliges duración, mostrará cuenta regresiva y volverá a su precio normal al vencer.
+                    Aparecerá en Rebajas. Si eliges duración, mostrará cuenta regresiva y volverá a su precio normal al vencer.
                   </p>
                 </>
               )}
@@ -420,7 +420,7 @@ export default function ProductFormModal({
                   onChange={(e) => setFormData({ ...formData, is_wholesale: e.target.checked })}
                 />
                 <Users size={14} style={{ color: '#c4b5fd' }} />
-                <span>Activar venta al mayor en Manadas</span>
+                <span>Activar venta al mayor en Circulos</span>
               </label>
 
               {formData.is_wholesale && (
@@ -457,7 +457,7 @@ export default function ProductFormModal({
                   </div>
                 </div>
                 <p className="aura-pform__note">
-                  Cobras el 100% de tu precio mayorista en caja. Aura sumará un 3% de servicio al comprador (mín. $0.50) al completar la manada para liberar su PIN.
+                  Cobras el 100% de tu precio mayorista en caja. Aura sumará un 3% de servicio al comprador (mín. $0.50) al completar el círculo para liberar su PIN.
                 </p>
                 </>
               )}
@@ -467,18 +467,18 @@ export default function ProductFormModal({
               {!formData.has_discount ? (
                 <span className="aura-dash-pill aura-dash-pill--emerald">
                   <Compass size={11} />
-                  Radar
+                  Explorar
                 </span>
               ) : (
                 <span className="aura-dash-pill aura-dash-pill--amber">
                   <Zap size={11} />
-                  Relámpago
+                  Rebajas
                 </span>
               )}
               {formData.is_wholesale && (
                 <span className="aura-dash-pill aura-dash-pill--violet">
                   <Users size={11} />
-                  Manadas ({formData.wholesale_min_units || 6}+ uds)
+                  Circulos ({formData.wholesale_min_units || 6}+ uds)
                 </span>
               )}
             </div>

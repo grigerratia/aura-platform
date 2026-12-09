@@ -64,9 +64,9 @@
   --aura-primary: var(--aura-sky);
   --aura-primary-hover: var(--aura-sky-hover);
   --aura-primary-soft: var(--aura-sky-soft);
-  --aura-manada: var(--aura-aurora);
-  --aura-manada-hover: var(--aura-aurora-hover);
-  --aura-manada-soft: var(--aura-aurora-soft);
+  --aura-circulo: var(--aura-aurora);
+  --aura-circulo-hover: var(--aura-aurora-hover);
+  --aura-circulo-soft: var(--aura-aurora-soft);
   --aura-flash: var(--aura-sun);
   --aura-flash-soft: var(--aura-sun-soft);
   --aura-danger: var(--aura-coral);

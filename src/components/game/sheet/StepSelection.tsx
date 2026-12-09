@@ -150,7 +150,7 @@ export default function StepSelection({
       {!currentUserId && !authLoading ? (
         <div className="aura-box aura-sheet-auth">
           <p className="aura-sheet-auth__text">
-            Inicia sesión para apartar este producto y generar tu pase.
+            Inicia sesión para apartar este producto y generar tu reserva.
           </p>
           <div className="aura-sheet-actions aura-sheet-actions--row">
             <Link href="/registro" onClick={onClose} className="aura-sheet-btn aura-sheet-btn--primary">

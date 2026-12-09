@@ -2,20 +2,20 @@
 
 import { useEffect, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
-import { useMegaphoneStore } from '@/store/useMegaphoneStore';
-import { fetchQuotesForRequest } from '@/lib/megaphone';
+import { useEncargoStore } from '@/store/useEncargoStore';
+import { fetchQuotesForRequest } from '@/lib/encargo';
 import { useGameSound } from '@/hooks/useGameSound';
 
-export default function MegaphoneGlobalListener() {
+export default function EncargoGlobalListener() {
   const { playAlertChime } = useGameSound();
   const {
     activeRequest,
     isPanelOpen,
     setQuotes,
     setHasUnreadQuotes,
-    clearActiveMegaphone,
+    clearActiveEncargo,
     step,
-  } = useMegaphoneStore();
+  } = useEncargoStore();
 
   const prevQuotesCountRef = useRef(0);
 
@@ -32,7 +32,7 @@ export default function MegaphoneGlobalListener() {
 
         // Comprobar si el request expiró
         if (activeRequest.expires_at && new Date(activeRequest.expires_at).getTime() < Date.now()) {
-          clearActiveMegaphone();
+          clearActiveEncargo();
           return;
         }
 
@@ -47,7 +47,7 @@ export default function MegaphoneGlobalListener() {
         prevQuotesCountRef.current = quotes.length;
         setQuotes(quotes);
       } catch (err) {
-        console.warn('Error sincronizando cotizaciones de megáfono:', err);
+        console.warn('Error sincronizando cotizaciones de encargo:', err);
       }
     };
 
@@ -57,15 +57,15 @@ export default function MegaphoneGlobalListener() {
     // 2. Sondeo de respaldo cada 2.5 segundos
     const pollInterval = setInterval(syncQuotes, 2500);
 
-    // 3. Suscripción Realtime en Supabase a megaphone_quotes
+    // 3. Suscripción Realtime en Supabase a encargo_quotes
     const channel = supabase
-      .channel(`megaphone_client_quotes_${activeRequest.id}`)
+      .channel(`encargo_client_quotes_${activeRequest.id}`)
       .on(
         'postgres_changes',
         {
           event: '*',
           schema: 'public',
-          table: 'megaphone_quotes',
+          table: 'encargo_quotes',
           filter: `request_id=eq.${activeRequest.id}`,
         },
         () => {
@@ -87,7 +87,7 @@ export default function MegaphoneGlobalListener() {
     setQuotes,
     setHasUnreadQuotes,
     playAlertChime,
-    clearActiveMegaphone,
+    clearActiveEncargo,
   ]);
 
   return null;

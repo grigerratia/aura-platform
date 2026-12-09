@@ -8,7 +8,7 @@ import { Store, Reservation } from '@/types';
 import { useGameSound } from '@/hooks/useGameSound';
 import { useReservations } from '@/store/useReservations';
 
-interface AvisoManadaLista {
+interface AvisoCirculoLista {
   id: string;
   groupId: string;
   pinCode: string;
@@ -23,18 +23,18 @@ interface Props {
   stores: Store[];
   tasa: number;
   onGoToPases: () => void;
-  onOpenManada?: (groupId: string) => void;
+  onOpenCirculo?: (groupId: string) => void;
 }
 
-export default function ManadaUnlockedListener({
+export default function CirculoUnlockedListener({
   stores,
   tasa,
   onGoToPases,
-  onOpenManada,
+  onOpenCirculo,
 }: Props) {
   const { playAlertChime, playTap } = useGameSound();
   const { setActiveReservation } = useReservations();
-  const [aviso, setAviso] = useState<AvisoManadaLista | null>(null);
+  const [aviso, setAviso] = useState<AvisoCirculoLista | null>(null);
   const [usuarioId, setUsuarioId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -51,13 +51,13 @@ export default function ManadaUnlockedListener({
     if (!usuarioId) return;
 
     const canal = supabase
-      .channel(`manada_unlocked_${usuarioId}`)
+      .channel(`circulo_unlocked_${usuarioId}`)
       .on(
         'postgres_changes',
         {
           event: 'UPDATE',
           schema: 'public',
-          table: 'manada_members',
+          table: 'circulo_members',
           filter: `user_id=eq.${usuarioId}`,
         },
         async (payload: any) => {
@@ -68,7 +68,7 @@ export default function ManadaUnlockedListener({
 
           try {
             const { data: grupo } = await supabase
-              .from('manada_groups')
+              .from('circulo_groups')
               .select('*')
               .eq('id', nuevo.group_id)
               .maybeSingle();
@@ -113,7 +113,7 @@ export default function ManadaUnlockedListener({
             }
 
             const reserva: Reservation = {
-              id: nuevo.reservation_id || `manada-${Date.now()}`,
+              id: nuevo.reservation_id || `circulo-${Date.now()}`,
               user_id: usuarioId,
               pin: nuevo.pin_code,
               pin_code: nuevo.pin_code,
@@ -135,7 +135,7 @@ export default function ManadaUnlockedListener({
               customer_phone: nuevo.customer_phone || '',
               status: 'confirmed',
               payment_type: 'reserva_3h',
-              aura_fee_mode: 'manadas',
+              aura_fee_mode: 'circulos',
               current_step: 'OPTION_A_TICKET',
               expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
               created_at: new Date().toISOString(),
@@ -185,8 +185,8 @@ export default function ManadaUnlockedListener({
               <div className="aura-alert-card__meta">
                 <span className="aura-alert-card__kicker">
                   {requierePago
-                    ? `Manada lista · $${aviso.pendingAuraFee!.toFixed(2)} USD`
-                    : `Manada lista · PIN #${aviso.pinCode}`}
+                    ? `Círculo lista · $${aviso.pendingAuraFee!.toFixed(2)} USD`
+                    : `Círculo lista · PIN #${aviso.pinCode}`}
                 </span>
                 <h4 className="aura-alert-card__title">{aviso.productName}</h4>
                 <p className="aura-alert-card__sub">
@@ -210,8 +210,8 @@ export default function ManadaUnlockedListener({
               playTap();
               const targetGroupId = aviso.groupId;
               setAviso(null);
-              if (requierePago && onOpenManada && targetGroupId) {
-                onOpenManada(targetGroupId);
+              if (requierePago && onOpenCirculo && targetGroupId) {
+                onOpenCirculo(targetGroupId);
               } else {
                 onGoToPases();
               }
@@ -227,7 +227,7 @@ export default function ManadaUnlockedListener({
             ) : (
               <>
                 <Ticket size={14} />
-                <span>Ver PIN en Mis Pases</span>
+                <span>Ver PIN en Reservas</span>
                 <ArrowRight size={14} />
               </>
             )}

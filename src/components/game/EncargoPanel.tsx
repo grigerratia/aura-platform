@@ -5,16 +5,16 @@ import Link from 'next/link';
 import { useFeedback } from '@/components/ui/FeedbackProvider';
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { MegaphoneQuote } from '@/types';
+import { EncargoQuote } from '@/types';
 import { supabase } from '@/lib/supabase';
-import { createMegaphoneRequest, acceptMegaphoneQuote } from '@/lib/megaphone';
+import { createEncargoRequest, acceptEncargoQuote } from '@/lib/encargo';
 import { AURA_OFFICIAL_CATEGORIES } from '@/lib/categories';
-import { useMegaphoneStore } from '@/store/useMegaphoneStore';
+import { useEncargoStore } from '@/store/useEncargoStore';
 import { useReservations } from '@/store/useReservations';
 import { useGameSound } from '@/hooks/useGameSound';
 import QRCodeView from '@/components/QRCodeView';
 import {
-  Megaphone,
+  MessageSquarePlus as EncargoIcon,
   Clock,
   CheckCircle2,
   AlertCircle,
@@ -29,13 +29,13 @@ import {
   LogIn,
 } from 'lucide-react';
 
-interface MegaphoneRadarPanelProps {
+interface EncargoPanelProps {
   bcvRate?: number;
 }
 
-export default function MegaphoneRadarPanel({ bcvRate = 1 }: MegaphoneRadarPanelProps) {
+export default function EncargoPanel({ bcvRate = 1 }: EncargoPanelProps) {
   const { confirm } = useFeedback();
-  const { playTap, playSweep, playUnlockSuccess, playRadarPing } = useGameSound();
+  const { playTap, playSweep, playUnlockSuccess, playExplorarPing } = useGameSound();
 
   const {
     activeRequest,
@@ -48,10 +48,10 @@ export default function MegaphoneRadarPanel({ bcvRate = 1 }: MegaphoneRadarPanel
     winnerReservation,
     setActiveRequest,
     setWinner,
-    clearActiveMegaphone,
+    clearActiveEncargo,
     initialQuery,
     initialCategory,
-  } = useMegaphoneStore();
+  } = useEncargoStore();
 
   const [queryText, setQueryText] = useState(initialQuery || '');
   const [categoryId, setCategoryId] = useState(initialCategory || 'moda');
@@ -160,7 +160,7 @@ export default function MegaphoneRadarPanel({ bcvRate = 1 }: MegaphoneRadarPanel
         (resId && finishedId && resId === finishedId)
       ) {
         playUnlockSuccess();
-        clearActiveMegaphone();
+        clearActiveEncargo();
         setIsPanelOpen(false);
       }
     };
@@ -168,7 +168,7 @@ export default function MegaphoneRadarPanel({ bcvRate = 1 }: MegaphoneRadarPanel
     window.addEventListener('aura_ticket_completed', handleTicketFinished);
 
     const channel = supabase
-      .channel(`megaphone_live_completion_${resId || targetPin || 'res'}`)
+      .channel(`encargo_live_completion_${resId || targetPin || 'res'}`)
       .on(
         'postgres_changes',
         { event: 'UPDATE', schema: 'public', table: 'reservations' },
@@ -187,7 +187,7 @@ export default function MegaphoneRadarPanel({ bcvRate = 1 }: MegaphoneRadarPanel
               window.dispatchEvent(
                 new CustomEvent('aura_ticket_completed', { detail: { reservation: updated } })
               );
-              clearActiveMegaphone();
+              clearActiveEncargo();
               setIsPanelOpen(false);
             }
           }
@@ -218,7 +218,7 @@ export default function MegaphoneRadarPanel({ bcvRate = 1 }: MegaphoneRadarPanel
           window.dispatchEvent(
             new CustomEvent('aura_ticket_completed', { detail: { reservation: data } })
           );
-          clearActiveMegaphone();
+          clearActiveEncargo();
           setIsPanelOpen(false);
         }
       } catch {}
@@ -229,14 +229,14 @@ export default function MegaphoneRadarPanel({ bcvRate = 1 }: MegaphoneRadarPanel
       supabase.removeChannel(channel);
       clearInterval(pollInterval);
     };
-  }, [step, winnerReservation, playUnlockSuccess, clearActiveMegaphone, setIsPanelOpen]);
+  }, [step, winnerReservation, playUnlockSuccess, clearActiveEncargo, setIsPanelOpen]);
 
-  const handleEmitMegaphone = async (e?: React.FormEvent) => {
+  const handleEmitEncargo = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     setErrorMsg(null);
 
     if (!currentUserId) {
-      setErrorMsg('Inicia sesión para lanzar una búsqueda con El Megáfono.');
+      setErrorMsg('Inicia sesión para lanzar una búsqueda con El Encargo.');
       return;
     }
 
@@ -250,7 +250,7 @@ export default function MegaphoneRadarPanel({ bcvRate = 1 }: MegaphoneRadarPanel
     playTap();
 
     try {
-      const res = await createMegaphoneRequest({
+      const res = await createEncargoRequest({
         userId: currentUserId,
         customerName: customerName || undefined,
         queryText: cleanQuery,
@@ -266,7 +266,7 @@ export default function MegaphoneRadarPanel({ bcvRate = 1 }: MegaphoneRadarPanel
       }
 
       setActiveRequest(res.request);
-      playRadarPing();
+      playExplorarPing();
     } catch (err: any) {
       setErrorMsg(err.message || 'Error de conexión.');
     } finally {
@@ -274,9 +274,9 @@ export default function MegaphoneRadarPanel({ bcvRate = 1 }: MegaphoneRadarPanel
     }
   };
 
-  const handleAcceptQuote = async (quote: MegaphoneQuote) => {
+  const handleAcceptQuote = async (quote: EncargoQuote) => {
     if (!currentUserId) {
-      setErrorMsg('Inicia sesión para aceptar una cotización y generar tu pase.');
+      setErrorMsg('Inicia sesión para aceptar una cotización y generar tu reserva.');
       return;
     }
     setAcceptingQuoteId(quote.id);
@@ -284,7 +284,7 @@ export default function MegaphoneRadarPanel({ bcvRate = 1 }: MegaphoneRadarPanel
     setErrorMsg(null);
 
     try {
-      const res = await acceptMegaphoneQuote({
+      const res = await acceptEncargoQuote({
         quoteId: quote.id,
         customerName: customerName || undefined,
         customerPhone: customerPhone || undefined,
@@ -327,9 +327,9 @@ export default function MegaphoneRadarPanel({ bcvRate = 1 }: MegaphoneRadarPanel
         <div className="ui-modal-head">
           <div className="ui-mhead-left">
             <span className="ui-mhead-icon ui-mhead-icon--sky">
-              <Megaphone size={17} />
+              <EncargoIcon size={17} />
             </span>
-            <h3 className="ui-modal-title">Megáfono</h3>
+            <h3 className="ui-modal-title">Encargo</h3>
             <span className="ui-mtag ui-mtag--aurora">En vivo</span>
           </div>
 
@@ -342,11 +342,11 @@ export default function MegaphoneRadarPanel({ bcvRate = 1 }: MegaphoneRadarPanel
                   if (
                     await confirm({
                       title: 'Nueva búsqueda',
-                      message: '¿Iniciar una nueva búsqueda con Megáfono?',
+                      message: '¿Iniciar una nueva búsqueda con Encargo?',
                       confirmText: 'Iniciar',
                     })
                   ) {
-                    clearActiveMegaphone();
+                    clearActiveEncargo();
                     setStep('EMIT');
                   }
                 }}
@@ -408,7 +408,7 @@ export default function MegaphoneRadarPanel({ bcvRate = 1 }: MegaphoneRadarPanel
           )}
 
           {step === 'EMIT' && (currentUserId || authLoading) && (
-            <form onSubmit={handleEmitMegaphone} className="ui-mstack">
+            <form onSubmit={handleEmitEncargo} className="ui-mstack">
               <input
                 type="text"
                 value={queryText}
@@ -457,7 +457,7 @@ export default function MegaphoneRadarPanel({ bcvRate = 1 }: MegaphoneRadarPanel
                   </>
                 ) : (
                   <>
-                    <Megaphone size={16} />
+                    <EncargoIcon size={16} />
                     <span>Emitir señal</span>
                   </>
                 )}
@@ -467,7 +467,7 @@ export default function MegaphoneRadarPanel({ bcvRate = 1 }: MegaphoneRadarPanel
 
           {step === 'SCANNING' && activeRequest && (
             <div className="ui-mstack">
-              <div className="aura-mega-radar">
+              <div className="aura-mega-explorar">
                 <div className="aura-mega-sonar">
                   <motion.div
                     animate={{ scale: [1, 1.85], opacity: [0.55, 0] }}
@@ -475,7 +475,7 @@ export default function MegaphoneRadarPanel({ bcvRate = 1 }: MegaphoneRadarPanel
                     className="aura-mega-sonar__ring"
                   />
                   <div className="aura-mega-sonar__core">
-                    <Megaphone size={20} />
+                    <EncargoIcon size={20} />
                   </div>
                 </div>
 
@@ -623,7 +623,7 @@ export default function MegaphoneRadarPanel({ bcvRate = 1 }: MegaphoneRadarPanel
                   type="button"
                   onClick={() => {
                     playTap();
-                    clearActiveMegaphone();
+                    clearActiveEncargo();
                   }}
                   className="ui-btn ui-btn--soft ui-btn--sm"
                 >

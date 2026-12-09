@@ -1,11 +1,11 @@
-// src/lib/megaphone.ts
-// Arquitectura completa de "El Megáfono" - Búsqueda Inversa en Tiempo Real
+// src/lib/encargo.ts
+// Arquitectura completa de "El Encargo" - Búsqueda Inversa en Tiempo Real
 
 import { supabase } from '@/lib/supabase';
-import { MegaphoneRequest, MegaphoneQuote, Store } from '@/types';
+import { EncargoRequest, EncargoQuote, Store } from '@/types';
 import { AURA_OFFICIAL_CATEGORIES } from '@/lib/categories';
 
-export interface CreateMegaphoneRequestParams {
+export interface CreateEncargoRequestParams {
   userId?: string | null;
   customerName?: string | null;
   customerPhone?: string | null;
@@ -14,7 +14,7 @@ export interface CreateMegaphoneRequestParams {
   city?: string;
 }
 
-export interface SubmitMegaphoneQuoteParams {
+export interface SubmitEncargoQuoteParams {
   requestId: string;
   storeId: string;
   priceUsd: number;
@@ -24,7 +24,7 @@ export interface SubmitMegaphoneQuoteParams {
   initialStock?: number;
 }
 
-export interface AcceptMegaphoneQuoteParams {
+export interface AcceptEncargoQuoteParams {
   quoteId: string;
   customerName?: string;
   customerPhone?: string;
@@ -34,11 +34,11 @@ export interface AcceptMegaphoneQuoteParams {
 /**
  * Consulta la cantidad de solicitudes lanzadas por el usuario en las últimas 24 horas.
  */
-export async function getUser24hMegaphoneCount(userId?: string | null, phone?: string | null): Promise<number> {
+export async function getUser24hEncargoCount(userId?: string | null, phone?: string | null): Promise<number> {
   try {
     const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
     let query = supabase
-      .from('megaphone_requests')
+      .from('encargo_requests')
       .select('id', { count: 'exact', head: true })
       .gte('created_at', twentyFourHoursAgo);
 
@@ -59,12 +59,12 @@ export async function getUser24hMegaphoneCount(userId?: string | null, phone?: s
 }
 
 /**
- * 1. LANZAR EL MEGÁFONO
- * Inserta directamente en la tabla megaphone_requests de Supabase.
+ * 1. LANZAR EL ENCARGO
+ * Inserta directamente en la tabla encargo_requests de Supabase.
  */
-export async function createMegaphoneRequest(params: CreateMegaphoneRequestParams): Promise<{
+export async function createEncargoRequest(params: CreateEncargoRequestParams): Promise<{
   success: boolean;
-  request?: MegaphoneRequest;
+  request?: EncargoRequest;
   error?: string;
 }> {
   const cleanQuery = params.queryText.trim();
@@ -77,7 +77,7 @@ export async function createMegaphoneRequest(params: CreateMegaphoneRequestParam
   try {
     const insertPayload = {
       user_id: params.userId || null,
-      customer_name: params.customerName?.trim() || 'Comprador Radar',
+      customer_name: params.customerName?.trim() || 'Comprador Explorar',
       customer_phone: params.customerPhone?.trim() || null,
       query_text: cleanQuery,
       category_id: params.categoryId || 'moda',
@@ -87,19 +87,19 @@ export async function createMegaphoneRequest(params: CreateMegaphoneRequestParam
     };
 
     const { data, error } = await supabase
-      .from('megaphone_requests')
+      .from('encargo_requests')
       .insert([insertPayload])
       .select('*')
       .single();
 
     if (error) {
-      console.error('Error insertando megaphone_request en Supabase:', error);
+      console.error('Error insertando encargo_request en Supabase:', error);
       return { success: false, error: error.message };
     }
 
     return {
       success: true,
-      request: data as MegaphoneRequest,
+      request: data as EncargoRequest,
     };
   } catch (err: any) {
     return { success: false, error: err.message || 'Error al conectar con la base de datos.' };
@@ -107,12 +107,12 @@ export async function createMegaphoneRequest(params: CreateMegaphoneRequestParam
 }
 
 /**
- * 2. RESPONDER AL MEGÁFONO EN 3 SEGUNDOS (Comerciante / Mostrador)
+ * 2. RESPONDER AL ENCARGO EN 3 SEGUNDOS (Comerciante / Mostrador)
  * Candado B2B y auto-alimentación directa en el catálogo de Supabase.
  */
-export async function submitMegaphoneQuote(params: SubmitMegaphoneQuoteParams): Promise<{
+export async function submitEncargoQuote(params: SubmitEncargoQuoteParams): Promise<{
   success: boolean;
-  quote?: MegaphoneQuote;
+  quote?: EncargoQuote;
   quotaExceeded?: boolean;
   autoSeededProductId?: string;
   error?: string;
@@ -135,7 +135,7 @@ export async function submitMegaphoneQuote(params: SubmitMegaphoneQuoteParams): 
       return { success: false, error: 'Vitrina comercial no encontrada en la base de datos.' };
     }
 
-    const currentQuotaUsed = store?.megaphone_quota_used ?? 0;
+    const currentQuotaUsed = store?.encargo_quota_used ?? 0;
     const isBasicPlan = !store?.plan_tier || store.plan_tier === 'VITRINA_20';
 
     if (isBasicPlan && currentQuotaUsed >= 5) {
@@ -148,7 +148,7 @@ export async function submitMegaphoneQuote(params: SubmitMegaphoneQuoteParams): 
 
     // Obtener información de la solicitud para auto-seeding
     const { data: reqData } = await supabase
-      .from('megaphone_requests')
+      .from('encargo_requests')
       .select('query_text, category_id')
       .eq('id', params.requestId)
       .maybeSingle();
@@ -168,7 +168,7 @@ export async function submitMegaphoneQuote(params: SubmitMegaphoneQuoteParams): 
           .insert([{
             name: productTitle,
             slug: uniqueSlug,
-            description: params.quickNote ? `Cotizado vía El Megáfono: ${params.quickNote}` : 'Disponible en vitrina física',
+            description: params.quickNote ? `Cotizado vía El Encargo: ${params.quickNote}` : 'Disponible en vitrina física',
             category: productCategory,
             archetype: 'RETAIL_STANDARD',
             regular_price_usd: params.priceUsd,
@@ -183,7 +183,7 @@ export async function submitMegaphoneQuote(params: SubmitMegaphoneQuoteParams): 
           .single();
 
         if (pError) {
-          console.error('Error insertando producto desde Megáfono:', pError);
+          console.error('Error insertando producto desde Encargo:', pError);
         }
 
         if (newProd?.id) {
@@ -200,7 +200,7 @@ export async function submitMegaphoneQuote(params: SubmitMegaphoneQuoteParams): 
               metadata: {
                 is_wholesale: false,
                 has_discount: false,
-                source: 'megaphone_opt_in',
+                source: 'encargo_opt_in',
               },
             }]);
 
@@ -213,7 +213,7 @@ export async function submitMegaphoneQuote(params: SubmitMegaphoneQuoteParams): 
       }
     }
 
-    // 3. Insertar cotización en la tabla megaphone_quotes
+    // 3. Insertar cotización en la tabla encargo_quotes
     const quotePayload = {
       request_id: params.requestId,
       store_id: params.storeId,
@@ -225,7 +225,7 @@ export async function submitMegaphoneQuote(params: SubmitMegaphoneQuoteParams): 
     };
 
     const { data: quote, error: quoteErr } = await supabase
-      .from('megaphone_quotes')
+      .from('encargo_quotes')
       .insert([quotePayload])
       .select('*')
       .single();
@@ -238,10 +238,10 @@ export async function submitMegaphoneQuote(params: SubmitMegaphoneQuoteParams): 
     // Incrementar cuota usada en la tienda
     await supabase
       .from('stores')
-      .update({ megaphone_quota_used: currentQuotaUsed + 1 })
+      .update({ encargo_quota_used: currentQuotaUsed + 1 })
       .eq('id', params.storeId);
 
-    const fullQuote: MegaphoneQuote = {
+    const fullQuote: EncargoQuote = {
       ...quote,
       store: {
         id: store.id,
@@ -262,7 +262,7 @@ export async function submitMegaphoneQuote(params: SubmitMegaphoneQuoteParams): 
       autoSeededProductId,
     };
   } catch (err: any) {
-    console.error('Error en submitMegaphoneQuote:', err);
+    console.error('Error en submitEncargoQuote:', err);
     return { success: false, error: err.message || 'Error al cotizar.' };
   }
 }
@@ -271,7 +271,7 @@ export async function submitMegaphoneQuote(params: SubmitMegaphoneQuoteParams): 
  * 3. ACEPTAR COTIZACIÓN GANADORA (Comprador)
  * Actualiza estados en Supabase y crea la reserva en la tabla reservations.
  */
-export async function acceptMegaphoneQuote(params: AcceptMegaphoneQuoteParams): Promise<{
+export async function acceptEncargoQuote(params: AcceptEncargoQuoteParams): Promise<{
   success: boolean;
   reservation?: any;
   revealedStore?: Partial<Store>;
@@ -284,7 +284,7 @@ export async function acceptMegaphoneQuote(params: AcceptMegaphoneQuoteParams): 
 
     // Obtener cotización
     const { data: quote, error: qErr } = await supabase
-      .from('megaphone_quotes')
+      .from('encargo_quotes')
       .select('*')
       .eq('id', params.quoteId)
       .single();
@@ -297,7 +297,7 @@ export async function acceptMegaphoneQuote(params: AcceptMegaphoneQuoteParams): 
     const [storeRes, reqRes] = await Promise.all([
       supabase.from('stores').select('*').eq('id', quote.store_id).maybeSingle(),
       quote.request_id
-        ? supabase.from('megaphone_requests').select('*').eq('id', quote.request_id).maybeSingle()
+        ? supabase.from('encargo_requests').select('*').eq('id', quote.request_id).maybeSingle()
         : Promise.resolve({ data: null }),
     ]);
 
@@ -312,7 +312,7 @@ export async function acceptMegaphoneQuote(params: AcceptMegaphoneQuoteParams): 
     // Actualizar estados en Supabase
     try {
       await supabase
-        .from('megaphone_quotes')
+        .from('encargo_quotes')
         .update({ 
           status: 'ACCEPTED_BY_BUYER',
           pin_code: pin
@@ -320,20 +320,20 @@ export async function acceptMegaphoneQuote(params: AcceptMegaphoneQuoteParams): 
         .eq('id', params.quoteId);
     } catch {
       await supabase
-        .from('megaphone_quotes')
+        .from('encargo_quotes')
         .update({ status: 'ACCEPTED_BY_BUYER' })
         .eq('id', params.quoteId);
     }
 
     if (quote.request_id) {
       await supabase
-        .from('megaphone_requests')
+        .from('encargo_requests')
         .update({ status: 'LOCKED_WINNER' })
         .eq('id', quote.request_id);
 
       // Descartar resto de cotizaciones de la misma solicitud
       await supabase
-        .from('megaphone_quotes')
+        .from('encargo_quotes')
         .update({ status: 'REJECTED' })
         .eq('request_id', quote.request_id)
         .neq('id', params.quoteId);
@@ -375,7 +375,7 @@ export async function acceptMegaphoneQuote(params: AcceptMegaphoneQuoteParams): 
       product_name: queryText,
       store_name: targetStore.name || null,
       image_url: quote.photo_url || null,
-      customer_name: (params.customerName || 'Comprador Radar (Megáfono)').trim(),
+      customer_name: (params.customerName || 'Comprador Explorar (Encargo)').trim(),
       customer_phone: (params.customerPhone || '04120000000').trim(),
       selected_size: 'Única',
       total_price: priceUsd,
@@ -404,7 +404,7 @@ export async function acceptMegaphoneQuote(params: AcceptMegaphoneQuoteParams): 
         pin_code: pin,
         store_id: isValidUUID(targetStore.id) ? targetStore.id : null,
         product_id: validProductId,
-        customer_name: (params.customerName || 'Comprador Radar (Megáfono)').trim(),
+        customer_name: (params.customerName || 'Comprador Explorar (Encargo)').trim(),
         customer_phone: (params.customerPhone || '04120000000').trim(),
         selected_size: 'Única',
         total_price: priceUsd,
@@ -424,7 +424,7 @@ export async function acceptMegaphoneQuote(params: AcceptMegaphoneQuoteParams): 
         resData = res2.data;
       } else {
         rInsertErr = res2.error || res1.error;
-        console.error('Error insertando reserva de megáfono en Supabase:', rInsertErr);
+        console.error('Error insertando reserva de encargo en Supabase:', rInsertErr);
       }
     }
 
@@ -449,7 +449,7 @@ export async function acceptMegaphoneQuote(params: AcceptMegaphoneQuoteParams): 
       product_id: validProductId || quote.auto_seeded_product_id || null,
       product_name: queryText,
       product_image: quote.photo_url || null,
-      customer_name: params.customerName || 'Comprador Radar (Megáfono)',
+      customer_name: params.customerName || 'Comprador Explorar (Encargo)',
       customer_phone: params.customerPhone || '04120000000',
       price_usd: priceUsd,
       total_price: priceUsd,
@@ -473,12 +473,12 @@ export async function acceptMegaphoneQuote(params: AcceptMegaphoneQuoteParams): 
 }
 
 /**
- * Carga cotizaciones activas de una solicitud para el comprador en Radar
+ * Carga cotizaciones activas de una solicitud para el comprador en Explorar
  */
-export async function fetchQuotesForRequest(requestId: string): Promise<MegaphoneQuote[]> {
+export async function fetchQuotesForRequest(requestId: string): Promise<EncargoQuote[]> {
   try {
     const { data: quotes, error: quotesErr } = await supabase
-      .from('megaphone_quotes')
+      .from('encargo_quotes')
       .select('*')
       .eq('request_id', requestId)
       .order('created_at', { ascending: false });
@@ -514,7 +514,7 @@ export async function fetchQuotesForRequest(requestId: string): Promise<Megaphon
         sector_zone: 'Sector Centro',
         rating: 4.9,
       },
-    })) as unknown as MegaphoneQuote[];
+    })) as unknown as EncargoQuote[];
   } catch (err) {
     console.warn('Error en fetchQuotesForRequest:', err);
     return [];
@@ -522,16 +522,16 @@ export async function fetchQuotesForRequest(requestId: string): Promise<Megaphon
 }
 
 /**
- * Carga solicitudes abiertas de Megáfono para una tienda física
+ * Carga solicitudes abiertas de Encargo para una tienda física
  */
 export async function fetchOpenRequestsForStore(
   storeId: string,
   categoryId?: string
-): Promise<(MegaphoneRequest & { alreadyQuoted?: boolean })[]> {
+): Promise<(EncargoRequest & { alreadyQuoted?: boolean })[]> {
   try {
     const now = new Date().toISOString();
     let query = supabase
-      .from('megaphone_requests')
+      .from('encargo_requests')
       .select('*')
       .eq('status', 'OPEN')
       .gt('expires_at', now)
@@ -554,7 +554,7 @@ export async function fetchOpenRequestsForStore(
 
     const { data, error } = await query;
     if (error || !data) {
-      if (error) console.error('Error fetching open megaphone requests:', error);
+      if (error) console.error('Error fetching open encargo requests:', error);
       return [];
     }
 
@@ -564,7 +564,7 @@ export async function fetchOpenRequestsForStore(
 
     if (reqIds.length > 0) {
       const { data: quotes } = await supabase
-        .from('megaphone_quotes')
+        .from('encargo_quotes')
         .select('request_id')
         .eq('store_id', storeId)
         .in('request_id', reqIds);
@@ -577,7 +577,7 @@ export async function fetchOpenRequestsForStore(
     return data.map((r) => ({
       ...r,
       alreadyQuoted: quotedSet.has(r.id),
-    })) as (MegaphoneRequest & { alreadyQuoted?: boolean })[];
+    })) as (EncargoRequest & { alreadyQuoted?: boolean })[];
   } catch {
     return [];
   }

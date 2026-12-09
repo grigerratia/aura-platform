@@ -76,7 +76,7 @@ export function StepOptionATicket({
       </div>
 
       <button type="button" onClick={onClose} className="aura-sheet-btn aura-sheet-btn--primary">
-        Listo · Ver en Mis Pases
+        Listo · Ver en Reservas
       </button>
     </div>
   );
@@ -204,7 +204,7 @@ export function StepOptionBConfirmed({
           }}
           className="aura-sheet-btn aura-sheet-btn--primary"
         >
-          Listo · Ver en Mis Pases
+          Listo · Ver en Reservas
         </button>
       </div>
     </div>
