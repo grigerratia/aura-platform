@@ -48,7 +48,7 @@ export async function POST(req: NextRequest) {
 
     const { data: stores, error: storeErr } = await supabaseAdmin
       .from('stores')
-      .select('id, name, owner_whatsapp, plan_tier, encargo_quota_used, verification_status, is_verified, zone, sector_zone, rating')
+      .select('*')
       .ilike('owner_whatsapp', `%${phoneSuffix}%`)
       .limit(1);
 

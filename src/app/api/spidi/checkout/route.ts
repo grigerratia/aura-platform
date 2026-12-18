@@ -58,7 +58,7 @@ async function resolveAuthoritativePriceUsd(
   ) {
     const { data: sp } = await supabaseAdmin
       .from('store_products')
-      .select('price, discount_percent, discount_ends_at, has_discount, metadata, products(*)')
+      .select('*, products(*)')
       .eq('store_id', reservation.store_id)
       .eq('product_id', reservation.product_id)
       .maybeSingle();
@@ -182,13 +182,16 @@ export async function POST(req: NextRequest) {
     // 4. Verificar tienda activa y verificada
     let store: Record<string, any> | null = null;
     if (reservation.store_id) {
-      const { data: storeData } = await supabaseAdmin
+      const { data: storeData, error: storeErr } = await supabaseAdmin
         .from('stores')
-        .select('id, name, verification_status, is_verified, spidi_recipient_agreement_id')
+        .select('*')
         .eq('id', reservation.store_id)
         .maybeSingle();
+      if (storeErr) {
+        console.error('[SPIDI Checkout] Error leyendo tienda:', storeErr.message);
+      }
       store = storeData;
-      if (store && !isStoreVerified(store)) {
+      if (!store || !isStoreVerified(store)) {
         return NextResponse.json(
           { error: 'Esta tienda no está habilitada actualmente para recibir pagos.' },
           { status: 403 }

@@ -70,11 +70,15 @@ export async function POST(req: NextRequest) {
     }
 
     // 1. Verificar tienda activa y verificada
-    const { data: store } = await supabaseAdmin
+    const { data: store, error: storeErr } = await supabaseAdmin
       .from('stores')
-      .select('id, name, address, zone, owner_whatsapp, verification_status, is_verified, spidi_recipient_agreement_id')
+      .select('*')
       .eq('id', storeId)
       .maybeSingle();
+
+    if (storeErr) {
+      console.error('[Create Reservation] Error leyendo tienda:', storeErr.message);
+    }
 
     if (!store || !isStoreVerified(store)) {
       return NextResponse.json(
@@ -95,14 +99,18 @@ export async function POST(req: NextRequest) {
     }
 
     // 2. Verificar inventario y precio real en servidor (nunca confiar en el precio del navegador)
-    const { data: sp } = await supabaseAdmin
+    const { data: sp, error: spErr } = await supabaseAdmin
       .from('store_products')
-      .select('id, price, stock, is_active, discount_percent, discount_ends_at, has_discount, metadata, products(*)')
+      .select('*, products(*)')
       .eq('store_id', storeId)
       .eq('product_id', productId)
       .maybeSingle();
 
-    if (!sp || !sp.is_active || Number(sp.stock ?? 0) <= 0) {
+    if (spErr) {
+      console.error('[Create Reservation] Error leyendo store_products:', spErr.message);
+    }
+
+    if (!sp || sp.is_active === false || Number(sp.stock ?? 0) <= 0) {
       return NextResponse.json(
         { error: 'Este producto se encuentra agotado en la tienda.', code: 'OUT_OF_STOCK' },
         { status: 409 }
