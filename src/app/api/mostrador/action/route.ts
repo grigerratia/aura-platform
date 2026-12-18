@@ -216,7 +216,7 @@ export async function POST(req: NextRequest) {
       }
       await supabaseAdmin
         .from('reservations')
-        .update({ status: 'REJECTED_OUT_OF_STOCK', updated_at: nowIso })
+        .update({ status: 'cancelled', updated_at: nowIso })
         .eq('id', reservation.id)
         .eq('store_id', storeId);
 
@@ -228,7 +228,7 @@ export async function POST(req: NextRequest) {
           .eq('product_id', reservation.product_id);
       }
 
-      return NextResponse.json({ success: true, status: 'REJECTED_OUT_OF_STOCK' });
+      return NextResponse.json({ success: true, status: 'cancelled' });
     }
 
     if (action === 'cancel_waiting') {

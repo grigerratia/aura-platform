@@ -179,7 +179,9 @@ export async function POST(req: NextRequest) {
     ).trim();
     const customerPhone = String(
       profile?.phone || body?.customerPhone || user.phone || user.user_metadata?.phone || ''
-    ).trim();
+    )
+      .trim()
+      .slice(0, 20);
 
     const basePayload: Record<string, unknown> = {
       user_id: user.id,
@@ -191,7 +193,7 @@ export async function POST(req: NextRequest) {
       selected_size: selectedVariant,
       total_price: serverPriceUsd,
       bcv_rate: bcvRate > 0 ? bcvRate : 1,
-      status: mode === 'reserva_3h' ? 'confirmed' : 'AWAITING_UNLOCK_PAYMENT',
+      status: mode === 'reserva_3h' ? 'confirmed' : 'STOCK_VERIFIED',
       expires_at: expiresAt,
     };
 
