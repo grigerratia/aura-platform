@@ -88,7 +88,9 @@ export default function PurchaseCelebrationModal({
   const levelInfo = resolveAuraLevel(trustScore);
   const earnedPoints = getReservationPointsDelta(reservation);
   const rankName = `Nivel ${levelInfo.name}`;
-  const paidBalance = reservation.store_pay_balance_usd ?? reservation.price_usd ?? 0;
+  const paidBalance = Number(
+    reservation.price_usd || reservation.total_price || reservation.store_pay_balance_usd || 0
+  );
   const pinCode = reservation.pin || reservation.pin_code;
 
   return createPortal(

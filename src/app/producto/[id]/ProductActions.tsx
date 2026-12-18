@@ -38,8 +38,16 @@ export default function ProductActions({
 }: Props) {
   const hasWholesale = Boolean(product.is_wholesale && Number(product.wholesale_price_usd || 0) > 0);
   const [buyMode, setBuyMode] = useState<'circulo' | 'individual'>(
-    hasWholesale && initialMode === 'circulo' ? 'circulo' : hasWholesale ? 'circulo' : 'individual'
+    hasWholesale && initialMode === 'circulo' ? 'circulo' : 'individual'
   );
+  const primaryVariantOptions =
+    product.variants?.[0]?.options && product.variants[0].options.length > 0
+      ? product.variants[0].options
+      : product.sizes && product.sizes.length > 0
+      ? product.sizes
+      : [];
+  const primaryVariantLabel = product.variants?.[0]?.label || 'Talla';
+  const [selectedVariant, setSelectedVariant] = useState<string>(primaryVariantOptions[0] || '');
 
   const [isReserveModalOpen, setIsReserveModalOpen] = useState(false);
   const [isCirculoModalOpen, setIsCirculoModalOpen] = useState(false);
@@ -229,6 +237,29 @@ export default function ProductActions({
             <span className="pdp-price__ves">Bs. {individualVes}</span>
           </div>
 
+          {primaryVariantOptions.length > 0 && (
+            <div className="pdp-section" style={{ marginBottom: 8 }}>
+              <span className="pdp-section__title">{primaryVariantLabel}</span>
+              <div className="pdp-chips">
+                {primaryVariantOptions.map((opt) => (
+                  <button
+                    key={opt}
+                    type="button"
+                    onClick={() => setSelectedVariant(opt)}
+                    className={`ui-chip ${selectedVariant === opt ? 'ui-chip--active' : ''}`}
+                    style={{
+                      cursor: 'pointer',
+                      borderColor: selectedVariant === opt ? 'var(--aura-sky)' : undefined,
+                      fontWeight: selectedVariant === opt ? 700 : undefined,
+                    }}
+                  >
+                    {opt}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           {isOutOfStock ? (
             <button
               type="button"
@@ -254,9 +285,10 @@ export default function ProductActions({
       <ProductBottomSheet
         product={isReserveModalOpen ? productWithStore : null}
         onClose={() => setIsReserveModalOpen(false)}
-        onSuccessUnlock={() => setIsReserveModalOpen(false)}
+        onSuccessUnlock={() => {}}
         stores={[store]}
         tasa={tasa}
+        initialVariant={selectedVariant || undefined}
       />
 
       <CirculoJoinModal

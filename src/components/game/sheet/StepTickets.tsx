@@ -1,5 +1,5 @@
 'use client';
-import { formatVes } from '@/lib/currency';
+import { formatVes, buildWhatsAppUrl } from '@/lib/currency';
 
 import { getReservationPointsDelta } from '@/lib/auraPoints';
 
@@ -68,7 +68,7 @@ export function StepOptionATicket({
           <span className="aura-summary-cell__value">${auraPrice.toFixed(2)} USD</span>
         </div>
         <div className="aura-summary-cell">
-          <span className="aura-summary-cell__label">Tasa BCV</span>
+          <span className="aura-summary-cell__label">Equivalente BCV</span>
           <span className="aura-summary-cell__value aura-summary-cell__value--emerald">
             {formatVes(totalVES)}
           </span>
@@ -115,19 +115,20 @@ export function StepOptionBConfirmed({
   onClose: () => void;
   playTap: () => void;
 }) {
+  const waMessage =
+    `Hola ${storeName}, ya confirmé mi ${splitMode === 'full_100' ? 'compra' : 'apartado'} en Aura para "${product.name}" (${selectedVariant}).\n` +
+    `PIN de retiro: #${generatedPin}\n` +
+    (pagoMovilRef ? `Referencia SPIDI: ${pagoMovilRef.trim()}\n` : '') +
+    `Pagado: ${paidTotalUSD.toFixed(2)} USD (${formatVes(paidTotalVES)}).\n` +
+    (storeBalanceUSD > 0
+      ? `Saldo al retirar: ${storeBalanceUSD.toFixed(2)} USD (Válido por 7 días).`
+      : `Pagado al 100% — listo para retirar (Válido por 7 días).`);
+  const waUrl = buildWhatsAppUrl(storePhoneRaw, waMessage);
+
   const handleWhatsApp = () => {
+    if (!waUrl) return;
     playTap();
-    const waText = encodeURIComponent(
-      `Hola ${storeName}, ya confirmé mi ${splitMode === 'full_100' ? 'compra' : 'apartado'} en Aura para "${product.name}" (${selectedVariant}).\n` +
-        `PIN de retiro: #${generatedPin}\n` +
-        (pagoMovilRef ? `Referencia SPIDI: ${pagoMovilRef.trim()}\n` : '') +
-        `Pagado: ${paidTotalUSD.toFixed(2)} USD (${formatVes(paidTotalVES)}).\n` +
-        (storeBalanceUSD > 0
-          ? `Saldo al retirar: ${storeBalanceUSD.toFixed(2)} USD (Válido por 7 días).`
-          : `Pagado al 100% — listo para retirar (Válido por 7 días).`)
-    );
-    const phone = storePhoneRaw.startsWith('58') ? storePhoneRaw : `58${storePhoneRaw}`;
-    window.open(`https://wa.me/${phone}?text=${waText}`, '_blank');
+    window.open(waUrl, '_blank', 'noopener,noreferrer');
   };
 
   return (
@@ -186,14 +187,16 @@ export function StepOptionBConfirmed({
           </a>
         )}
 
-        <button
-          type="button"
-          onClick={handleWhatsApp}
-          className="aura-sheet-btn aura-sheet-btn--whatsapp"
-        >
-          <MessageCircle size={15} />
-          <span>Coordinar retiro por WhatsApp</span>
-        </button>
+        {waUrl && (
+          <button
+            type="button"
+            onClick={handleWhatsApp}
+            className="aura-sheet-btn aura-sheet-btn--whatsapp"
+          >
+            <MessageCircle size={15} />
+            <span>Coordinar retiro por WhatsApp</span>
+          </button>
+        )}
 
         <button
           type="button"

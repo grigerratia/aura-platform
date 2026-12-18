@@ -5,11 +5,13 @@ export const COOKIE_MASTER = 'aura_master_session';
 export const COOKIE_MOSTRADOR = 'aura_mostrador_session';
 
 function obtenerSecretoFirma(): string {
-  const secreto = process.env.SESSION_SIGNING_SECRET || process.env.SPIDI_WEBHOOK_SECRET;
+  const secreto = process.env.SESSION_SIGNING_SECRET?.trim();
   if (secreto) return secreto;
 
   if (process.env.NODE_ENV === 'production') {
-    throw new Error('[Aura Seguridad] Falta SESSION_SIGNING_SECRET en producción.');
+    throw new Error(
+      '[Aura Seguridad] Falta SESSION_SIGNING_SECRET en producción. Configúralo como secreto independiente.'
+    );
   }
 
   return 'aura-dev-signing-secret-solo-local';

@@ -3,7 +3,7 @@
 import QRCode from 'qrcode';
 
 export function generateQRMatrix(texto: string): boolean[][] {
-  const contenido = (texto || 'AURA').trim();
+  const contenido = String(texto || '').trim() || 'AURA';
   const qr = QRCode.create(contenido, { errorCorrectionLevel: 'M' });
   const tamano = qr.modules.size;
   const matriz: boolean[][] = [];

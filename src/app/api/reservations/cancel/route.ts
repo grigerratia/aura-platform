@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerAuthUser } from '@/lib/serverAuth';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
+import { creditWalletAtomic } from '@/lib/walletServer';
+import { releaseSessionWalletHold } from '@/lib/spidiSettlement';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -53,7 +55,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Reserva no encontrada.' }, { status: 404 });
     }
 
-    if (reservation.user_id && reservation.user_id !== user.id) {
+    // Propiedad estricta: rechazar incluso reservas huérfanas sin user_id
+    if (!reservation.user_id || reservation.user_id !== user.id) {
       return NextResponse.json(
         { error: 'No tienes permiso para modificar esta reserva.' },
         { status: 403 }
@@ -92,18 +95,40 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Reembolso en servidor solo si hubo pago previo de comisión Aura (flujo legado fase 1 sin pago a tienda)
-    const canRefundLegacyFee =
+    // Liberar cualquier sesión SPIDI 'created' y su hold de billetera asociados a esta reserva
+    const { data: openSessions } = await supabaseAdmin
+      .from('spidi_transactions')
+      .select('session_id')
+      .eq('reservation_id', reservation.id)
+      .eq('status', 'created');
+
+    if (openSessions && openSessions.length > 0) {
+      await supabaseAdmin
+        .from('spidi_transactions')
+        .update({ status: 'expired', updated_at: new Date().toISOString() })
+        .eq('reservation_id', reservation.id)
+        .eq('status', 'created');
+
+      for (const s of openSessions) {
+        await releaseSessionWalletHold(s.session_id, 'cancelled');
+      }
+    }
+
+    // Reembolso en servidor solo si hubo pago REAL verificado de tarifa Aura (SPIDI o Billetera)
+    const hasVerifiedAuraPayment =
       reservation.aura_fee_status === 'paid' &&
-      Number(reservation.unlock_fee_usd || 0) > 0;
+      Number(reservation.unlock_fee_usd || 0) > 0 &&
+      (PAID_STATUSES.has(String(reservation.spidi_status || '')) ||
+        Boolean(reservation.paid_with_wallet) ||
+        String(reservation.aura_fee_reference || '').startsWith('SPIDI-') ||
+        String(reservation.aura_fee_reference || '').startsWith('WALLET-'));
 
     let refundedUsd = 0;
     const nowIso = new Date().toISOString();
 
-    if (canRefundLegacyFee) {
+    if (hasVerifiedAuraPayment) {
       refundedUsd = Number(Number(reservation.unlock_fee_usd).toFixed(2));
 
-      // Marcar primero como cancelada y reembolsada condicionando al estado previo (evita doble crédito)
       const { data: updatedRows, error: updErr } = await supabaseAdmin
         .from('reservations')
         .update({
@@ -123,29 +148,18 @@ export async function POST(req: NextRequest) {
       }
 
       if (updatedRows && updatedRows.length > 0) {
-        const { data: prof } = await supabaseAdmin
-          .from('profiles')
-          .select('wallet_credit_usd')
-          .eq('id', user.id)
-          .maybeSingle();
-
-        const currentCredit = Number(prof?.wallet_credit_usd || 0);
-        const newCredit = Number((currentCredit + refundedUsd).toFixed(2));
-
-        await supabaseAdmin
-          .from('profiles')
-          .update({ wallet_credit_usd: newCredit })
-          .eq('id', user.id);
-
-        try {
-          await supabaseAdmin.from('wallet_transactions').insert({
-            user_id: user.id,
-            reservation_id: reservation.id,
-            amount_usd: refundedUsd,
-            type: 'CREDIT_FROM_FIT_ISSUE',
-            description: `Reembolso a billetera por cancelación de reserva #${reservation.pin_code || ''}`,
-          });
-        } catch {}
+        const creditRes = await creditWalletAtomic({
+          userId: user.id,
+          reservationId: reservation.id,
+          amountUsd: refundedUsd,
+          type: 'CREDIT_FROM_FIT_ISSUE',
+          description: `Reembolso a billetera por cancelación de reserva #${reservation.pin_code || ''}`,
+          refTag: `cancel_refund_${reservation.id}`,
+        });
+        if (!creditRes.ok) {
+          console.error('[Cancel Reservation] Falló crédito atómico:', creditRes.error);
+          refundedUsd = 0;
+        }
       } else {
         refundedUsd = 0;
       }
@@ -161,6 +175,29 @@ export async function POST(req: NextRequest) {
           { status: 500 }
         );
       }
+    }
+
+    // Restaurar stock SOLO si la reserva era 'ultimo_par' y el producto quedó apagado en 0
+    if (
+      (reservation.status === 'ultimo_par' || reservation.payment_type === 'ultimo_par') &&
+      reservation.store_id &&
+      reservation.product_id
+    ) {
+      await supabaseAdmin
+        .from('store_products')
+        .update({ is_active: true, stock: 1 })
+        .eq('store_id', reservation.store_id)
+        .eq('product_id', reservation.product_id)
+        .eq('stock', 0)
+        .eq('is_active', false);
+    }
+
+    // Sincronizar miembro si era una reserva de Círculo
+    if (reservation.aura_fee_mode === 'circulos') {
+      await supabaseAdmin
+        .from('circulo_members')
+        .update({ status: 'CANCELLED', updated_at: nowIso })
+        .eq('reservation_id', reservation.id);
     }
 
     return NextResponse.json({

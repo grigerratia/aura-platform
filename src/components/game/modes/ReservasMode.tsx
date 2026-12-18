@@ -1,5 +1,5 @@
 'use client';
-import { formatVes } from '@/lib/currency';
+import { formatVes, buildWhatsAppUrl } from '@/lib/currency';
 import { getAuthHeaders } from '@/lib/clientAuth';
 
 import Link from 'next/link';
@@ -265,7 +265,6 @@ export default function ReservasMode({ onOpenWallet, onExploreExplorar, tasa = 0
 
         if (dbActive) {
           dbActive.forEach((r: any) => {
-            if (r.aura_fee_mode === 'circulos' && Number(r.unlock_fee_usd || 0) > 0 && r.aura_fee_status !== 'paid') return;
             if (r.expires_at && new Date(r.expires_at).getTime() <= nowMs) return;
             const pinKey = String(r.pin_code || r.pin || r.id || '');
             if (!pinKey) return;
@@ -312,6 +311,7 @@ export default function ReservasMode({ onOpenWallet, onExploreExplorar, tasa = 0
 
         void actError;
         setActiveList(Array.from(mergedMap.values()));
+        setAuthChecked(true);
         return;
       }
 
@@ -319,9 +319,11 @@ export default function ReservasMode({ onOpenWallet, onExploreExplorar, tasa = 0
       setActiveList([]);
       setCompletedTickets([]);
       setTrustScore(0);
+      setAuthChecked(true);
       return;
     } catch {
       setActiveList([]);
+      setAuthChecked(true);
     }
   }, [tasa]);
 
@@ -642,6 +644,8 @@ export default function ReservasMode({ onOpenWallet, onExploreExplorar, tasa = 0
                 : 0;
 
             const isCirculo = pass.aura_fee_mode === 'circulos';
+            const isCirculoPendingFee =
+              isCirculo && Number(pass.unlock_fee_usd || 0) > 0 && pass.aura_fee_status !== 'paid';
             const isStorePaidViaSpidi =
               pass.spidi_split_status === 'paid' ||
               pass.spidi_split_status === 'accredited' ||
@@ -649,10 +653,11 @@ export default function ReservasMode({ onOpenWallet, onExploreExplorar, tasa = 0
               pass.spidi_store_status === 'accredited' ||
               Boolean(pass.payment_reference);
             const isTrueReadyTicket =
-              pass.payment_type === 'reserva_3h' ||
-              pass.current_step === 'OPTION_A_TICKET' ||
-              pass.current_step === 'OPTION_B_CONFIRMED' ||
-              isStorePaidViaSpidi;
+              !isCirculoPendingFee &&
+              (pass.payment_type === 'reserva_3h' ||
+                pass.current_step === 'OPTION_A_TICKET' ||
+                pass.current_step === 'OPTION_B_CONFIRMED' ||
+                isStorePaidViaSpidi);
 
             const isApartadoPendingPayment =
               (pass.payment_type === 'apartado_7d' ||
@@ -663,6 +668,7 @@ export default function ReservasMode({ onOpenWallet, onExploreExplorar, tasa = 0
 
             const isStockConfirmedWaitingChoice =
               !isTrueReadyTicket &&
+              !isCirculoPendingFee &&
               !isApartadoPendingPayment &&
               (pass.status === 'STOCK_VERIFIED' ||
                 pass.status === 'confirmed' ||
@@ -674,11 +680,15 @@ export default function ReservasMode({ onOpenWallet, onExploreExplorar, tasa = 0
               pass.status === 'pendiente' ||
               pass.status === 'PENDING_STOCK_CHECK';
 
-            const statusBadge = isTrueReadyTicket
+            const statusBadge = isCirculoPendingFee
+              ? { cls: 'aura-resv__status--amber', label: 'Círculo · Liberar PIN' }
+              : isTrueReadyTicket
               ? isCirculo
                 ? { cls: 'aura-resv__status--violet', label: 'Círculo · 24h' }
                 : pass.payment_type === 'apartado_7d'
-                ? { cls: 'aura-resv__status--indigo', label: 'Apartado · 7 días' }
+                ? Number(pass.store_pay_balance_usd ?? 1) <= 0.01
+                  ? { cls: 'aura-resv__status--emerald', label: 'Pagado 100% · 7 días' }
+                  : { cls: 'aura-resv__status--indigo', label: 'Apartado · 7 días' }
                 : { cls: 'aura-resv__status--emerald', label: 'Listo · 3h' }
               : isApartadoPendingPayment
               ? { cls: 'aura-resv__status--indigo', label: 'Pago pendiente' }
@@ -773,7 +783,9 @@ export default function ReservasMode({ onOpenWallet, onExploreExplorar, tasa = 0
                         {isCirculo
                           ? 'Válido 24h en mostrador'
                           : pass.payment_type === 'apartado_7d'
-                          ? 'Guardado 7 días en depósito'
+                          ? Number(pass.store_pay_balance_usd ?? 1) <= 0.01
+                            ? 'Pagado 100% · $0 al retirar (7 días)'
+                            : `Restan $${Number(pass.store_pay_balance_usd || 0).toFixed(2)} al retirar (7 días)`
                           : 'Válido 3 horas en tienda'}
                       </span>
                     </div>
@@ -799,26 +811,33 @@ export default function ReservasMode({ onOpenWallet, onExploreExplorar, tasa = 0
                   </div>
                 )}
 
+                {isCirculoPendingFee && (
+                  <div className="aura-resv__action-box aura-resv__action-box--indigo">
+                    <div>
+                      <h4 className="aura-resv__action-title">¡Círculo completado!</h4>
+                      <p className="aura-resv__action-desc">
+                        Paga la tarifa Aura (${Number(pass.unlock_fee_usd || 0.5).toFixed(2)} USD) en Círculos para liberar tu PIN mayorista.
+                      </p>
+                    </div>
+                    <a
+                      href="/?modo=circulos"
+                      className="aura-reservas-btn aura-reservas-btn--indigo aura-reservas-btn--full"
+                      style={{ textDecoration: 'none' }}
+                    >
+                      <span>Liberar PIN en Círculos</span>
+                      <ArrowRight size={14} />
+                    </a>
+                  </div>
+                )}
+
                 {isApartadoPendingPayment && (
                   <div className="aura-resv__action-box aura-resv__action-box--indigo">
                     <div>
-                      <h4 className="aura-resv__action-title">Apartado en progreso</h4>
+                      <h4 className="aura-resv__action-title">Apartado 7 días en progreso</h4>
                       <div className="aura-resv__steps-row">
                         <span>
-                          Paso 1 (5%):{' '}
-                          <strong
-                            className={
-                              pass.aura_fee_status === 'paid'
-                                ? 'aura-text-emerald'
-                                : 'aura-text-amber'
-                            }
-                          >
-                            {pass.aura_fee_status === 'paid' ? 'Pagado' : 'Pendiente'}
-                          </strong>
-                        </span>
-                        <span>·</span>
-                        <span>
-                          Paso 2 (Tienda): <strong className="aura-text-amber">Pendiente</strong>
+                          Pago único SPIDI:{' '}
+                          <strong className="aura-text-amber">Pendiente de confirmar</strong>
                         </span>
                       </div>
                     </div>
@@ -827,7 +846,7 @@ export default function ReservasMode({ onOpenWallet, onExploreExplorar, tasa = 0
                       onClick={handleResume}
                       className="aura-reservas-btn aura-reservas-btn--indigo aura-reservas-btn--full"
                     >
-                      <span>Completar pago</span>
+                      <span>Completar pago SPIDI</span>
                       <ArrowRight size={14} />
                     </button>
                   </div>
@@ -841,26 +860,29 @@ export default function ReservasMode({ onOpenWallet, onExploreExplorar, tasa = 0
                 )}
 
                 <div className="aura-resv__footer">
-                  {pass.store_whatsapp ? (
-                    <a
-                      href={`https://wa.me/${String(pass.store_whatsapp).replace(/[^0-9]/g, '')}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="aura-resv__wa"
-                    >
-                      <span>WhatsApp tienda</span>
-                      <ArrowRight size={12} />
-                    </a>
-                  ) : (
-                    <span />
-                  )}
+                  {(() => {
+                    const waHref = buildWhatsAppUrl(pass.store_whatsapp);
+                    return waHref ? (
+                      <a
+                        href={waHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="aura-resv__wa"
+                      >
+                        <span>WhatsApp tienda</span>
+                        <ArrowRight size={12} />
+                      </a>
+                    ) : (
+                      <span />
+                    );
+                  })()}
 
                   <button
                     type="button"
                     onClick={() => handleCancelPass(pass)}
                     className="aura-resv__cancel"
                   >
-                    {isApartadoPendingPayment && pass.aura_fee_status === 'paid'
+                    {pass.aura_fee_status === 'paid' && !isStorePaidViaSpidi
                       ? 'Cancelar y reembolsar'
                       : 'Cancelar'}
                   </button>
@@ -876,7 +898,7 @@ export default function ReservasMode({ onOpenWallet, onExploreExplorar, tasa = 0
           </div>
           <h3 className="aura-reservas-empty__title">Sin reservas activas</h3>
           <p className="aura-reservas-empty__desc">
-            Aparta cualquier producto en Explorar o Circulos sin pagar por adelantado.
+            Aparta cualquier producto en Explorar, Rebajas o Círculos para retirar en tienda.
           </p>
           <button
             type="button"
@@ -886,7 +908,7 @@ export default function ReservasMode({ onOpenWallet, onExploreExplorar, tasa = 0
             }}
             className="aura-reservas-btn aura-reservas-btn--primary"
           >
-            Explorar Explorar
+            Ir a Explorar
           </button>
         </div>
       )}
@@ -943,7 +965,7 @@ export default function ReservasMode({ onOpenWallet, onExploreExplorar, tasa = 0
                 <div className="aura-history__right">
                   <span className="aura-history__pts">+{getReservationPointsDelta(t)} pts</span>
                   <span className="aura-history__amt">
-                    ${(t.store_pay_balance_usd || t.price_usd || 0).toFixed(2)} USD
+                    ${Number(t.price_usd || t.total_price || t.store_pay_balance_usd || 0).toFixed(2)} USD
                   </span>
                 </div>
               </div>

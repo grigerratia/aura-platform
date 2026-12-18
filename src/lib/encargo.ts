@@ -4,6 +4,7 @@
 import { supabase } from '@/lib/supabase';
 import { EncargoRequest, EncargoQuote, Store } from '@/types';
 import { AURA_OFFICIAL_CATEGORIES } from '@/lib/categories';
+import { resolveAuraLevel } from '@/lib/auraPoints';
 
 export interface CreateEncargoRequestParams {
   userId?: string | null;
@@ -70,6 +71,26 @@ export async function createEncargoRequest(params: CreateEncargoRequestParams): 
   const cleanQuery = params.queryText.trim();
   if (!cleanQuery) {
     return { success: false, error: 'Ingresa qué artículo estás buscando.' };
+  }
+
+  // Aplicar tope diario de Encargos según Nivel Aura (Bronce:2, Plata:4, Oro:6, Platino:10)
+  if (params.userId) {
+    try {
+      const [{ data: prof }, count24h] = await Promise.all([
+        supabase.from('profiles').select('trust_score, is_blocked').eq('id', params.userId).maybeSingle(),
+        getUser24hEncargoCount(params.userId, params.customerPhone),
+      ]);
+      if (prof?.is_blocked) {
+        return { success: false, error: 'Tu cuenta está suspendida temporalmente.' };
+      }
+      const level = resolveAuraLevel(Number(prof?.trust_score ?? 0));
+      if (count24h >= level.maxEncargoPerDay) {
+        return {
+          success: false,
+          error: `Alcanzaste tu límite de ${level.maxEncargoPerDay} encargos en 24h (Nivel ${level.name}).`,
+        };
+      }
+    } catch {}
   }
 
   const expiresAt = new Date(Date.now() + 30 * 60 * 1000).toISOString();

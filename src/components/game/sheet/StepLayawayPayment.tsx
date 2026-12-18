@@ -281,7 +281,6 @@ export default function StepLayawayPayment({
           <a
             href={spidiSession.paymentUrl}
             target="_blank"
-            rel="noopener noreferrer"
             onClick={() => playTap()}
             className="aura-sheet-btn aura-sheet-btn--primary"
             style={{ width: '100%', textDecoration: 'none' }}

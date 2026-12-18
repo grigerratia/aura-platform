@@ -102,12 +102,17 @@ export default function QrScannerModal({ isOpen, onClose, onScan }: Props) {
               if (ctx) {
                 ctx.drawImage(v, 0, 0, w, h);
                 const imageData = ctx.getImageData(0, 0, w, h);
-                const code = jsQR(imageData.data, w, h, { inversionAttempts: 'dontInvert' });
+                const code = jsQR(imageData.data, w, h, { inversionAttempts: 'attemptBoth' });
 
                 if (code?.data) {
                   const raw = code.data.trim();
+                  const exactMatch = raw.match(/(?:^|#|pin=)(\d{4})(?:\b|$)/i);
                   const digits = raw.replace(/\D/g, '');
-                  const pin = digits.length >= 4 ? digits.slice(-4) : raw;
+                  const pin = exactMatch
+                    ? exactMatch[1]
+                    : digits.length === 4
+                    ? digits
+                    : raw;
                   if (pin) {
                     scannedRef.current = true;
                     stopCamera();

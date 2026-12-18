@@ -17,7 +17,13 @@ export default function ProductTopBar({ tasa }: Props) {
         <div className="pdp-bar__left">
           <button
             type="button"
-            onClick={() => router.back()}
+            onClick={() => {
+              if (typeof window !== 'undefined' && window.history.length > 1) {
+                router.back();
+              } else {
+                router.push('/');
+              }
+            }}
             aria-label="Volver"
             className="ui-icon-btn"
           >

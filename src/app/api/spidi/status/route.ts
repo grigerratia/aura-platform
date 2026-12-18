@@ -1,6 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getServerAuthUser } from '@/lib/serverAuth';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
-import { getSpidiSessionStatus, isSpidiPhase, type SpidiPhase } from '@/lib/spidi';
+import { COOKIE_MASTER, COOKIE_MOSTRADOR, verificarTokenSesion } from '@/lib/sessionToken';
+import {
+  getSpidiSessionStatus,
+  isSpidiPhase,
+  validateSpidiAmountAndCurrency,
+  type SpidiPhase,
+} from '@/lib/spidi';
 import {
   extractSpidiPaymentMeta,
   failSession,
@@ -9,8 +16,10 @@ import {
   type SpidiTxRow,
 } from '@/lib/spidiSettlement';
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 const TX_COLUMNS =
-  'session_id, phase, reservation_pin, reservation_id, status, bank_reference_id, amount_usd, expected_amount_usd, store_amount_usd, aura_fee_usd, spidi_transaction_url, receiver_credits, receiver_credits_summary, payment_url, payment_qr, created_at';
+  'session_id, phase, reservation_pin, reservation_id, store_id, status, bank_reference_id, amount_usd, expected_amount_usd, store_amount_usd, aura_fee_usd, spidi_transaction_url, receiver_credits, receiver_credits_summary, payment_url, payment_qr, created_at';
 
 interface PhaseState {
   sessionId: string | null;
@@ -36,17 +45,72 @@ const EMPTY_STATE: PhaseState = {
   hasReceiverCredits: false,
 };
 
+interface AuthActor {
+  isMaster: boolean;
+  mostradorStoreId: string | null;
+  userId: string | null;
+}
+
+async function resolveActor(req: NextRequest): Promise<AuthActor> {
+  const masterSession = verificarTokenSesion<{ role: string }>(
+    req.cookies.get(COOKIE_MASTER)?.value
+  );
+  if (masterSession?.role === 'master') {
+    return { isMaster: true, mostradorStoreId: null, userId: null };
+  }
+
+  const mostradorSession = verificarTokenSesion<{ role: string; storeId: string }>(
+    req.cookies.get(COOKIE_MOSTRADOR)?.value
+  );
+  const mostradorStoreId =
+    mostradorSession?.role === 'mostrador' && mostradorSession.storeId
+      ? mostradorSession.storeId
+      : null;
+
+  const user = await getServerAuthUser(req);
+  return {
+    isMaster: false,
+    mostradorStoreId,
+    userId: user?.id || null,
+  };
+}
+
+async function canActorAccessTx(
+  actor: AuthActor,
+  tx: SpidiTxRow & { store_id?: string | null }
+): Promise<boolean> {
+  if (actor.isMaster) return true;
+  if (actor.mostradorStoreId && tx.store_id && actor.mostradorStoreId === tx.store_id) return true;
+  if (!actor.userId) return false;
+
+  if (tx.reservation_id && UUID_RE.test(tx.reservation_id)) {
+    const { data: res } = await supabaseAdmin
+      .from('reservations')
+      .select('user_id, store_id')
+      .eq('id', tx.reservation_id)
+      .maybeSingle();
+
+    if (res?.user_id === actor.userId) return true;
+    if (res?.store_id) {
+      const { data: st } = await supabaseAdmin
+        .from('stores')
+        .select('owner_id')
+        .eq('id', res.store_id)
+        .maybeSingle();
+      if (st?.owner_id === actor.userId) return true;
+    }
+  }
+
+  return false;
+}
+
 async function refreshFromSpidi(tx: SpidiTxRow): Promise<SpidiTxRow> {
   if (tx.status === 'failed' || tx.status === 'expired' || tx.status === 'superseded') {
     return tx;
   }
 
   // Si ya está acreditado con comprobante y liquidaciones, no volver a golpear SPIDI
-  if (
-    tx.status === 'accredited' &&
-    tx.spidi_transaction_url &&
-    tx.receiver_credits
-  ) {
+  if (tx.status === 'accredited' && tx.spidi_transaction_url && tx.receiver_credits) {
     return tx;
   }
 
@@ -56,6 +120,16 @@ async function refreshFromSpidi(tx: SpidiTxRow): Promise<SpidiTxRow> {
 
     if (remoteState === 'paid' || remoteState === 'accredited') {
       const meta = extractSpidiPaymentMeta(remote);
+      const check = validateSpidiAmountAndCurrency({
+        remoteAmount: meta.remoteAmount,
+        remoteCurrency: meta.remoteCurrency,
+        expectedAmountUsd: tx.expected_amount_usd ?? tx.amount_usd,
+      });
+      if (!check.ok) {
+        console.error(`[SPIDI Status] Monto/moneda inválido en ${tx.session_id}: ${check.reason}`);
+        return tx;
+      }
+
       const effectiveStatus: 'paid' | 'accredited' =
         remoteState === 'accredited' || Boolean(meta.receiverCredits) ? 'accredited' : 'paid';
       return await settleSession(tx, effectiveStatus, meta.bankRef, null, {
@@ -98,11 +172,14 @@ function toPhaseState(tx: SpidiTxRow | null): PhaseState {
   };
 }
 
-async function latestTxForPhase(pin: string, phase: SpidiPhase): Promise<SpidiTxRow | null> {
+async function latestTxForReservationPhase(
+  reservationId: string,
+  phase: SpidiPhase
+): Promise<SpidiTxRow | null> {
   const { data } = await supabaseAdmin
     .from('spidi_transactions')
     .select(TX_COLUMNS)
-    .eq('reservation_pin', pin)
+    .eq('reservation_id', reservationId)
     .eq('phase', phase)
     .neq('status', 'superseded')
     .order('created_at', { ascending: false });
@@ -111,16 +188,76 @@ async function latestTxForPhase(pin: string, phase: SpidiPhase): Promise<SpidiTx
   return rows.find((r) => isPaidStatus(r.status)) || rows[0] || null;
 }
 
+async function resolveAuthorizedReservationId(
+  actor: AuthActor,
+  reservationIdParam?: string | null,
+  pin?: string | null
+): Promise<string | null> {
+  if (reservationIdParam && UUID_RE.test(reservationIdParam)) {
+    const { data: res } = await supabaseAdmin
+      .from('reservations')
+      .select('id, user_id, store_id')
+      .eq('id', reservationIdParam)
+      .maybeSingle();
+    if (!res) return null;
+    if (actor.isMaster) return res.id;
+    if (actor.mostradorStoreId && res.store_id === actor.mostradorStoreId) return res.id;
+    if (actor.userId && res.user_id === actor.userId) return res.id;
+    if (actor.userId && res.store_id) {
+      const { data: st } = await supabaseAdmin
+        .from('stores')
+        .select('owner_id')
+        .eq('id', res.store_id)
+        .maybeSingle();
+      if (st?.owner_id === actor.userId) return res.id;
+    }
+    return null;
+  }
+
+  if (pin) {
+    let query = supabaseAdmin
+      .from('reservations')
+      .select('id')
+      .eq('pin_code', pin)
+      .order('created_at', { ascending: false })
+      .limit(1);
+
+    if (actor.isMaster) {
+      // Master puede consultar cualquier reserva por PIN
+    } else if (actor.mostradorStoreId) {
+      query = query.eq('store_id', actor.mostradorStoreId);
+    } else if (actor.userId) {
+      query = query.eq('user_id', actor.userId);
+    } else {
+      return null;
+    }
+
+    const { data: res } = await query.maybeSingle();
+    return res?.id || null;
+  }
+
+  return null;
+}
+
 export async function GET(req: NextRequest) {
   try {
+    const actor = await resolveActor(req);
+    if (!actor.isMaster && !actor.mostradorStoreId && !actor.userId) {
+      return NextResponse.json(
+        { error: 'Inicia sesión para consultar el estado de pago.' },
+        { status: 401 }
+      );
+    }
+
     const { searchParams } = new URL(req.url);
     const sessionId = searchParams.get('sessionId')?.trim();
+    const reservationIdParam = searchParams.get('reservationId')?.trim();
     const pin = searchParams.get('pin')?.trim();
     const phaseParam = searchParams.get('phase');
 
-    if (!sessionId && !pin) {
+    if (!sessionId && !reservationIdParam && !pin) {
       return NextResponse.json(
-        { error: 'Se requiere sessionId o pin para consultar el estado.' },
+        { error: 'Se requiere sessionId, reservationId o pin para consultar el estado.' },
         { status: 400 }
       );
     }
@@ -136,38 +273,53 @@ export async function GET(req: NextRequest) {
         return NextResponse.json({ ...EMPTY_STATE, sessionId, status: 'unknown' }, { status: 404 });
       }
 
+      const allowed = await canActorAccessTx(actor, data as any);
+      if (!allowed) {
+        return NextResponse.json({ error: 'No autorizado.' }, { status: 403 });
+      }
+
       const tx = await refreshFromSpidi(data as SpidiTxRow);
       return NextResponse.json({ ...toPhaseState(tx), phase: tx.phase });
     }
 
-    if (pin && isSpidiPhase(phaseParam)) {
-      const latest = await latestTxForPhase(pin, phaseParam);
+    const authorizedResId = await resolveAuthorizedReservationId(actor, reservationIdParam, pin);
+    if (!authorizedResId) {
+      if (isSpidiPhase(phaseParam)) {
+        return NextResponse.json({ ...EMPTY_STATE, phase: phaseParam });
+      }
+      return NextResponse.json({
+        pin: pin || null,
+        splitPayment: { ...EMPTY_STATE },
+        auraFee: { ...EMPTY_STATE },
+        storePayment: { ...EMPTY_STATE },
+      });
+    }
+
+    if (isSpidiPhase(phaseParam)) {
+      const latest = await latestTxForReservationPhase(authorizedResId, phaseParam);
       const tx = latest ? await refreshFromSpidi(latest) : null;
       return NextResponse.json({ ...toPhaseState(tx), phase: phaseParam });
     }
 
-    if (pin) {
-      const [splitLatest, auraLatest, storeLatest] = await Promise.all([
-        latestTxForPhase(pin, 'split_payment'),
-        latestTxForPhase(pin, 'aura_fee'),
-        latestTxForPhase(pin, 'store_payment'),
-      ]);
+    const [splitLatest, auraLatest, storeLatest] = await Promise.all([
+      latestTxForReservationPhase(authorizedResId, 'split_payment'),
+      latestTxForReservationPhase(authorizedResId, 'aura_fee'),
+      latestTxForReservationPhase(authorizedResId, 'store_payment'),
+    ]);
 
-      const [splitTx, auraTx, storeTx] = await Promise.all([
-        splitLatest ? refreshFromSpidi(splitLatest) : Promise.resolve(null),
-        auraLatest ? refreshFromSpidi(auraLatest) : Promise.resolve(null),
-        storeLatest ? refreshFromSpidi(storeLatest) : Promise.resolve(null),
-      ]);
+    const [splitTx, auraTx, storeTx] = await Promise.all([
+      splitLatest ? refreshFromSpidi(splitLatest) : Promise.resolve(null),
+      auraLatest ? refreshFromSpidi(auraLatest) : Promise.resolve(null),
+      storeLatest ? refreshFromSpidi(storeLatest) : Promise.resolve(null),
+    ]);
 
-      return NextResponse.json({
-        pin,
-        splitPayment: toPhaseState(splitTx),
-        auraFee: toPhaseState(auraTx),
-        storePayment: toPhaseState(storeTx),
-      });
-    }
-
-    return NextResponse.json({ error: 'Parámetros inválidos.' }, { status: 400 });
+    return NextResponse.json({
+      pin: pin || null,
+      reservationId: authorizedResId,
+      splitPayment: toPhaseState(splitTx),
+      auraFee: toPhaseState(auraTx),
+      storePayment: toPhaseState(storeTx),
+    });
   } catch (err: any) {
     console.error('[SPIDI Status Error]', err);
     return NextResponse.json(

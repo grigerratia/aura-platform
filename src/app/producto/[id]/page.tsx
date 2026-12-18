@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { MapPin, CheckCircle } from 'lucide-react';
 import getDolarTasa from '@/util/getDolarTasa';
 import { calcularPrecioProducto } from '@/lib/precios';
+import { isStoreVerified } from '@/lib/storeStatus';
+import { getEffectiveProduct } from '@/lib/flashDeals';
 import { Product, Store } from '@/types';
 import ProductTopBar from './ProductTopBar';
 import ProductGallery from './ProductGallery';
@@ -45,8 +47,17 @@ export default async function ProductPage({
   const sp = storeProduct as any;
   const rawProduct = sp.products || {};
   const rawStore = sp.stores || {};
+
+  if (!isStoreVerified(rawStore)) {
+    return notFound();
+  }
+
   const rawSpecs = rawProduct.specs && typeof rawProduct.specs === 'object' ? rawProduct.specs : {};
   const rawMeta = sp.metadata && typeof sp.metadata === 'object' ? sp.metadata : {};
+  const discountEndsAt = sp.discount_ends_at || rawMeta.discount_ends_at || rawSpecs.discount_ends_at || null;
+  const hasRawDiscount = Boolean(
+    sp.has_discount || rawMeta.has_discount || Number(sp.discount_percent || 0) > 0
+  );
 
   const isWholesale = Boolean(
     sp.is_wholesale || rawMeta.is_wholesale || rawProduct.is_wholesale || rawSpecs.is_wholesale
@@ -67,19 +78,20 @@ export default async function ProductPage({
         0
     ) || undefined;
 
-  const product: Product = {
+  const storePrice = Number(sp.price || rawProduct.price || 0);
+  const baseProduct: Product = {
     ...rawProduct,
     id: rawProduct.id || productId,
     store_product_id: sp.id,
     imageUrl: rawProduct.imageUrl || rawProduct.image_url || '',
     image_url: rawProduct.image_url || rawProduct.imageUrl || '',
-    price: Number(sp.price || rawProduct.price || 0),
+    price: storePrice,
     regular_price_usd: rawProduct.regular_price_usd
       ? Number(rawProduct.regular_price_usd)
-      : Number(sp.price || rawProduct.price || 0),
-    aura_price_usd: rawProduct.aura_price_usd
-      ? Number(rawProduct.aura_price_usd)
-      : Number(sp.price || rawProduct.price || 0),
+      : storePrice,
+    aura_price_usd: storePrice,
+    has_discount: hasRawDiscount,
+    discount_ends_at: discountEndsAt,
     is_wholesale: isWholesale,
     wholesale_min_units: isWholesale ? wholesaleMinUnits : undefined,
     wholesale_price_usd: isWholesale ? wholesalePriceUsd : undefined,
@@ -90,8 +102,14 @@ export default async function ProductPage({
     variants: Array.isArray(rawProduct.variants) ? rawProduct.variants : [],
     specs: rawSpecs,
     sizes: Array.isArray(rawProduct.sizes) ? rawProduct.sizes : [],
-    is_clearance: Boolean(sp.discount_percent && sp.discount_percent >= 20),
-    clearance_badge: sp.discount_percent ? `-${sp.discount_percent}%` : undefined,
+  };
+
+  const effectiveProd = getEffectiveProduct(baseProduct);
+  const effDiscount = Number(effectiveProd.discount_percent || 0);
+  const product: Product = {
+    ...effectiveProd,
+    is_clearance: effDiscount >= 20,
+    clearance_badge: effDiscount > 0 ? `-${effDiscount}%` : undefined,
   };
 
   const store: Store = {
@@ -192,7 +210,9 @@ export default async function ProductPage({
               originalPriceUSD={originalPriceUSD}
               displayDiscount={displayDiscount}
               hasDiscount={hasDiscount}
-              initialMode={modoParam === 'circulo' ? 'circulo' : 'individual'}
+              initialMode={
+                modoParam === 'circulo' || modoParam === 'círculo' ? 'circulo' : 'individual'
+              }
             />
 
             {product.variants && product.variants.length > 0 ? (

@@ -27,7 +27,11 @@ function obtenerCredencialesMaster() {
 }
 
 function obtenerIpCliente(req: NextRequest): string {
-  return req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'local';
+  return (
+    req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+    req.headers.get('x-real-ip')?.trim() ||
+    'local'
+  );
 }
 
 export async function GET(req: NextRequest) {

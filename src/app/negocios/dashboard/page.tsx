@@ -248,6 +248,19 @@ export default function OwnerDashboard() {
 
     if (!user) return router.push('/negocios');
 
+    const { data: userProfile } = await supabase
+      .from('profiles')
+      .select('store_id, role, is_blocked, block_reason')
+      .eq('id', user.id)
+      .maybeSingle();
+
+    if (userProfile?.is_blocked) {
+      toast.error(userProfile.block_reason || 'Tu cuenta de comercio está suspendida.');
+      await supabase.auth.signOut();
+      router.push('/negocios');
+      return;
+    }
+
     // 1. Buscar en stores por owner_id
     let targetStoreData: any = null;
     const { data: storeByOwner } = await supabase
@@ -471,52 +484,28 @@ export default function OwnerDashboard() {
     }
   };
 
-  // Cancelar reserva cuando el cliente se quedó en selección de 3h o 7d por inactividad
+  // Cancelar reserva cuando el cliente se quedó en selección de 3h o 7d por inactividad (en servidor)
   const handleCancelWaitingReservation = async (reservation: Reservation) => {
-    if (!(await confirm({ title: 'Cancelar solicitud', message: `¿Cancelar "${reservation.product_name}" por inactividad? El stock se liberará.`, confirmText: 'Cancelar solicitud', danger: true }))) {
+    if (!(await confirm({ title: 'Cancelar solicitud', message: `¿Cancelar "${reservation.product_name}" por inactividad? El stock se liberará si era última unidad.`, confirmText: 'Cancelar solicitud', danger: true }))) {
       return;
     }
 
     try {
-      const isValidUUID = Boolean(reservation.id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(reservation.id));
-      const targetPin = reservation.pin_code || reservation.pin;
-
-      // Optimistic update inmediato en la lista
-      setReservations((prev) =>
-        prev.map((r) =>
-          (isValidUUID && r.id === reservation.id) || (targetPin && (r.pin === targetPin || r.pin_code === targetPin))
-            ? { ...r, status: 'cancelled' }
-            : r
-        )
-      );
-
-      const updatePayload = {
-        status: 'cancelled'
-      };
-
       const tiendaObjetivoId = reservation.store_id || storeId;
-
-      if (isValidUUID) {
-        let qId = supabase.from('reservations').update(updatePayload).eq('id', reservation.id);
-        if (tiendaObjetivoId) qId = qId.eq('store_id', tiendaObjetivoId);
-        const { error: err1 } = await qId;
-        if (err1) console.error('Error al cancelar reserva por ID:', err1);
-      } else if (targetPin && tiendaObjetivoId) {
-        const { error: err2 } = await supabase
-          .from('reservations')
-          .update(updatePayload)
-          .eq('pin_code', targetPin)
-          .eq('store_id', tiendaObjetivoId);
-        if (err2) console.error('Error al cancelar reserva por PIN:', err2);
-      }
-
-      const prodId = reservation.product_id || (reservation as any).products?.id;
-      if (prodId && tiendaObjetivoId) {
-        await supabase
-          .from('store_products')
-          .update({ is_active: true, stock: 1 })
-          .eq('store_id', tiendaObjetivoId)
-          .eq('product_id', prodId);
+      const res = await fetch('/api/mostrador/action', {
+        method: 'POST',
+        headers: await getAuthHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          action: 'cancel_waiting',
+          storeId: tiendaObjetivoId,
+          reservationId: reservation.id,
+          pin: reservation.pin_code || reservation.pin,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.success) {
+        toast.error(data?.error || 'No se pudo cancelar la solicitud.');
+        return;
       }
 
       if (storeId) {
@@ -544,7 +533,10 @@ export default function OwnerDashboard() {
         if (storeId) {
           query = query.eq('store_id', storeId);
         }
-        let { data: dbMatch } = await query.order('created_at', { ascending: false }).maybeSingle();
+        let { data: dbMatch } = await query
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .maybeSingle();
 
         // Se mantiene el aislamiento estricto por storeId para no cruzar reservas de otra tienda
 
@@ -570,44 +562,6 @@ export default function OwnerDashboard() {
         }
       } catch (e) {
         console.warn('Error buscando PIN en Supabase:', e);
-      }
-    }
-
-    // 3. Fallback adicional con cotizaciones de Encargo (en caso de que la reserva se haya generado antes)
-    if (!target && storeId) {
-      try {
-        const { data: quoteMatch } = await supabase
-          .from('encargo_quotes')
-          .select('*, encargo_requests(query_text)')
-          .eq('store_id', storeId)
-          .eq('status', 'ACCEPTED_BY_BUYER')
-          .order('created_at', { ascending: false })
-          .limit(1)
-          .maybeSingle();
-
-        if (quoteMatch) {
-          const qText = (quoteMatch as any).encargo_requests?.query_text || 'Artículo Consultado (Encargo)';
-          target = {
-            id: quoteMatch.id,
-            pin: cleanPin,
-            pin_code: cleanPin,
-            customer_name: 'Comprador Explorar (Encargo)',
-            customer_phone: '04120000000',
-            product_name: qText,
-            product_image: quoteMatch.photo_url || null,
-            store_name: store?.name || 'Mi Tienda',
-            price_usd: Number(quoteMatch.price_usd || 0),
-            price_ves: Number((quoteMatch.price_usd || 0) * (tasaUsed || 55)),
-            tasa: tasaUsed || 55,
-            status: 'confirmed',
-            store_id: storeId,
-            product_id: quoteMatch.auto_seeded_product_id,
-            created_at: quoteMatch.created_at,
-            expires_at: new Date(Date.now() + 180 * 60 * 1000).toISOString(),
-          };
-        }
-      } catch (qErr) {
-        console.warn('Error en fallback de encargo_quotes:', qErr);
       }
     }
 
@@ -665,10 +619,17 @@ export default function OwnerDashboard() {
     }
   };
 
-  // Cobro directo en caja de una reserva confirmada (en servidor para sumar Puntos Aura)
+  // Cobro directo en caja de una reserva confirmada (con confirmación previa para evitar entregas accidentales)
   const handleCompleteReservation = async (reservation: Reservation) => {
+    const targetPin = reservation.pin || reservation.pin_code;
+    const confirmed = await confirm({
+      title: 'Confirmar cobro y entrega',
+      message: `¿Confirmas la entrega de "${reservation.product_name}" (PIN #${targetPin}) a ${reservation.customer_name}?`,
+      confirmText: 'Confirmar entrega',
+    });
+    if (!confirmed) return;
+
     try {
-      const targetPin = reservation.pin || reservation.pin_code;
       const effectiveStoreId = storeId || reservation.store_id;
 
       const apiRes = await fetch('/api/mostrador/action', {
@@ -873,23 +834,49 @@ export default function OwnerDashboard() {
       }
 
       const priceNum = parseFloat(formData.price);
-      const regularPriceNum = formData.regular_price ? parseFloat(formData.regular_price) : priceNum;
+      if (!Number.isFinite(priceNum) || priceNum <= 0) {
+        toast.error('Ingresa un precio regular válido mayor a $0.');
+        setLoading(false);
+        return;
+      }
+
+      // Límite de 30 productos para Plan Vitrina al crear nuevos artículos
+      if (!editingStoreProductId && (!store?.plan_tier || store.plan_tier === 'VITRINA_20') && products.length >= 30) {
+        toast.error('El Plan Vitrina permite hasta 30 productos activos. Actualiza a Acelerador para inventario ilimitado.');
+        setLoading(false);
+        return;
+      }
+
+      if (formData.is_sponsored && Number(store?.ad_credits_usd || 0) <= 0) {
+        toast.error('No tienes créditos Aura Ads disponibles para activar el impulso patrocinado.');
+        setLoading(false);
+        return;
+      }
+
+      const regularPriceNum = priceNum;
       const salePriceNum = formData.sale_price ? parseFloat(formData.sale_price) : null;
-      
+
+      if (formData.has_discount && (!salePriceNum || salePriceNum <= 0 || salePriceNum >= regularPriceNum)) {
+        toast.error('El precio de oferta debe ser mayor a $0 y menor al precio regular.');
+        setLoading(false);
+        return;
+      }
+
       const hasDiscount = Boolean(formData.has_discount && salePriceNum && salePriceNum < regularPriceNum);
       const finalAuraPrice = hasDiscount && salePriceNum ? salePriceNum : priceNum;
       const discountEndsAt = hasDiscount
         ? computeDiscountEndsAt(formData.discount_duration || 'none', formData.discount_ends_at)
         : null;
 
-      const rawFee = finalAuraPrice * 0.10;
-      const unlockFeeCalculated = formData.is_clearance 
-        ? Math.min(rawFee, archetypeConfig.maxUnlockFeeCap) 
+      const rawFee = finalAuraPrice * 0.04;
+      const unlockFeeCalculated = hasDiscount
+        ? Math.min(25, Math.max(0.5, Number(rawFee.toFixed(2))))
         : 0;
 
-      const discountPercent = (hasDiscount && regularPriceNum > finalAuraPrice)
-        ? Math.round(((regularPriceNum - finalAuraPrice) / regularPriceNum) * 100)
-        : formData.is_clearance ? 25 : 0;
+      const discountPercent =
+        hasDiscount && regularPriceNum > finalAuraPrice
+          ? Math.round(((regularPriceNum - finalAuraPrice) / regularPriceNum) * 100)
+          : 0;
 
       const isWholesale = Boolean(formData.is_wholesale);
       const wholesaleMinUnits = isWholesale ? (Number(formData.wholesale_min_units) || 6) : 1;
@@ -1078,12 +1065,20 @@ export default function OwnerDashboard() {
       variantOpts = Array.isArray(p.variants[0].options) ? p.variants[0].options.join(', ') : '';
     }
 
+    let spec1Label = 'Conectividad / Material';
     let spec1Val = '';
+    let spec2Label = 'Garantía / Modelo';
     let spec2Val = '';
     if (p.specs && typeof p.specs === 'object') {
-      const keys = Object.keys(p.specs).filter(k => k !== 'gallery' && !k.startsWith('is_') && !k.startsWith('has_') && !k.includes('wholesale'));
-      if (keys[0]) spec1Val = p.specs[keys[0]] || '';
-      if (keys[1]) spec2Val = p.specs[keys[1]] || '';
+      const keys = Object.keys(p.specs).filter(k => k !== 'gallery' && !k.startsWith('is_') && !k.startsWith('has_') && !k.includes('wholesale') && k !== 'discount_ends_at');
+      if (keys[0]) {
+        spec1Label = keys[0];
+        spec1Val = String(p.specs[keys[0]] ?? '');
+      }
+      if (keys[1]) {
+        spec2Label = keys[1];
+        spec2Val = String(p.specs[keys[1]] ?? '');
+      }
     }
 
     const regPrice = p.regular_price_usd || item.price || 0;
@@ -1117,9 +1112,9 @@ export default function OwnerDashboard() {
       stock: item.stock ?? 10,
       variant_label: variantLabel,
       variant_options: variantOpts,
-      spec_1_label: 'Conectividad / Material',
+      spec_1_label: spec1Label,
       spec_1_val: spec1Val,
-      spec_2_label: 'Garantía / Modelo',
+      spec_2_label: spec2Label,
       spec_2_val: spec2Val,
       auto_confirm_stock: Boolean(p.auto_confirm_stock),
       stock_quota: item.stock ?? 10,
@@ -1271,7 +1266,16 @@ export default function OwnerDashboard() {
   const missedCustomersCount = missedDemand.length;
 
   const pendingReservations = reservations.filter(
-    r => r.status === 'pending' || r.status === 'pendiente' || r.status === 'confirmed' || r.status === 'confirmada' || r.status === 'ultimo_par' || r.status === 'PENDING_STOCK_CHECK' || r.status === 'STOCK_VERIFIED' || r.status === 'QR_ACTIVE'
+    r =>
+      r.status === 'pending' ||
+      r.status === 'pendiente' ||
+      r.status === 'confirmed' ||
+      r.status === 'confirmada' ||
+      r.status === 'ultimo_par' ||
+      r.status === 'PENDING_STOCK_CHECK' ||
+      r.status === 'STOCK_VERIFIED' ||
+      r.status === 'AWAITING_UNLOCK_PAYMENT' ||
+      r.status === 'QR_ACTIVE'
   );
 
   const planTier = store?.plan_tier || 'VITRINA_20';
@@ -1292,7 +1296,10 @@ export default function OwnerDashboard() {
 
           <button
             type="button"
-            onClick={() => supabase.auth.signOut().then(() => router.push('/negocios'))}
+            onClick={() => {
+              fetch('/api/mostrador/auth', { method: 'DELETE' }).catch(() => {});
+              supabase.auth.signOut().then(() => router.push('/negocios'));
+            }}
             className="aura-dash-btn aura-dash-btn--ghost aura-dash-btn--sm aura-dash-mobile-only"
             title="Cerrar sesión"
           >
@@ -1413,7 +1420,10 @@ export default function OwnerDashboard() {
           ) : <span />}
           <button
             type="button"
-            onClick={() => supabase.auth.signOut().then(() => router.push('/negocios'))}
+            onClick={() => {
+              fetch('/api/mostrador/auth', { method: 'DELETE' }).catch(() => {});
+              supabase.auth.signOut().then(() => router.push('/negocios'));
+            }}
             className="aura-dash-btn aura-dash-btn--ghost aura-dash-btn--sm"
             title="Cerrar sesión"
           >
@@ -2090,7 +2100,7 @@ export default function OwnerDashboard() {
           <section className="aura-dash-section">
             <StoreSettingsPanel
               store={store}
-              onStoreUpdated={(nextStore) => setStore(nextStore)}
+              onStoreUpdated={setStore}
             />
           </section>
         )}

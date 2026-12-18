@@ -55,8 +55,8 @@ export default function BusinessRegisterPage() {
     reference_point: '',
     schedule: 'Lunes a Sábado de 8:30 AM a 5:30 PM',
 
-    // Paso 3: Métodos de Pago & Operatividad
-    accepts_cashea: true,
+    // Paso 3: Métodos de Pago & Operatividad (Cashea requiere verificación posterior en Master)
+    accepts_cashea: false,
     accepts_pos: true,
     accepts_pago_movil: true,
     accepts_usd_cash: true,
@@ -146,6 +146,23 @@ export default function BusinessRegisterPage() {
       const cleanPhone = formData.owner_whatsapp.replace(/\D/g, '');
       const slugLimpio = formData.slug.trim().toLowerCase();
 
+      const RESERVED_SLUGS = new Set([
+        'negocios',
+        'master',
+        'mostrador',
+        'api',
+        'login',
+        'registro',
+        'perfil',
+        'producto',
+        'pago-exitoso',
+        'pago-fallido',
+        'admin',
+      ]);
+      if (!slugLimpio || slugLimpio.length < 3 || RESERVED_SLUGS.has(slugLimpio)) {
+        throw new Error('Ese enlace público (slug) está reservado o es demasiado corto. Elige uno distinto.');
+      }
+
       const { data: slugExistente } = await supabase
         .from('stores')
         .select('id')
@@ -204,11 +221,11 @@ export default function BusinessRegisterPage() {
       }
 
       // 3. Crear la Tienda guardando ubicación, insignias y datos de Pago Móvil en sus columnas reales
+      // Nota: 'Acepta Cashea' nunca se auto-asigna en registro; se solicita en Configuración tras verificar la tienda.
       const insigniasTienda: string[] = [];
-      if (formData.accepts_cashea) insigniasTienda.push('Acepta Cashea');
       if (formData.accepts_pos) insigniasTienda.push('Punto de Venta');
       if (formData.accepts_pago_movil) insigniasTienda.push('Pago Móvil');
-      if (formData.accepts_usd_cash) insigniasTienda.push('Efectivo / Divisas');
+      if (formData.accepts_usd_cash) insigniasTienda.push('Efectivo USD');
       if (formData.has_delivery) insigniasTienda.push('Delivery Local');
 
       const datosPagoMovil = formData.pm_phone.trim()
@@ -715,7 +732,7 @@ export default function BusinessRegisterPage() {
 
                     {/* Punto de Venta */}
                     <label className={`cursor-pointer p-4 rounded-2xl border flex items-center gap-3 transition ${
-                      formData.accepts_pos ? 'bg-[#efede7] border-teal-500 text-white' : 'bg-[#f7f6f2] border-[#2f3740]/12 text-[#6c7682]'
+                      formData.accepts_pos ? 'bg-[#efede7] border-teal-500 text-[#2f3740]' : 'bg-[#f7f6f2] border-[#2f3740]/12 text-[#6c7682]'
                     }`}>
                       <input
                         type="checkbox"
@@ -731,7 +748,7 @@ export default function BusinessRegisterPage() {
 
                     {/* Pago Móvil en Mostrador */}
                     <label className={`cursor-pointer p-4 rounded-2xl border flex items-center gap-3 transition ${
-                      formData.accepts_pago_movil ? 'bg-[#efede7] border-teal-500 text-white' : 'bg-[#f7f6f2] border-[#2f3740]/12 text-[#6c7682]'
+                      formData.accepts_pago_movil ? 'bg-[#efede7] border-teal-500 text-[#2f3740]' : 'bg-[#f7f6f2] border-[#2f3740]/12 text-[#6c7682]'
                     }`}>
                       <input
                         type="checkbox"
@@ -747,7 +764,7 @@ export default function BusinessRegisterPage() {
 
                     {/* Efectivo Divisas */}
                     <label className={`cursor-pointer p-4 rounded-2xl border flex items-center gap-3 transition ${
-                      formData.accepts_usd_cash ? 'bg-[#efede7] border-teal-500 text-white' : 'bg-[#f7f6f2] border-[#2f3740]/12 text-[#6c7682]'
+                      formData.accepts_usd_cash ? 'bg-[#efede7] border-teal-500 text-[#2f3740]' : 'bg-[#f7f6f2] border-[#2f3740]/12 text-[#6c7682]'
                     }`}>
                       <input
                         type="checkbox"
@@ -936,7 +953,7 @@ export default function BusinessRegisterPage() {
                       onClick={() => setFormData({ ...formData, plan_tier: 'VITRINA_20' })}
                       className={`cursor-pointer p-4 rounded-2xl border text-left transition flex flex-col justify-between ${
                         formData.plan_tier === 'VITRINA_20'
-                          ? 'bg-[#e6f5f3] border-teal-500 text-white ring-2 ring-teal-500/20'
+                          ? 'bg-[#e6f5f3] border-teal-500 text-[#2f3740] ring-2 ring-teal-500/20'
                           : 'bg-[#f7f6f2] border-[#2f3740]/12 text-[#6c7682] hover:border-[#2f3740]/15'
                       }`}
                     >
@@ -956,7 +973,7 @@ export default function BusinessRegisterPage() {
                       onClick={() => setFormData({ ...formData, plan_tier: 'ACELERADOR_45' })}
                       className={`cursor-pointer p-4 rounded-2xl border text-left transition flex flex-col justify-between ${
                         formData.plan_tier === 'ACELERADOR_45'
-                          ? 'bg-[#e9f4fc] border-[#399ee6]/40 text-white ring-2 ring-indigo-500/20'
+                          ? 'bg-[#e9f4fc] border-[#399ee6]/40 text-[#2f3740] ring-2 ring-indigo-500/20'
                           : 'bg-[#f7f6f2] border-[#2f3740]/12 text-[#6c7682] hover:border-[#2f3740]/15'
                       }`}
                     >
@@ -976,7 +993,7 @@ export default function BusinessRegisterPage() {
                       onClick={() => setFormData({ ...formData, plan_tier: 'DOMINIO_80' })}
                       className={`cursor-pointer p-4 rounded-2xl border text-left transition flex flex-col justify-between ${
                         formData.plan_tier === 'DOMINIO_80'
-                          ? 'bg-[#e6f5f3] border-[#2fa89b]/40 text-white ring-2 ring-purple-500/20'
+                          ? 'bg-[#e6f5f3] border-[#2fa89b]/40 text-[#2f3740] ring-2 ring-purple-500/20'
                           : 'bg-[#f7f6f2] border-[#2f3740]/12 text-[#6c7682] hover:border-[#2f3740]/15'
                       }`}
                     >

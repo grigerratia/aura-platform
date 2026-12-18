@@ -5,6 +5,8 @@ interface ReservationsState {
   activeReservation: Reservation | null;
   activeReservations: Reservation[];
   isOpenTicketModal: boolean;
+  hydrated: boolean;
+  hydrateFromStorage: () => void;
   setActiveReservation: (res: Reservation | null) => void;
   removeActiveReservation: (idOrPin: string) => void;
   setOpenTicketModal: (isOpen: boolean) => void;
@@ -137,15 +139,21 @@ const loadInitialReservationsList = (): Reservation[] => {
   }
 };
 
-const loadInitialReservation = (): Reservation | null => {
-  const list = loadInitialReservationsList();
-  return list.length > 0 ? list[0] : null;
-};
-
 export const useReservations = create<ReservationsState>((set, get) => ({
-  activeReservation: loadInitialReservation(),
-  activeReservations: loadInitialReservationsList(),
+  activeReservation: null,
+  activeReservations: [],
   isOpenTicketModal: false,
+  hydrated: false,
+
+  hydrateFromStorage: () => {
+    if (typeof window === 'undefined' || get().hydrated) return;
+    const list = loadInitialReservationsList();
+    set({
+      activeReservation: list.length > 0 ? list[0] : null,
+      activeReservations: list,
+      hydrated: true,
+    });
+  },
 
   setActiveReservation: (res: Reservation | null) => {
     if (typeof window !== 'undefined') {

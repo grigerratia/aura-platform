@@ -1,4 +1,4 @@
-import { Product, Store } from '@/types';
+import type { Product, Store } from '@/types';
 
 export type FlashDurationKey = 'none' | 'keep' | '12h' | '24h' | '48h' | '72h' | '168h';
 

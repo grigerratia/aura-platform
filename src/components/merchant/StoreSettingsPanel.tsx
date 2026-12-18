@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Save,
   ShieldCheck,
@@ -90,6 +90,11 @@ export default function StoreSettingsPanel({ store, onStoreUpdated }: Props) {
     return headers;
   };
 
+  const onStoreUpdatedRef = useRef(onStoreUpdated);
+  useEffect(() => {
+    onStoreUpdatedRef.current = onStoreUpdated;
+  }, [onStoreUpdated]);
+
   const loadSettingsData = useCallback(async () => {
     setLoadingRequests(true);
     try {
@@ -100,7 +105,7 @@ export default function StoreSettingsPanel({ store, onStoreUpdated }: Props) {
       if (!res.ok) return;
       const data = await res.json();
       if (data?.store) {
-        onStoreUpdated(data.store as Store);
+        onStoreUpdatedRef.current(data.store as Store);
       }
       if (Array.isArray(data?.requests)) {
         setRequests(data.requests);
@@ -110,7 +115,7 @@ export default function StoreSettingsPanel({ store, onStoreUpdated }: Props) {
     } finally {
       setLoadingRequests(false);
     }
-  }, [store.id, onStoreUpdated]);
+  }, [store.id]);
 
   useEffect(() => {
     loadSettingsData();

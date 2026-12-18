@@ -1,10 +1,12 @@
 'use client';
 
+import { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Star, X, Truck, ArrowRight, Store as StoreIcon } from 'lucide-react';
+import { Star, X, Truck, ArrowRight, Store as StoreIcon, Users } from 'lucide-react';
 import Link from 'next/link';
 import { Product, Store } from '@/types';
 import { calcularPrecioProducto } from '@/lib/precios';
+import WaitlistModal from './WaitlistModal';
 
 export interface QuickViewModalProps {
   product: Product | null;
@@ -23,6 +25,8 @@ export function QuickViewModal({
   store,
   onSelectProduct,
 }: QuickViewModalProps) {
+  const [waitlistOpen, setWaitlistOpen] = useState(false);
+
   if (!isOpen || !product || typeof document === 'undefined') return null;
 
   const isOutOfStock = typeof product.stock === 'number' && product.stock <= 0;
@@ -135,8 +139,13 @@ export function QuickViewModal({
 
           <div className="aura-qv__foot">
             {isOutOfStock ? (
-              <button type="button" disabled className="ui-btn ui-btn--soft">
-                Agotado
+              <button
+                type="button"
+                onClick={() => setWaitlistOpen(true)}
+                className="ui-btn ui-btn--sun"
+              >
+                <Users size={15} />
+                <span>Fila de espera</span>
               </button>
             ) : (
               <button
@@ -162,6 +171,12 @@ export function QuickViewModal({
           </div>
         </div>
       </div>
+      <WaitlistModal
+        product={product}
+        store={store}
+        isOpen={waitlistOpen}
+        onClose={() => setWaitlistOpen(false)}
+      />
     </div>,
     document.body
   );

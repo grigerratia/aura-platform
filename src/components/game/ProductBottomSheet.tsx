@@ -35,6 +35,20 @@ interface Props {
   onSuccessUnlock: () => void;
   stores?: Store[];
   tasa?: number;
+  initialVariant?: string;
+}
+
+function computeRemainingHMS(expiresAt?: string | null): {
+  hours: number;
+  minutes: number;
+  seconds: number;
+} {
+  if (!expiresAt) return { hours: 3, minutes: 0, seconds: 0 };
+  const diffSec = Math.max(0, Math.floor((new Date(expiresAt).getTime() - Date.now()) / 1000));
+  const hours = Math.floor(diffSec / 3600);
+  const minutes = Math.floor((diffSec % 3600) / 60);
+  const seconds = diffSec % 60;
+  return { hours, minutes, seconds };
 }
 
 type SheetStep =
@@ -97,6 +111,7 @@ export default function ProductBottomSheet({
   onSuccessUnlock,
   stores = [],
   tasa = 500,
+  initialVariant,
 }: Props) {
   const { toast, confirm } = useFeedback();
   const { playTap, playUnlockSuccess, playDustSnap } = useGameSound();
@@ -241,24 +256,45 @@ export default function ProductBottomSheet({
     variantGroup?.options ||
     (product?.sizes && product.sizes.length > 0 ? product.sizes : []);
 
-  // Inicializar al abrir producto o restaurar reserva existente
+  // Inicializar al abrir un producto nuevo o restaurar reserva existente (sin re-disparar al avanzar pasos)
+  const initializedProductIdRef = useRef<string | null>(null);
   useEffect(() => {
     if (!product) {
+      initializedProductIdRef.current = null;
       setStep('SELECTION');
       setActiveRes(null);
+      setGeneratedPin('');
+      setIsUserBlocked(false);
+      setUserBlockReason('');
       resetPaymentStates();
       return;
     }
 
+    const productKey = `${product.id}:${initialVariant || ''}`;
+    if (initializedProductIdRef.current === productKey) {
+      return;
+    }
+    initializedProductIdRef.current = productKey;
+
     if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('payment_status')) {
       try {
-        window.history.replaceState({}, '', window.location.pathname);
+        const cleanUrl = new URL(window.location.href);
+        cleanUrl.searchParams.delete('payment_status');
+        cleanUrl.searchParams.delete('phase');
+        cleanUrl.searchParams.delete('pin');
+        cleanUrl.searchParams.delete('session_id');
+        cleanUrl.searchParams.delete('reservationId');
+        window.history.replaceState({}, '', cleanUrl.pathname + (cleanUrl.search || ''));
       } catch {}
     }
 
     const firstGroup = product.variants?.[0];
     const availableOptions = firstGroup?.options || product.sizes || [];
-    setSelectedVariant(availableOptions.length > 0 ? availableOptions[0] : 'Estándar');
+    if (initialVariant && availableOptions.includes(initialVariant)) {
+      setSelectedVariant(initialVariant);
+    } else {
+      setSelectedVariant(availableOptions.length > 0 ? availableOptions[0] : 'Estándar');
+    }
 
     if (typeof window !== 'undefined') {
       const savedName = localStorage.getItem('aura_customer_name') || '';
@@ -267,75 +303,78 @@ export default function ProductBottomSheet({
       if (savedPhone) setCustomerPhone(savedPhone);
     }
 
+    const currentStoreRes = useReservations.getState().activeReservation;
     if (
-      activeReservation &&
-      (activeReservation.product_id === product.id ||
-        activeReservation.product_name === product.name)
+      currentStoreRes &&
+      (currentStoreRes.product_id === product.id ||
+        currentStoreRes.product_name === product.name)
     ) {
-      setActiveRes(activeReservation);
-      const resPin = activeReservation.pin_code || activeReservation.pin || '';
+      setActiveRes(currentStoreRes);
+      const resPin = currentStoreRes.pin_code || currentStoreRes.pin || '';
       if (resPin) setGeneratedPin(resPin);
+      if (currentStoreRes.selected_size) setSelectedVariant(currentStoreRes.selected_size);
 
       const isPaidSplitOrApartado =
-        activeReservation.spidi_split_status === 'paid' ||
-        activeReservation.spidi_split_status === 'accredited' ||
-        activeReservation.spidi_store_status === 'paid' ||
-        activeReservation.spidi_store_status === 'accredited' ||
-        Boolean(activeReservation.payment_reference) ||
-        activeReservation.current_step === 'OPTION_B_CONFIRMED';
+        currentStoreRes.spidi_split_status === 'paid' ||
+        currentStoreRes.spidi_split_status === 'accredited' ||
+        currentStoreRes.spidi_store_status === 'paid' ||
+        currentStoreRes.spidi_store_status === 'accredited' ||
+        Boolean(currentStoreRes.payment_reference) ||
+        currentStoreRes.current_step === 'OPTION_B_CONFIRMED';
 
       const isApartadoFlow =
-        activeReservation.payment_type === 'apartado_7d' ||
-        activeReservation.payment_type === 'apartado_15d' ||
-        activeReservation.current_step === 'OPTION_B_LAYAWAY' ||
-        activeReservation.current_step === 'OPTION_B_CONFIRMED';
+        currentStoreRes.payment_type === 'apartado_7d' ||
+        currentStoreRes.payment_type === 'apartado_15d' ||
+        currentStoreRes.current_step === 'OPTION_B_LAYAWAY' ||
+        currentStoreRes.current_step === 'OPTION_B_CONFIRMED';
 
       if (isPaidSplitOrApartado) {
         const paidFull =
-          activeReservation.store_payment_mode === 'full_100' ||
-          activeReservation.store_payment_mode === 'full_95' ||
-          Number(activeReservation.store_pay_balance_usd ?? 1) <= 0.01;
+          currentStoreRes.store_payment_mode === 'full_100' ||
+          currentStoreRes.store_payment_mode === 'full_95' ||
+          Number(currentStoreRes.store_pay_balance_usd ?? 1) <= 0.01;
         setSplitMode(paidFull ? 'full_100' : 'deposit_35');
         setSpidiPaid(true);
         setSpidiBankRef(
-          activeReservation.payment_reference ||
-            activeReservation.spidi_bank_reference ||
+          currentStoreRes.payment_reference ||
+            currentStoreRes.spidi_bank_reference ||
             ''
         );
-        setSpidiTransactionUrl(activeReservation.spidi_transaction_url || '');
-        if (activeReservation.initial_deposit) {
-          setPaidAmountOverride(Number(activeReservation.initial_deposit));
+        setSpidiTransactionUrl(currentStoreRes.spidi_transaction_url || '');
+        if (currentStoreRes.initial_deposit) {
+          setPaidAmountOverride(Number(currentStoreRes.initial_deposit));
         }
-        if (activeReservation.store_pay_balance_usd !== undefined && activeReservation.store_pay_balance_usd !== null) {
-          setRemainingBalanceOverride(Number(activeReservation.store_pay_balance_usd));
+        if (currentStoreRes.store_pay_balance_usd !== undefined && currentStoreRes.store_pay_balance_usd !== null) {
+          setRemainingBalanceOverride(Number(currentStoreRes.store_pay_balance_usd));
         }
         setStep('OPTION_B_CONFIRMED');
       } else if (isApartadoFlow) {
         const restoredMode: SplitMode =
-          activeReservation.store_payment_mode === 'full_100' ||
-          activeReservation.store_payment_mode === 'full_95'
+          currentStoreRes.store_payment_mode === 'full_100' ||
+          currentStoreRes.store_payment_mode === 'full_95'
             ? 'full_100'
             : 'deposit_35';
         setSplitMode(restoredMode);
         setStep('OPTION_B_LAYAWAY');
       } else if (
-        activeReservation.payment_type === 'reserva_3h' ||
-        activeReservation.current_step === 'OPTION_A_TICKET'
+        currentStoreRes.payment_type === 'reserva_3h' ||
+        currentStoreRes.current_step === 'OPTION_A_TICKET'
       ) {
+        setTimeLeft(computeRemainingHMS(currentStoreRes.expires_at));
         setStep('OPTION_A_TICKET');
       } else if (
-        activeReservation.status === 'confirmed' ||
-        activeReservation.status === 'confirmada' ||
-        activeReservation.status === 'STOCK_VERIFIED' ||
-        activeReservation.status === 'ultimo_par'
+        currentStoreRes.status === 'confirmed' ||
+        currentStoreRes.status === 'confirmada' ||
+        currentStoreRes.status === 'STOCK_VERIFIED' ||
+        currentStoreRes.status === 'ultimo_par'
       ) {
         setStockConfirmationType(
-          activeReservation.status === 'ultimo_par' ? 'yellow' : 'green'
+          currentStoreRes.status === 'ultimo_par' ? 'yellow' : 'green'
         );
         setStep('STOCK_CONFIRMED');
       } else if (
-        activeReservation.status === 'pending' ||
-        activeReservation.status === 'PENDING_STOCK_CHECK'
+        currentStoreRes.status === 'pending' ||
+        currentStoreRes.status === 'PENDING_STOCK_CHECK'
       ) {
         setStep('STOCK_CONFIRMED');
       }
@@ -382,9 +421,14 @@ export default function ProductBottomSheet({
               prof.block_reason ||
                 'Cuenta suspendida preventivamente. Contacta a soporte.'
             );
+          } else {
+            setIsUserBlocked(false);
+            setUserBlockReason('');
           }
         } else {
           setCurrentUserId(null);
+          setIsUserBlocked(false);
+          setUserBlockReason('');
         }
       } catch {
         setCurrentUserId(null);
@@ -393,7 +437,7 @@ export default function ProductBottomSheet({
       }
     };
     loadAuthUser();
-  }, [product, activeReservation, resetPaymentStates]);
+  }, [product, initialVariant, resetPaymentStates]);
 
   const handleClose = () => {
     playDustSnap('fast');
@@ -401,19 +445,16 @@ export default function ProductBottomSheet({
     onClose();
   };
 
-  // Temporizador regresivo para Retiro 3h
+  // Temporizador regresivo real para Retiro 3h calculado desde expires_at
   useEffect(() => {
     if (step !== 'OPTION_A_TICKET') return;
-    const timer = setInterval(() => {
-      setTimeLeft((prev) => {
-        if (prev.seconds > 0) return { ...prev, seconds: prev.seconds - 1 };
-        if (prev.minutes > 0) return { ...prev, minutes: 59, seconds: 59 };
-        if (prev.hours > 0) return { hours: prev.hours - 1, minutes: 59, seconds: 59 };
-        return { hours: 0, minutes: 0, seconds: 0 };
-      });
-    }, 1000);
+    const syncClock = () => {
+      setTimeLeft(computeRemainingHMS(activeRes?.expires_at));
+    };
+    syncClock();
+    const timer = setInterval(syncClock, 1000);
     return () => clearInterval(timer);
-  }, [step]);
+  }, [step, activeRes?.expires_at]);
 
   // Al cambiar entre 35% y 100%, limpiar la sesión previa para regenerar con el monto exacto
   const handleChangeSplitMode = (nextMode: SplitMode) => {
@@ -430,7 +471,88 @@ export default function ProductBottomSheet({
     setPaidAmountOverride(null);
   };
 
-  // PASO 1 -> VERIFICACIÓN AUTOMÁTICA INSTANTÁNEA (sin pantalla de espera)
+  // Helper servidor para crear la reserva real SOLO cuando el comprador confirma 3h o inicia SPIDI
+  const createServerReservation = async (
+    mode: 'reserva_3h' | 'apartado_7d'
+  ): Promise<Reservation | null> => {
+    if (!product) return null;
+    const isValidUUID = (id?: string | null): id is string =>
+      Boolean(id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id));
+
+    const effectiveStoreId = isValidUUID(store?.id)
+      ? store.id
+      : isValidUUID(product.store_id)
+      ? product.store_id
+      : isValidUUID(product.storeId)
+      ? product.storeId
+      : null;
+
+    if (!effectiveStoreId || !isValidUUID(product.id)) {
+      toast.error('No se pudo identificar el producto o la tienda.');
+      return null;
+    }
+
+    const res = await fetch('/api/reservations/create', {
+      method: 'POST',
+      headers: await getAuthHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({
+        storeId: effectiveStoreId,
+        productId: product.id,
+        selectedVariant: selectedVariant || 'Estándar',
+        mode,
+        bcvRate: effectiveTasa,
+        customerName: (customerName || 'Cliente Aura').trim(),
+        customerPhone: customerPhone.trim(),
+      }),
+    });
+
+    const data = await res.json();
+    if (!res.ok || !data?.success || !data?.reservation) {
+      if (data?.code === 'OUT_OF_STOCK') {
+        setStep('OUT_OF_STOCK');
+      }
+      toast.error(data?.error || 'No se pudo crear la reserva.');
+      return null;
+    }
+
+    const r = data.reservation;
+    const mapped: Reservation = {
+      ...r,
+      id: r.id,
+      user_id: r.user_id || currentUserId || undefined,
+      pin: r.pin_code || r.pin,
+      pin_code: r.pin_code || r.pin,
+      store_id: r.store_id || effectiveStoreId,
+      store_name: r.store_name || storeName,
+      store_whatsapp: r.store_whatsapp || storePhoneRaw,
+      store_address: r.store_address || store?.address || storeZone,
+      product_id: r.product_id || product.id,
+      product_name: r.product_name || product.name,
+      product_image: r.product_image || r.image_url || product.imageUrl || product.image_url,
+      selected_size: r.selected_size || selectedVariant || 'Estándar',
+      price_usd: Number(r.price_usd || r.total_price || auraPrice),
+      total_price: Number(r.total_price || r.price_usd || auraPrice),
+      unlock_fee_usd: Number(r.unlock_fee_usd || 0),
+      store_pay_balance_usd: Number(r.store_pay_balance_usd ?? r.total_price ?? auraPrice),
+      price_ves: Math.round(Number(r.total_price || auraPrice) * effectiveTasa),
+      tasa: effectiveTasa,
+      status: r.status as ReservationStatus,
+      expires_at: r.expires_at,
+      created_at: r.created_at,
+    };
+
+    setActiveRes(mapped);
+    setActiveReservation(mapped);
+    setGeneratedPin(mapped.pin_code || mapped.pin);
+    pinRef.current = mapped.pin_code || mapped.pin;
+    activeResRef.current = mapped;
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('aura_reservation_updated'));
+    }
+    return mapped;
+  };
+
+  // PASO 1 -> Mostrar opciones (3h gratis vs 7 días SPIDI) SIN crear reserva fantasma en BD todavía
   const handleRequestAvailability = async () => {
     if (product) recordProductReserve(product);
     if (!product) return;
@@ -442,139 +564,16 @@ export default function ProductBottomSheet({
       toast.error(userBlockReason || 'Cuenta suspendida temporalmente.');
       return;
     }
+    if (typeof product.stock === 'number' && product.stock <= 0) {
+      setStep('OUT_OF_STOCK');
+      return;
+    }
 
     playTap();
-    setIsSubmitting(true);
-
-    const trackingPin = Math.floor(1000 + Math.random() * 9000).toString();
-    setGeneratedPin(trackingPin);
-
-    const expiresAt = new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString();
-    const isValidUUID = (id?: string | null): id is string =>
-      Boolean(id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id));
-
-    const effectiveStoreId = isValidUUID(store?.id)
-      ? store.id
-      : isValidUUID(product.store_id)
-      ? product.store_id
-      : isValidUUID(product.storeId)
-      ? product.storeId
-      : stores.find((s) => isValidUUID(s.id))?.id || null;
-
-    const effectiveProductId = isValidUUID(product.id) ? product.id : null;
-
-    let resolvedUserId: string | null = currentUserId;
-    if (!resolvedUserId) {
-      try {
-        const {
-          data: { session },
-        } = await supabase.auth.getSession();
-        resolvedUserId = session?.user?.id || null;
-        if (resolvedUserId) setCurrentUserId(resolvedUserId);
-      } catch {}
-    }
-
-    const cleanName = (customerName || 'Cliente Aura').trim();
-    const cleanPhone = customerPhone.trim();
     const isLowStock =
       typeof product.stock === 'number' && product.stock > 0 && product.stock <= 2;
-
-    const newReservation: Reservation = {
-      id: `res-${Date.now()}`,
-      user_id: resolvedUserId || undefined,
-      pin: trackingPin,
-      pin_code: trackingPin,
-      store_id: effectiveStoreId || 'store-cumana',
-      store_name: storeName,
-      store_whatsapp: storePhoneRaw,
-      store_address: store?.address || storeZone,
-      product_id: product.id,
-      product_name: product.name,
-      product_image: product.imageUrl || product.image_url,
-      selected_size: selectedVariant || 'Estándar',
-      price_usd: auraPrice,
-      total_price: auraPrice,
-      unlock_fee_usd: 0,
-      store_pay_balance_usd: auraPrice,
-      price_ves: totalVES,
-      tasa: effectiveTasa,
-      customer_name: cleanName,
-      customer_phone: cleanPhone,
-      status: 'confirmed',
-      expires_at: expiresAt,
-      created_at: new Date().toISOString(),
-      requested_modality: selectedModality,
-    };
-
     setStockConfirmationType(isLowStock ? 'yellow' : 'green');
-    setActiveRes(newReservation);
-    setActiveReservation(newReservation);
     setStep('STOCK_CONFIRMED');
-
-    try {
-      const baseInsert: Record<string, any> = {
-        pin_code: trackingPin,
-        store_id: effectiveStoreId,
-        product_id: effectiveProductId,
-        customer_name: cleanName,
-        customer_phone: cleanPhone,
-        selected_size: selectedVariant || 'Estándar',
-        total_price: auraPrice,
-        bcv_rate: effectiveTasa,
-        status: 'confirmed',
-        expires_at: expiresAt,
-      };
-      if (resolvedUserId) baseInsert.user_id = resolvedUserId;
-
-      const extendedInsert: Record<string, any> = {
-        ...baseInsert,
-        product_name: product.name,
-        store_name: storeName,
-        image_url: product.imageUrl || product.image_url || null,
-      };
-
-      let dbRes: any = null;
-      const firstTry = await supabase
-        .from('reservations')
-        .insert([extendedInsert])
-        .select()
-        .single();
-
-      if (!firstTry.error && firstTry.data) {
-        dbRes = firstTry.data;
-      } else {
-        const fallbackTry = await supabase
-          .from('reservations')
-          .insert([baseInsert])
-          .select()
-          .single();
-        if (fallbackTry.error) {
-          console.error('Error insertando reserva en Supabase:', fallbackTry.error);
-        } else {
-          dbRes = fallbackTry.data;
-        }
-      }
-
-      if (dbRes) {
-        const finalReservation: Reservation = {
-          ...newReservation,
-          id: dbRes.id,
-          user_id: dbRes.user_id || resolvedUserId || undefined,
-          pin: dbRes.pin_code || trackingPin,
-          pin_code: dbRes.pin_code || trackingPin,
-          status: (dbRes.status || 'confirmed') as ReservationStatus,
-        };
-        setActiveRes(finalReservation);
-        setActiveReservation(finalReservation);
-        if (typeof window !== 'undefined') {
-          window.dispatchEvent(new CustomEvent('aura_reservation_updated'));
-        }
-      }
-    } catch (err) {
-      console.warn('Registro local de reserva activo:', err);
-    } finally {
-      setIsSubmitting(false);
-    }
   };
 
   // Escucha en vivo de cambios desde mostrador (entregado o cancelado)
@@ -666,18 +665,31 @@ export default function ProductBottomSheet({
   }, [currentPinForSync, activeRes]);
 
   const handleCreateSpidiSplitPayment = async () => {
-    const pin = pinRef.current;
-    if (!product || !pin || spidiLoading || spidiPaid) return;
+    if (!product || spidiLoading || spidiPaid) return;
 
     setSpidiLoading(true);
     playTap();
 
     try {
+      let currentReservation = activeResRef.current || activeRes;
+      const hasUuid = Boolean(
+        currentReservation?.id &&
+          /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+            currentReservation.id
+          )
+      );
+
+      if (!currentReservation || !hasUuid) {
+        currentReservation = await createServerReservation('apartado_7d');
+        if (!currentReservation) return;
+      }
+
+      const pin = currentReservation.pin_code || currentReservation.pin || pinRef.current;
       const res = await fetch('/api/spidi/checkout', {
         method: 'POST',
         headers: await getAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({
-          reservationId: activeRes?.id,
+          reservationId: currentReservation.id,
           pin,
           phase: 'split_payment',
           storeMode: splitMode,
@@ -713,12 +725,21 @@ export default function ProductBottomSheet({
 
   const syncPaymentState = async () => {
     const pin = pinRef.current;
-    if (!pin || syncingRef.current) return;
+    const resId = activeResRef.current?.id;
+    const hasUuid = Boolean(
+      resId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(resId)
+    );
+    if ((!pin && !hasUuid) || syncingRef.current) return;
     syncingRef.current = true;
 
     try {
-      const res = await fetch(`/api/spidi/status?pin=${encodeURIComponent(pin)}`, {
+      const qs = new URLSearchParams();
+      if (hasUuid && resId) qs.set('reservationId', resId);
+      if (pin) qs.set('pin', pin);
+      const headers = await getAuthHeaders();
+      const res = await fetch(`/api/spidi/status?${qs.toString()}`, {
         cache: 'no-store',
+        headers,
       });
       if (!res.ok) return;
       const data = await res.json();
@@ -847,9 +868,22 @@ export default function ProductBottomSheet({
       .channel(`spidi_sync_${pin}`)
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'spidi_transactions' },
+        { event: '*', schema: 'public', table: 'reservations' },
         (payload: any) => {
-          if (payload?.new?.reservation_pin === pin) trigger();
+          const row = payload?.new;
+          if (!row) return;
+          if (
+            (activeResRef.current?.id && row.id === activeResRef.current.id) ||
+            row.pin_code === pin
+          ) {
+            if (
+              row.spidi_split_status === 'paid' ||
+              row.spidi_split_status === 'accredited' ||
+              row.aura_fee_status === 'paid'
+            ) {
+              trigger();
+            }
+          }
         }
       )
       .subscribe();
@@ -870,99 +904,52 @@ export default function ProductBottomSheet({
     };
   }, [step, currentPinForSync, spidiSession, spidiPaid]);
 
-  // OPCIÓN A: RETIRO HOY (3 HORAS GRATIS)
+  // OPCIÓN A: RETIRO HOY (3 HORAS GRATIS) — crea la reserva real en servidor con validaciones
   const handleSelectOptionA = async () => {
+    if (isSubmitting) return;
     playTap();
     resetPaymentStates();
-    if (!activeRes) return;
-
-    const officialPin =
-      activeRes.pin_code && activeRes.pin_code.length === 4
-        ? activeRes.pin_code
-        : Math.floor(1000 + Math.random() * 9000).toString();
-    setGeneratedPin(officialPin);
-
-    const updatedRes: Reservation = {
-      ...activeRes,
-      pin: officialPin,
-      pin_code: officialPin,
-      status: 'confirmed',
-      payment_method: 'en_tienda',
-      payment_type: 'reserva_3h',
-      unlock_fee_usd: 0,
-      store_pay_balance_usd: auraPrice,
-      current_step: 'OPTION_A_TICKET',
-    };
-
-    setActiveRes(updatedRes);
-    setActiveReservation(updatedRes);
-    setStep('OPTION_A_TICKET');
-    playUnlockSuccess();
-    onSuccessUnlock();
-
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('aura_reservation_updated'));
-    }
-
-    const resId = activeRes.id;
-    const isValidUUID = Boolean(
-      resId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(resId)
-    );
+    setIsSubmitting(true);
 
     try {
-      const uid = currentUserId || activeRes.user_id || undefined;
-      const fullUpdate: Record<string, any> = {
-        status: 'confirmed',
-        pin_code: officialPin,
-        unlock_fee_usd: 0,
-        store_pay_balance_usd: auraPrice,
-        payment_method: 'en_tienda',
-        payment_type: 'reserva_3h',
-        current_step: 'OPTION_A_TICKET',
-      };
-      if (uid) fullUpdate.user_id = uid;
+      let created = activeRes;
+      const hasUuid = Boolean(
+        created?.id &&
+          /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(created.id)
+      );
 
-      const query = isValidUUID
-        ? supabase.from('reservations').update(fullUpdate).eq('id', resId)
-        : uid
-        ? supabase.from('reservations').update(fullUpdate).eq('pin_code', officialPin).eq('user_id', uid)
-        : null;
-      if (!query) return;
-
-      const { error: gErr } = await query;
-      if (gErr) {
-        const coreUpdate: Record<string, any> = {
-          status: 'confirmed',
-          pin_code: officialPin,
-        };
-        if (uid) coreUpdate.user_id = uid;
-        if (isValidUUID) await supabase.from('reservations').update(coreUpdate).eq('id', resId);
+      if (!created || !hasUuid) {
+        created = await createServerReservation('reserva_3h');
+        if (!created) return;
       }
-    } catch (err) {
-      console.error('Error actualizando Supabase en handleSelectOptionA:', err);
+
+      setTimeLeft(computeRemainingHMS(created.expires_at));
+      setStep('OPTION_A_TICKET');
+      playUnlockSuccess();
+      onSuccessUnlock();
+    } catch (err: any) {
+      toast.error(err?.message || 'Error al generar tu ticket de retiro.');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
-  // OPCIÓN B: PAGO ÚNICO SPLIT (APARTADO 35% O COMPRA TOTAL 100%)
+  // OPCIÓN B: PAGO ÚNICO SPLIT (APARTADO 30% O COMPRA TOTAL 100%)
   const handleSelectOptionB = async () => {
     playTap();
     resetPaymentStates();
     setSelectedModality('option_b');
-    if (activeRes) {
-      const updatedRes: Reservation = {
-        ...activeRes,
-        payment_type: 'apartado_7d',
-        current_step: 'OPTION_B_LAYAWAY',
-      };
-      setActiveRes(updatedRes);
-      setActiveReservation(updatedRes);
-    }
     setStep('OPTION_B_LAYAWAY');
   };
 
-  // CANCELACIÓN LIMPIA POR UUID
+  // CANCELACIÓN LIMPIA POR UUID (sin borrar localStorage si el servidor rechaza con 409)
   const handleCancelOrder = async () => {
-    if (!activeRes) {
+    const resId = activeRes?.id;
+    const isValidUUID = Boolean(
+      resId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(resId)
+    );
+
+    if (!activeRes || !isValidUUID) {
       handleClose();
       return;
     }
@@ -982,36 +969,39 @@ export default function ProductBottomSheet({
     playTap();
 
     try {
-      const resId = activeRes.id;
       const targetPin = activeRes.pin_code || activeRes.pin;
-      const isValidUUID = Boolean(
-        resId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(resId)
-      );
-
       const response = await fetch('/api/reservations/cancel', {
         method: 'POST',
         headers: await getAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({
-          reservationId: isValidUUID ? resId : undefined,
+          reservationId: resId,
           pin: targetPin,
         }),
       });
       const data = await response.json();
       if (!response.ok || !data.success) {
         toast.error(data?.error || 'No se pudo cancelar la reserva.');
-        setIsSubmitting(false);
         return;
       }
-      toast.info('Solicitud cancelada. Producto liberado.');
-    } catch (err) {
-      console.warn('Error cancelando reserva:', err);
-    } finally {
-      setIsSubmitting(false);
+
       clearActiveReservation(activeRes.id || activeRes.pin_code || activeRes.pin);
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('aura_reservation_updated'));
+        if (Number(data.refundedUsd || 0) > 0) {
+          window.dispatchEvent(new CustomEvent('aura_wallet_updated'));
+        }
       }
+      toast.info(
+        Number(data.refundedUsd || 0) > 0
+          ? `Solicitud cancelada. Se abonaron $${Number(data.refundedUsd).toFixed(2)} USD a tu Billetera Aura.`
+          : 'Solicitud cancelada. Producto liberado.'
+      );
       handleClose();
+    } catch (err) {
+      console.warn('Error cancelando reserva:', err);
+      toast.error('Error de conexión al cancelar la reserva.');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 

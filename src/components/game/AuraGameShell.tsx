@@ -39,8 +39,15 @@ export default function AuraGameShell({
   initialTasa = 500.0,
 }: Props) {
   const { toast } = useFeedback();
-  const { activeReservation, clearActiveReservation, setActiveReservation } = useReservations();
+  const { activeReservation, clearActiveReservation, setActiveReservation, hydrateFromStorage: hydrateReservations } = useReservations();
+  const hydrateEncargo = useEncargoStore((s) => s.hydrateFromStorage);
   const { playUnlockSuccess, playAlertChime } = useGameSound();
+
+  // Hidratar stores de localStorage tras montar en cliente (evita hydration mismatch SSR/CSR)
+  useEffect(() => {
+    hydrateReservations();
+    hydrateEncargo();
+  }, [hydrateReservations, hydrateEncargo]);
 
   // Lista dinámica de productos en vivo (se actualiza si un producto se agota o se surte)
   const [productsList, setProductsList] = useState<Product[]>(initialProducts);
@@ -294,13 +301,22 @@ export default function AuraGameShell({
     });
   }, [playUnlockSuccess]);
 
-  // Retorno desde la pasarela SPIDI: reabrir el producto de la reserva activa.
-  // El BottomSheet restaura el paso correcto consultando el estado real al servidor.
+  // Retorno desde la pasarela SPIDI: reabrir el producto o ir a Reservas / Círculos según la fase
   useEffect(() => {
-    if (typeof window === 'undefined' || !activeReservation) return;
+    if (typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
     if (params.get('payment_status') !== 'success') return;
 
+    const phaseParam = params.get('phase');
+    if (phaseParam === 'aura_fee') {
+      navigateMode('reservas');
+      try {
+        window.history.replaceState({}, '', '/?modo=reservas');
+      } catch {}
+      return;
+    }
+
+    if (!activeReservation) return;
     const target = productsList.find(
       (p) => p.id === activeReservation.product_id || p.name === activeReservation.product_name
     );
@@ -308,7 +324,7 @@ export default function AuraGameShell({
       navigateMode('reservas');
       setSelectedProduct(target);
     }
-  }, [activeReservation, productsList]);
+  }, [activeReservation, productsList, navigateMode]);
 
   // Escuchar evento para abrir detalle de producto / reanudar reserva
   useEffect(() => {

@@ -20,8 +20,8 @@ export default function TabCreate({ formData, setFormData, handleCreateEverythin
     setIsChecking(true);
 
     const currentName = formData.store_name?.trim();
-    const currentSlug = formData.slug?.trim();
-    const currentPhone = formData.owner_whatsapp?.trim();
+    const currentSlug = formData.slug?.trim().toLowerCase();
+    const currentPhone = String(formData.owner_whatsapp || '').replace(/\D/g, '');
 
     try {
       const { data: existingSlug } = await supabase
@@ -257,7 +257,7 @@ export default function TabCreate({ formData, setFormData, handleCreateEverythin
                   <option value="" className="text-[#6c7682]">-- Buscar dueño registrado --</option>
                   {ownersList.map((owner: any) => (
                     <option key={owner.id} value={owner.id}>
-                      {owner.full_name} ({owner.email || 'Sin correo'})
+                      {owner.full_name || 'Sin nombre'} ({owner.phone || owner.owned_store_name || 'Sin teléfono'})
                     </option>
                   ))}
                 </select>

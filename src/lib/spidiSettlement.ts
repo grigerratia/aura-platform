@@ -1,9 +1,21 @@
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import type { SpidiPhase } from '@/lib/spidi';
+import { creditWalletAtomic, debitWalletAtomic } from '@/lib/walletServer';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type SpidiTxStatus = 'created' | 'paid' | 'accredited' | 'failed' | 'expired' | 'superseded';
+
+export const TERMINAL_RESERVATION_STATUSES = new Set([
+  'completed',
+  'COMPLETED_IN_STORE',
+  'completada',
+  'ATTENDED_NO_SALE',
+  'cancelled',
+  'cancelada',
+  'REJECTED_OUT_OF_STOCK',
+  'EXPIRED_NO_SHOW',
+]);
 
 export interface SpidiTxRow {
   session_id: string;
@@ -43,6 +55,8 @@ export function extractSpidiPaymentMeta(remote: any): {
   cryptoOrderId: string | null;
   receiverCredits: Record<string, unknown> | null;
   receiverCreditsSummary: Record<string, unknown> | null;
+  remoteAmount: number | null;
+  remoteCurrency: string | null;
 } {
   const sp = remote?.session_payment || remote || {};
   const bankRef: string | null =
@@ -68,6 +82,23 @@ export function extractSpidiPaymentMeta(remote: any): {
   const receiverCreditsSummary: Record<string, unknown> | null =
     sp?.receiver_credits_summary || remote?.receiver_credits_summary || null;
 
+  const rawAmt =
+    sp?.amount_reference ??
+    remote?.amount_reference ??
+    sp?.payment_details?.amount_reference ??
+    null;
+  const remoteAmount =
+    rawAmt !== null && rawAmt !== undefined && Number.isFinite(Number(rawAmt))
+      ? Number(rawAmt)
+      : null;
+
+  const rawCur =
+    sp?.currency_reference ??
+    remote?.currency_reference ??
+    sp?.payment_details?.currency_reference ??
+    null;
+  const remoteCurrency = rawCur ? String(rawCur).trim().toUpperCase() : null;
+
   return {
     bankRef,
     transactionUrl,
@@ -75,59 +106,114 @@ export function extractSpidiPaymentMeta(remote: any): {
     cryptoOrderId,
     receiverCredits,
     receiverCreditsSummary,
+    remoteAmount,
+    remoteCurrency,
   };
 }
 
-async function applyWalletDebitIdempotent(params: {
-  userId: string;
-  reservationId: string | null;
-  pin: string | null;
-  amountUsd: number;
-}): Promise<boolean> {
-  const { userId, reservationId, pin, amountUsd } = params;
-  if (!userId || !UUID_RE.test(userId) || amountUsd <= 0) return false;
-
+/**
+ * Libera un hold de Billetera Aura retenido al crear una sesión SPIDI cuando
+ * esta pasa a superseded / failed / expired sin haberse pagado.
+ */
+export async function releaseSessionWalletHold(
+  sessionId: string,
+  reason: 'superseded' | 'failed' | 'expired' | 'cancelled'
+): Promise<boolean> {
   try {
-    if (reservationId && UUID_RE.test(reservationId)) {
-      const { data: existing } = await supabaseAdmin
-        .from('wallet_transactions')
-        .select('id')
-        .eq('user_id', userId)
-        .eq('reservation_id', reservationId)
-        .eq('type', 'APPLIED_TO_UNLOCK')
-        .limit(1)
-        .maybeSingle();
-      if (existing) return true;
-    }
-
-    const { data: prof } = await supabaseAdmin
-      .from('profiles')
-      .select('wallet_credit_usd')
-      .eq('id', userId)
+    const { data: fullTx } = await supabaseAdmin
+      .from('spidi_transactions')
+      .select('session_id, status, reservation_id, reservation_pin, metadata')
+      .eq('session_id', sessionId)
       .maybeSingle();
 
-    const currentCredit = Number(prof?.wallet_credit_usd || 0);
-    const actualDebit = Number(Math.min(currentCredit, amountUsd).toFixed(2));
-    if (actualDebit <= 0) return false;
+    if (!fullTx || isPaidStatus(fullTx.status)) return false;
 
-    const newCredit = Number(Math.max(0, currentCredit - actualDebit).toFixed(2));
-    await supabaseAdmin
-      .from('profiles')
-      .update({ wallet_credit_usd: newCredit })
-      .eq('id', userId);
+    const meta = ((fullTx.metadata as Record<string, unknown> | null) || {}) as Record<string, any>;
+    const walletAppliedUsd = Number(meta.walletAppliedUsd || 0);
+    const walletUserId = typeof meta.walletUserId === 'string' ? meta.walletUserId : '';
+    const wasDebitedAtCheckout = Boolean(meta.walletDebitedAtCheckout);
+    const alreadyReleased = Boolean(meta.walletHoldReleased);
 
-    await supabaseAdmin.from('wallet_transactions').insert({
-      user_id: userId,
-      reservation_id: reservationId && UUID_RE.test(reservationId) ? reservationId : null,
-      amount_usd: -actualDebit,
-      type: 'APPLIED_TO_UNLOCK',
-      description: `Saldo Billetera aplicado en pago SPIDI (PIN #${pin || 'Aura'})`,
+    if (!wasDebitedAtCheckout || alreadyReleased || walletAppliedUsd <= 0 || !UUID_RE.test(walletUserId)) {
+      return false;
+    }
+
+    const creditRes = await creditWalletAtomic({
+      userId: walletUserId,
+      reservationId: fullTx.reservation_id,
+      amountUsd: walletAppliedUsd,
+      type: 'CREDIT_FROM_FIT_ISSUE',
+      description: `Saldo Billetera liberado (sesión SPIDI ${reason}, PIN #${fullTx.reservation_pin || 'Aura'})`,
+      refTag: `spidi_release_${sessionId}`,
     });
 
-    return true;
-  } catch (err) {
-    console.warn('[SPIDI Settlement] Error aplicando débito de billetera:', err);
+    if (creditRes.ok) {
+      await supabaseAdmin
+        .from('spidi_transactions')
+        .update({
+          metadata: {
+            ...meta,
+            walletHoldReleased: true,
+            walletHoldReleasedReason: reason,
+            walletHoldReleasedAt: new Date().toISOString(),
+          },
+          updated_at: new Date().toISOString(),
+        })
+        .eq('session_id', sessionId);
+      return true;
+    }
     return false;
+  } catch (err) {
+    console.warn('[SPIDI Settlement] Error liberando hold de billetera:', err);
+    return false;
+  }
+}
+
+/**
+ * Registra eventos de acreditación al comercio receptor (Split) en spidi_transactions.
+ * Especialmente crítico cuando `payment_session.accreditation_to_recipient_failed` ocurre en producción.
+ */
+export async function recordRecipientAccreditationEvent(
+  sessionId: string,
+  status: 'completed' | 'failed',
+  creditPayload: unknown
+): Promise<void> {
+  const ahora = new Date().toISOString();
+  const { data: existing } = await supabaseAdmin
+    .from('spidi_transactions')
+    .select('metadata')
+    .eq('session_id', sessionId)
+    .maybeSingle();
+
+  const currentMeta = ((existing?.metadata as Record<string, unknown> | null) || {}) as Record<
+    string,
+    unknown
+  >;
+  const nextMeta = {
+    ...currentMeta,
+    recipientAccreditationStatus: status,
+    recipientAccreditationUpdatedAt: ahora,
+    recipientAccreditationPayload: creditPayload || null,
+  };
+
+  const fullUpdate: Record<string, unknown> = {
+    metadata: nextMeta,
+    recipient_accreditation_status: status,
+    recipient_accreditation_error: status === 'failed' ? creditPayload || { failed: true } : null,
+    updated_at: ahora,
+  };
+
+  const { error } = await supabaseAdmin
+    .from('spidi_transactions')
+    .update(fullUpdate)
+    .eq('session_id', sessionId);
+
+  if (error) {
+    // Fallback si aún no se aplicó la migración con columnas dedicadas
+    await supabaseAdmin
+      .from('spidi_transactions')
+      .update({ metadata: nextMeta, updated_at: ahora })
+      .eq('session_id', sessionId);
   }
 }
 
@@ -142,6 +228,38 @@ export async function settleSession(
   const ref = bankRef || tx.bank_reference_id || `SPIDI-${tx.session_id.slice(-6).toUpperCase()}`;
   const tieneUuidReserva = Boolean(tx.reservation_id && UUID_RE.test(tx.reservation_id));
 
+  // Leer metadata completa antes de actualizar
+  const { data: fullTx } = await supabaseAdmin
+    .from('spidi_transactions')
+    .select('status, amount_usd, expected_amount_usd, store_amount_usd, aura_fee_usd, metadata')
+    .eq('session_id', tx.session_id)
+    .maybeSingle();
+
+  const meta = ((fullTx?.metadata as Record<string, unknown> | null) || {}) as Record<string, any>;
+
+  // PROTECCIÓN CRÍTICA: Si la sesión fue marcada superseded, NO sobrescribir la reserva activa.
+  // Se registra incidente para auditoría/soporte en Master HQ.
+  if (tx.status === 'superseded' || fullTx?.status === 'superseded') {
+    console.error('[SPIDI Settlement] INCIDENTE: Pago recibido en sesión superseded:', tx.session_id);
+    await supabaseAdmin
+      .from('spidi_transactions')
+      .update({
+        bank_reference_id: ref,
+        metadata: {
+          ...meta,
+          superseded_payment_incident: {
+            receivedStatus: status,
+            bankRef: ref,
+            transactionUrl: extra?.transactionUrl || null,
+            detectedAt: ahora,
+          },
+        },
+        updated_at: ahora,
+      })
+      .eq('session_id', tx.session_id);
+    return tx;
+  }
+
   const transactionUrl = extra?.transactionUrl || tx.spidi_transaction_url || null;
   const paymentMethod = extra?.paymentMethod || tx.payment_method || null;
   const cryptoOrderId = extra?.cryptoOrderId || tx.crypto_order_id || null;
@@ -149,9 +267,40 @@ export async function settleSession(
   const receiverCreditsSummary =
     extra?.receiverCreditsSummary || tx.receiver_credits_summary || null;
 
+  const walletAppliedUsd = Number(meta.walletAppliedUsd || 0);
+  const walletUserId = typeof meta.walletUserId === 'string' ? meta.walletUserId : '';
+  let walletDebited = Boolean(meta.walletDebitedAtCheckout);
+  let walletShortfallUsd = 0;
+
+  // Para sesiones antiguas o sin hold previo en checkout, debitar atómicamente con refTag por session_id
+  if (!walletDebited && walletAppliedUsd > 0 && UUID_RE.test(walletUserId)) {
+    const debitRes = await debitWalletAtomic({
+      userId: walletUserId,
+      reservationId: tx.reservation_id,
+      amountUsd: walletAppliedUsd,
+      type: 'APPLIED_TO_UNLOCK',
+      description: `Saldo Billetera aplicado en pago SPIDI (PIN #${tx.reservation_pin || 'Aura'})`,
+      refTag: `spidi_debit_${tx.session_id}`,
+    });
+    if (debitRes.ok) {
+      walletDebited = true;
+    } else {
+      walletShortfallUsd = walletAppliedUsd;
+      console.error(
+        `[SPIDI Settlement] ALERTA: Faltante de billetera ($${walletAppliedUsd}) al liquidar sesión ${tx.session_id}: ${debitRes.error}`
+      );
+    }
+  }
+
+  const nextMeta =
+    walletShortfallUsd > 0
+      ? { ...meta, walletDebitShortfallUsd: walletShortfallUsd, walletShortfallDetectedAt: ahora }
+      : meta;
+
   const txUpdate: Record<string, unknown> = {
     status,
     bank_reference_id: ref,
+    metadata: nextMeta,
     updated_at: ahora,
   };
   if (idempotencyKey) txUpdate.idempotency_key = idempotencyKey;
@@ -183,198 +332,215 @@ export async function settleSession(
     }
   }
 
-  // Leer metadata completa para verificar si se aplicó saldo de Billetera Aura
-  const { data: fullTx } = await supabaseAdmin
-    .from('spidi_transactions')
-    .select('amount_usd, expected_amount_usd, store_amount_usd, aura_fee_usd, metadata')
-    .eq('session_id', tx.session_id)
-    .maybeSingle();
-
-  const meta = (fullTx?.metadata as Record<string, unknown> | null) || {};
-  const walletAppliedUsd = Number(meta.walletAppliedUsd || 0);
-  const walletUserId = typeof meta.walletUserId === 'string' ? meta.walletUserId : '';
-  let walletDebited = false;
-  if (walletAppliedUsd > 0 && walletUserId) {
-    walletDebited = await applyWalletDebitIdempotent({
-      userId: walletUserId,
-      reservationId: tx.reservation_id,
-      pin: tx.reservation_pin,
-      amountUsd: walletAppliedUsd,
-    });
-  }
+  const effectivePaymentMethod = paymentMethod || 'pago_movil';
 
   // 1. PAGO ÚNICO CON SPLIT (tienda + Aura en una sola sesión)
   if (tx.phase === 'split_payment') {
     const resQuery = supabaseAdmin
       .from('reservations')
-      .select('id, total_price, unlock_fee_usd, store_payment_mode');
+      .select('id, status, total_price, unlock_fee_usd, store_payment_mode, expires_at');
 
     const { data: resRow } = tieneUuidReserva
       ? await resQuery.eq('id', tx.reservation_id!).maybeSingle()
-      : tx.reservation_pin
-      ? await resQuery
-          .eq('pin_code', tx.reservation_pin)
-          .order('created_at', { ascending: false })
-          .limit(1)
-          .maybeSingle()
       : await resQuery.eq('spidi_split_session_id', tx.session_id).maybeSingle();
 
-    const totalPriceUsd = Number(resRow?.total_price || 0);
-    const paidTotalUsd = Number(
-      fullTx?.expected_amount_usd || fullTx?.amount_usd || tx.amount_usd || 0
-    );
-    const auraFeeUsd = Number(
-      fullTx?.aura_fee_usd || tx.aura_fee_usd || meta.auraFeeUsd || resRow?.unlock_fee_usd || 0
-    );
-    const storeAmountPaidUsd = Number(
-      fullTx?.store_amount_usd ||
-        tx.store_amount_usd ||
-        meta.storeAmountUsd ||
-        Math.max(0, Number((paidTotalUsd - auraFeeUsd).toFixed(2)))
-    );
-    const mode = String(resRow?.store_payment_mode || meta.storeMode || 'deposit_35');
-    const isFull =
-      mode === 'full_100' ||
-      mode === 'full_95' ||
-      (totalPriceUsd > 0 && storeAmountPaidUsd >= totalPriceUsd - 0.05);
-
-    const remainingBalanceUsd = isFull
-      ? 0
-      : Math.max(0, Number((totalPriceUsd - storeAmountPaidUsd).toFixed(2)));
-
-    const expiresAt7d = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
-
-    const updatePayload: Record<string, unknown> = {
-      status: 'confirmed',
-      payment_method: 'pago_movil',
-      payment_type: 'apartado_7d',
-      current_step: 'OPTION_B_CONFIRMED',
-      payment_reference: ref,
-      aura_fee_status: 'paid',
-      aura_fee_verified_at: ahora,
-      aura_fee_reference: ref,
-      unlock_fee_usd: Number((auraFeeUsd + walletAppliedUsd).toFixed(2)),
-      paid_with_wallet: walletDebited || walletAppliedUsd > 0,
-      initial_deposit: paidTotalUsd,
-      store_pay_balance_usd: remainingBalanceUsd,
-      spidi_status: status,
-      spidi_bank_reference: ref,
-      spidi_store_status: status,
-      spidi_store_bank_reference: ref,
-      spidi_split_session_id: tx.session_id,
-      spidi_split_status: status,
-      expires_at: expiresAt7d,
-      updated_at: ahora,
-    };
-    if (transactionUrl) updatePayload.spidi_transaction_url = transactionUrl;
-
-    const targetId = resRow?.id || (tieneUuidReserva ? tx.reservation_id : null);
-    const applyUpdate = async (payload: Record<string, unknown>) => {
-      const q = supabaseAdmin.from('reservations').update(payload);
-      return targetId
-        ? q.eq('id', targetId)
-        : tx.reservation_pin
-        ? q.eq('pin_code', tx.reservation_pin)
-        : q.eq('spidi_split_session_id', tx.session_id);
-    };
-
-    const { error } = await applyUpdate(updatePayload);
-    if (error) {
-      console.warn('[SPIDI Settlement] Fallback split_payment:', error.message);
-      const { spidi_split_session_id, spidi_split_status, spidi_transaction_url, ...safePayload } =
-        updatePayload;
-      void spidi_split_session_id;
-      void spidi_split_status;
-      void spidi_transaction_url;
-      await applyUpdate(safePayload);
+    if (!resRow) {
+      console.warn('[SPIDI Settlement] Reserva no encontrada por UUID/session_id para split:', tx.session_id);
+      return {
+        ...tx,
+        status,
+        bank_reference_id: ref,
+        spidi_transaction_url: transactionUrl,
+        payment_method: paymentMethod,
+        crypto_order_id: cryptoOrderId,
+        receiver_credits: receiverCredits,
+        receiver_credits_summary: receiverCreditsSummary,
+      };
     }
-  } else if (tx.phase === 'aura_fee' && (tieneUuidReserva || tx.reservation_pin)) {
-    const modeQuery = supabaseAdmin.from('reservations').select('id, aura_fee_mode');
+
+    // PROTECCIÓN CRÍTICA: Nunca reabrir una reserva ya entregada, cancelada o cerrada
+    if (TERMINAL_RESERVATION_STATUSES.has(String(resRow.status || ''))) {
+      const metadataOnlyUpdate: Record<string, unknown> = {
+        spidi_status: status,
+        spidi_split_status: status,
+        spidi_bank_reference: ref,
+        spidi_store_status: status,
+        spidi_store_bank_reference: ref,
+        updated_at: ahora,
+      };
+      if (transactionUrl) metadataOnlyUpdate.spidi_transaction_url = transactionUrl;
+      await supabaseAdmin.from('reservations').update(metadataOnlyUpdate).eq('id', resRow.id);
+    } else {
+      const totalPriceUsd = Number(resRow.total_price || 0);
+      const paidTotalUsd = Number(
+        fullTx?.expected_amount_usd || fullTx?.amount_usd || tx.amount_usd || 0
+      );
+      const auraFeeUsd = Number(
+        fullTx?.aura_fee_usd || tx.aura_fee_usd || meta.auraFeeUsd || resRow.unlock_fee_usd || 0
+      );
+      const storeAmountPaidUsd = Number(
+        fullTx?.store_amount_usd ||
+          tx.store_amount_usd ||
+          meta.storeAmountUsd ||
+          Math.max(0, Number((paidTotalUsd - auraFeeUsd).toFixed(2)))
+      );
+      const mode = String(resRow.store_payment_mode || meta.storeMode || 'deposit_35');
+      const isFull =
+        mode === 'full_100' ||
+        mode === 'full_95' ||
+        (totalPriceUsd > 0 && storeAmountPaidUsd >= totalPriceUsd - 0.05);
+
+      const remainingBalanceUsd = isFull
+        ? 0
+        : Math.max(0, Number((totalPriceUsd - storeAmountPaidUsd).toFixed(2)));
+
+      // Solo fijar expiración +7d la primera vez (cuando aún no era paid/accredited)
+      const expiresAt7d =
+        isPaidStatus(tx.status) && resRow.expires_at
+          ? resRow.expires_at
+          : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+
+      const updatePayload: Record<string, unknown> = {
+        status: 'confirmed',
+        payment_method: effectivePaymentMethod,
+        payment_type: 'apartado_7d',
+        current_step: 'OPTION_B_CONFIRMED',
+        payment_reference: ref,
+        aura_fee_status: 'paid',
+        aura_fee_verified_at: ahora,
+        aura_fee_reference: ref,
+        unlock_fee_usd: Number((auraFeeUsd + (walletDebited ? walletAppliedUsd : 0)).toFixed(2)),
+        paid_with_wallet: walletDebited && walletAppliedUsd > 0,
+        initial_deposit: paidTotalUsd,
+        store_pay_balance_usd: remainingBalanceUsd,
+        spidi_status: status,
+        spidi_bank_reference: ref,
+        spidi_store_status: status,
+        spidi_store_bank_reference: ref,
+        spidi_split_session_id: tx.session_id,
+        spidi_split_status: status,
+        expires_at: expiresAt7d,
+        updated_at: ahora,
+      };
+      if (transactionUrl) updatePayload.spidi_transaction_url = transactionUrl;
+
+      const { error } = await supabaseAdmin
+        .from('reservations')
+        .update(updatePayload)
+        .eq('id', resRow.id);
+
+      if (error) {
+        console.warn('[SPIDI Settlement] Fallback split_payment:', error.message);
+        const {
+          spidi_split_session_id,
+          spidi_split_status,
+          spidi_transaction_url,
+          ...safePayload
+        } = updatePayload;
+        void spidi_split_session_id;
+        void spidi_split_status;
+        void spidi_transaction_url;
+        const { error: retryErr } = await supabaseAdmin
+          .from('reservations')
+          .update(safePayload)
+          .eq('id', resRow.id);
+        if (retryErr) {
+          console.error('[SPIDI Settlement] Fallback split_payment también falló:', retryErr.message);
+        }
+      }
+    }
+  } else if (tx.phase === 'aura_fee') {
+    const modeQuery = supabaseAdmin.from('reservations').select('id, status, aura_fee_mode');
     const { data: resMeta } = tieneUuidReserva
       ? await modeQuery.eq('id', tx.reservation_id!).maybeSingle()
-      : await modeQuery
-          .eq('pin_code', tx.reservation_pin!)
-          .order('created_at', { ascending: false })
-          .limit(1)
-          .maybeSingle();
+      : await modeQuery.eq('spidi_aura_session_id', tx.session_id).maybeSingle();
 
-    const updateAuraPayload: Record<string, unknown> = {
-      spidi_aura_session_id: tx.session_id,
-      aura_fee_status: 'paid',
-      aura_fee_verified_at: ahora,
-      aura_fee_reference: ref,
-      paid_with_wallet: walletDebited || walletAppliedUsd > 0,
-      spidi_status: status,
-      spidi_bank_reference: ref,
-      updated_at: ahora,
-    };
-    if (transactionUrl) updateAuraPayload.spidi_transaction_url = transactionUrl;
+    if (resMeta) {
+      const isTerminal = TERMINAL_RESERVATION_STATUSES.has(String(resMeta.status || ''));
+      const updateAuraPayload: Record<string, unknown> = {
+        spidi_aura_session_id: tx.session_id,
+        aura_fee_status: 'paid',
+        aura_fee_verified_at: ahora,
+        aura_fee_reference: ref,
+        paid_with_wallet: walletDebited && walletAppliedUsd > 0,
+        spidi_status: status,
+        spidi_bank_reference: ref,
+        updated_at: ahora,
+      };
+      if (transactionUrl) updateAuraPayload.spidi_transaction_url = transactionUrl;
 
-    if (resMeta?.aura_fee_mode === 'circulos') {
-      updateAuraPayload.status = 'confirmed';
-      updateAuraPayload.current_step = 'OPTION_A_TICKET';
+      if (!isTerminal && resMeta.aura_fee_mode === 'circulos') {
+        updateAuraPayload.status = 'confirmed';
+        updateAuraPayload.current_step = 'OPTION_A_TICKET';
+      }
+
+      const { error } = await supabaseAdmin
+        .from('reservations')
+        .update(updateAuraPayload)
+        .eq('id', resMeta.id);
+
+      if (error) console.warn('[SPIDI Settlement] reservations (aura_fee):', error.message);
     }
-
-    const consultaAura = supabaseAdmin.from('reservations').update(updateAuraPayload);
-    const { error } = resMeta?.id
-      ? await consultaAura.eq('id', resMeta.id)
-      : tieneUuidReserva
-      ? await consultaAura.eq('id', tx.reservation_id!)
-      : await consultaAura.eq('pin_code', tx.reservation_pin!);
-
-    if (error) console.warn('[SPIDI Settlement] reservations (aura_fee):', error.message);
   } else if (tx.phase === 'store_payment') {
     const resQuery = supabaseAdmin
       .from('reservations')
-      .select('id, total_price, unlock_fee_usd, store_payment_mode');
+      .select('id, status, total_price, unlock_fee_usd, store_payment_mode, expires_at');
 
     const { data: resRow } = tieneUuidReserva
       ? await resQuery.eq('id', tx.reservation_id!).maybeSingle()
-      : tx.reservation_pin
-      ? await resQuery
-          .eq('pin_code', tx.reservation_pin)
-          .order('created_at', { ascending: false })
-          .limit(1)
-          .maybeSingle()
       : await resQuery.eq('spidi_store_session_id', tx.session_id).maybeSingle();
 
-    const totalUsd = Number(resRow?.total_price || 0);
-    const auraFeeUsd = Number(resRow?.unlock_fee_usd || +(totalUsd * 0.04).toFixed(2));
-    const paidInPhase2 = Number(
-      fullTx?.expected_amount_usd || fullTx?.amount_usd || tx.amount_usd || 0
-    );
-    const mode = resRow?.store_payment_mode || meta.storeMode;
+    if (resRow) {
+      if (TERMINAL_RESERVATION_STATUSES.has(String(resRow.status || ''))) {
+        const metaOnly: Record<string, unknown> = {
+          spidi_store_status: status,
+          spidi_store_bank_reference: ref,
+          updated_at: ahora,
+        };
+        if (transactionUrl) metaOnly.spidi_transaction_url = transactionUrl;
+        await supabaseAdmin.from('reservations').update(metaOnly).eq('id', resRow.id);
+      } else {
+        const totalUsd = Number(resRow.total_price || 0);
+        const auraFeeUsd = Number(resRow.unlock_fee_usd || +(totalUsd * 0.04).toFixed(2));
+        const paidInPhase2 = Number(
+          fullTx?.expected_amount_usd || fullTx?.amount_usd || tx.amount_usd || 0
+        );
+        const mode = resRow.store_payment_mode || meta.storeMode;
 
-    const remainingStoreBalance =
-      mode === 'full_95' || (totalUsd > 0 && paidInPhase2 >= totalUsd - auraFeeUsd - 0.05)
-        ? 0
-        : Math.max(0, +(totalUsd - auraFeeUsd - paidInPhase2).toFixed(2));
+        const remainingStoreBalance =
+          mode === 'full_95' || (totalUsd > 0 && paidInPhase2 >= totalUsd - auraFeeUsd - 0.05)
+            ? 0
+            : Math.max(0, +(totalUsd - auraFeeUsd - paidInPhase2).toFixed(2));
 
-    const expiresAt7d = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
-    const updatePayload: Record<string, unknown> = {
-      spidi_store_session_id: tx.session_id,
-      status: 'confirmed',
-      payment_method: 'pago_movil',
-      payment_type: 'apartado_7d',
-      current_step: 'OPTION_B_CONFIRMED',
-      payment_reference: ref,
-      spidi_store_status: status,
-      spidi_store_bank_reference: ref,
-      store_pay_balance_usd: remainingStoreBalance,
-      expires_at: expiresAt7d,
-      updated_at: ahora,
-    };
-    if (transactionUrl) updatePayload.spidi_transaction_url = transactionUrl;
-    if (paidInPhase2 > 0) updatePayload.initial_deposit = paidInPhase2;
+        const expiresAt7d =
+          isPaidStatus(tx.status) && resRow.expires_at
+            ? resRow.expires_at
+            : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
 
-    const updateQuery = supabaseAdmin.from('reservations').update(updatePayload);
-    const { error } = resRow?.id
-      ? await updateQuery.eq('id', resRow.id)
-      : tx.reservation_pin
-      ? await updateQuery.eq('pin_code', tx.reservation_pin)
-      : await updateQuery.eq('spidi_store_session_id', tx.session_id);
+        const updatePayload: Record<string, unknown> = {
+          spidi_store_session_id: tx.session_id,
+          status: 'confirmed',
+          payment_method: effectivePaymentMethod,
+          payment_type: 'apartado_7d',
+          current_step: 'OPTION_B_CONFIRMED',
+          payment_reference: ref,
+          spidi_store_status: status,
+          spidi_store_bank_reference: ref,
+          store_pay_balance_usd: remainingStoreBalance,
+          expires_at: expiresAt7d,
+          updated_at: ahora,
+        };
+        if (transactionUrl) updatePayload.spidi_transaction_url = transactionUrl;
+        if (paidInPhase2 > 0) updatePayload.initial_deposit = paidInPhase2;
 
-    if (error) console.warn('[SPIDI Settlement] reservations (store_payment):', error.message);
+        const { error } = await supabaseAdmin
+          .from('reservations')
+          .update(updatePayload)
+          .eq('id', resRow.id);
+
+        if (error) console.warn('[SPIDI Settlement] reservations (store_payment):', error.message);
+      }
+    }
   }
 
   return {
@@ -400,6 +566,9 @@ export async function failSession(
     .from('spidi_transactions')
     .update({ status, updated_at: ahora })
     .eq('session_id', tx.session_id);
+
+  // Devolver el hold de Billetera Aura retenido si la sesión expiró o falló sin cobrarse
+  await releaseSessionWalletHold(tx.session_id, status);
 
   if (tx.phase === 'split_payment') {
     await supabaseAdmin

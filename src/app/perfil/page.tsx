@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
+import { purgeClientUserCache } from '@/lib/clientAuth';
 import { resolveAuraLevel } from '@/lib/auraPoints';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -171,9 +172,13 @@ export default function ProfilePage() {
 
   const handleSignOut = async () => {
     setUser(null);
+    purgeClientUserCache();
     try {
       await supabase.auth.signOut();
     } catch {}
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('aura_user_signed_out'));
+    }
     router.push('/');
     router.refresh();
   };

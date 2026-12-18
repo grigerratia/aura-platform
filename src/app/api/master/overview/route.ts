@@ -42,7 +42,7 @@ export async function GET(req: NextRequest) {
         .from('reservations')
         .select('*')
         .order('created_at', { ascending: false })
-        .limit(500),
+        .limit(2000),
     ]);
 
     let pendingStoreRequestsCount = 0;
@@ -72,7 +72,14 @@ export async function GET(req: NextRequest) {
       const st = getStoreStatusInfo(s);
       if (st.key === 'verified') {
         verifiedStoresCount += 1;
-        subscriptionRevenue += Number(s.aura_plans?.price || 0);
+        const subStatus = String(s.subscription_status || 'ACTIVE').toUpperCase();
+        if (subStatus === 'ACTIVE') {
+          const planPrice =
+            s.special_plan !== null && s.special_plan !== undefined && Number(s.special_plan) > 0
+              ? Number(s.special_plan)
+              : Number(s.aura_plans?.price || 0);
+          subscriptionRevenue += planPrice;
+        }
       } else if (st.key === 'suspended') {
         suspendedStoresCount += 1;
       } else {
@@ -104,11 +111,16 @@ export async function GET(req: NextRequest) {
       const spidiStore = String(r.spidi_store_status || '').toLowerCase();
       const feeStatus = String(r.aura_fee_status || '').toLowerCase();
       const explicitFee = Number(r.aura_fee_usd ?? r.unlock_fee_usd ?? 0);
+      const isRefundedOrNoSale =
+        status === 'ATTENDED_NO_SALE' ||
+        feeStatus === 'refunded_to_wallet' ||
+        spidiSplit === 'refunded';
 
       const isPaidThroughSpidi =
-        PAID_SPIDI_STATUSES.has(spidiSplit) ||
-        PAID_SPIDI_STATUSES.has(spidiStore) ||
-        (explicitFee > 0 && PAID_SPIDI_STATUSES.has(feeStatus));
+        !isRefundedOrNoSale &&
+        (PAID_SPIDI_STATUSES.has(spidiSplit) ||
+          PAID_SPIDI_STATUSES.has(spidiStore) ||
+          (explicitFee > 0 && PAID_SPIDI_STATUSES.has(feeStatus)));
 
       if (isPaidThroughSpidi) {
         spidiPaidCount += 1;

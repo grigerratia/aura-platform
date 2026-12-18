@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerAuthUser } from '@/lib/serverAuth';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
@@ -14,13 +15,109 @@ import {
   type SplitPaymentMode,
   type StorePaymentMode,
 } from '@/lib/spidi';
-import { isPaidStatus } from '@/lib/spidiSettlement';
+import {
+  isPaidStatus,
+  releaseSessionWalletHold,
+  TERMINAL_RESERVATION_STATUSES,
+} from '@/lib/spidiSettlement';
 import { getServerEffectivePricing } from '@/lib/pricingServer';
+import { isStoreVerified } from '@/lib/storeStatus';
+import { getEffectiveProduct } from '@/lib/flashDeals';
+import { creditWalletAtomic, debitWalletAtomic } from '@/lib/walletServer';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/**
+ * Calcula el precio autoritativo en servidor para evitar manipulación de `reservations.total_price`.
+ */
+async function resolveAuthoritativePriceUsd(
+  reservation: Record<string, any>,
+  isCirculo: boolean
+): Promise<number> {
+  const fallbackPrice = Number(reservation.total_price || reservation.price_usd || 0);
+
+  if (isCirculo && UUID_RE.test(String(reservation.id || ''))) {
+    const { data: member } = await supabaseAdmin
+      .from('circulo_members')
+      .select('units_requested, group_id, circulo_groups(wholesale_price_usd)')
+      .eq('reservation_id', reservation.id)
+      .maybeSingle();
+
+    const group = (member as any)?.circulo_groups;
+    const wholesaleUnit = Number(group?.wholesale_price_usd || 0);
+    const units = Math.max(1, Number(member?.units_requested || 1));
+    if (wholesaleUnit > 0) {
+      return Number((wholesaleUnit * units).toFixed(2));
+    }
+    return fallbackPrice;
+  }
+
+  if (
+    UUID_RE.test(String(reservation.store_id || '')) &&
+    UUID_RE.test(String(reservation.product_id || ''))
+  ) {
+    const { data: sp } = await supabaseAdmin
+      .from('store_products')
+      .select('price, discount_percent, discount_ends_at, has_discount, metadata, products(*)')
+      .eq('store_id', reservation.store_id)
+      .eq('product_id', reservation.product_id)
+      .maybeSingle();
+
+    if (sp) {
+      const rawProd = ((sp as any).products || {}) as Record<string, any>;
+      const meta = ((sp as any).metadata && typeof (sp as any).metadata === 'object'
+        ? (sp as any).metadata
+        : {}) as Record<string, any>;
+      const specs = (rawProd.specs && typeof rawProd.specs === 'object' ? rawProd.specs : {}) as Record<
+        string,
+        any
+      >;
+
+      const effective = getEffectiveProduct({
+        id: reservation.product_id,
+        name: rawProd.name || reservation.product_name || 'Producto',
+        price: Number(sp.price || rawProd.price || 0),
+        regular_price_usd: Number(rawProd.regular_price_usd || sp.price || rawProd.price || 0),
+        aura_price_usd: Number(sp.price || rawProd.aura_price_usd || rawProd.price || 0),
+        discount_percent: Number(sp.discount_percent || 0),
+        has_discount: Boolean(sp.has_discount || meta.has_discount || Number(sp.discount_percent || 0) > 0),
+        discount_ends_at: sp.discount_ends_at || meta.discount_ends_at || specs.discount_ends_at || null,
+      });
+
+      const serverPrice = Number(effective.aura_price_usd || effective.price || 0);
+      if (serverPrice > 0) {
+        return Number(serverPrice.toFixed(2));
+      }
+    }
+  }
+
+  return fallbackPrice;
+}
+
 export async function POST(req: NextRequest) {
   try {
+    // 1. Autenticación obligatoria en TODAS las fases SPIDI
+    const user = await getServerAuthUser(req);
+    if (!user) {
+      return NextResponse.json(
+        { error: 'Inicia sesión para iniciar el pago con SPIDI.' },
+        { status: 401 }
+      );
+    }
+
+    const { data: userProfile } = await supabaseAdmin
+      .from('profiles')
+      .select('wallet_credit_usd, is_blocked, block_reason')
+      .eq('id', user.id)
+      .maybeSingle();
+
+    if (userProfile?.is_blocked) {
+      return NextResponse.json(
+        { error: userProfile.block_reason || 'Tu cuenta está suspendida temporalmente.' },
+        { status: 403 }
+      );
+    }
+
     const body = await req.json();
     const { reservationId, productName } = body;
     const useWallet = Boolean(body.useWallet);
@@ -35,8 +132,8 @@ export async function POST(req: NextRequest) {
     if (!phase) {
       return NextResponse.json({ error: 'Fase de pago inválida.' }, { status: 400 });
     }
-    if (!cleanPin) {
-      return NextResponse.json({ error: 'Se requiere el PIN de la reserva.' }, { status: 400 });
+    if (!cleanPin && !UUID_RE.test(String(reservationId || ''))) {
+      return NextResponse.json({ error: 'Se requiere el identificador o PIN de la reserva.' }, { status: 400 });
     }
 
     const reservationQuery = supabaseAdmin.from('reservations').select('*');
@@ -45,6 +142,7 @@ export async function POST(req: NextRequest) {
         ? await reservationQuery.eq('id', reservationId).maybeSingle()
         : await reservationQuery
             .eq('pin_code', cleanPin)
+            .eq('user_id', user.id)
             .order('created_at', { ascending: false })
             .limit(1)
             .maybeSingle();
@@ -56,14 +154,23 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const priceUsd = Number(reservation.total_price || reservation.price_usd);
-    if (!priceUsd || isNaN(priceUsd) || priceUsd <= 0) {
+    // 2. Propiedad estricta de la reserva
+    if (!reservation.user_id || reservation.user_id !== user.id) {
       return NextResponse.json(
-        { error: 'La reserva no tiene un precio válido.' },
-        { status: 400 }
+        { error: 'No tienes permiso para pagar esta reserva.' },
+        { status: 403 }
       );
     }
 
+    // 3. No permitir iniciar pagos en reservas terminales (entregadas o canceladas)
+    if (TERMINAL_RESERVATION_STATUSES.has(String(reservation.status || ''))) {
+      return NextResponse.json(
+        { error: 'Esta reserva ya fue cerrada o cancelada.' },
+        { status: 409 }
+      );
+    }
+
+    const resolvedPin = cleanPin || String(reservation.pin_code || '').trim();
     const isCirculo = reservation.aura_fee_mode === 'circulos';
     if (isCirculo && phase !== 'aura_fee') {
       return NextResponse.json(
@@ -72,22 +179,71 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Verificar saldo real de Billetera Aura del usuario autenticado (solo dueño de la reserva)
-    let walletUserId: string | null = null;
+    // 4. Verificar tienda activa y verificada
+    let store: Record<string, any> | null = null;
+    if (reservation.store_id) {
+      const { data: storeData } = await supabaseAdmin
+        .from('stores')
+        .select('id, name, verification_status, is_verified, spidi_recipient_agreement_id')
+        .eq('id', reservation.store_id)
+        .maybeSingle();
+      store = storeData;
+      if (store && !isStoreVerified(store)) {
+        return NextResponse.json(
+          { error: 'Esta tienda no está habilitada actualmente para recibir pagos.' },
+          { status: 403 }
+        );
+      }
+    }
+
+    // 5. Precio autoritativo desde catálogo / grupo en servidor (nunca confiar ciegamente en cliente)
+    const priceUsd = await resolveAuthoritativePriceUsd(reservation, isCirculo);
+    if (!priceUsd || isNaN(priceUsd) || priceUsd <= 0) {
+      return NextResponse.json(
+        { error: 'La reserva no tiene un precio válido.' },
+        { status: 400 }
+      );
+    }
+
+    // Sincronizar si el total guardado en la reserva difiere del precio real de catálogo
+    if (Math.abs(Number(reservation.total_price || 0) - priceUsd) > 0.01) {
+      await supabaseAdmin
+        .from('reservations')
+        .update({ total_price: priceUsd, updated_at: new Date().toISOString() })
+        .eq('id', reservation.id);
+    }
+
+    // 6. Liberar sesiones previas 'created' SOLO de esta reserva (por UUID) antes de leer saldo de billetera
+    const { data: priorCreated } = await supabaseAdmin
+      .from('spidi_transactions')
+      .select('session_id')
+      .eq('reservation_id', reservation.id)
+      .eq('phase', phase)
+      .eq('status', 'created');
+
+    if (priorCreated && priorCreated.length > 0) {
+      await supabaseAdmin
+        .from('spidi_transactions')
+        .update({ status: 'superseded', updated_at: new Date().toISOString() })
+        .eq('reservation_id', reservation.id)
+        .eq('phase', phase)
+        .eq('status', 'created');
+
+      for (const prev of priorCreated) {
+        await releaseSessionWalletHold(prev.session_id, 'superseded');
+      }
+    }
+
+    // Releer saldo real de Billetera Aura tras liberar posibles holds previos de esta misma reserva
+    const walletUserId = useWallet ? user.id : null;
     let availableWalletCents = 0;
-    if (useWallet) {
-      try {
-        const user = await getServerAuthUser(req);
-        if (user && (!reservation.user_id || reservation.user_id === user.id)) {
-          walletUserId = user.id;
-          const { data: prof } = await supabaseAdmin
-            .from('profiles')
-            .select('wallet_credit_usd')
-            .eq('id', user.id)
-            .maybeSingle();
-          availableWalletCents = Math.max(0, Math.round(Number(prof?.wallet_credit_usd || 0) * 100));
-        }
-      } catch {}
+    if (walletUserId) {
+      const { data: freshProf } = await supabaseAdmin
+        .from('profiles')
+        .select('wallet_credit_usd')
+        .eq('id', user.id)
+        .maybeSingle();
+      availableWalletCents = Math.max(0, Math.round(Number(freshProf?.wallet_credit_usd || 0) * 100));
     }
 
     const pricing = await getServerEffectivePricing();
@@ -110,20 +266,14 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      if (!reservation.store_id) {
+      if (!reservation.store_id || !store) {
         return NextResponse.json(
           { error: 'La reserva no tiene una tienda asociada.' },
           { status: 400 }
         );
       }
 
-      const { data: store } = await supabaseAdmin
-        .from('stores')
-        .select('id, name, spidi_recipient_agreement_id')
-        .eq('id', reservation.store_id)
-        .maybeSingle();
-
-      if (!store?.spidi_recipient_agreement_id) {
+      if (!store.spidi_recipient_agreement_id) {
         return NextResponse.json(
           {
             error:
@@ -160,7 +310,7 @@ export async function POST(req: NextRequest) {
             split_recipient_agreement_id: resolvedRecipientId,
             label: String(store.name || 'Comercio Aliado Aura').slice(0, 80),
             amount_reference: storeAmountUsd,
-            observations: `${splitMode === 'full_100' ? 'Pago total' : 'Apartado 7d'} PIN #${cleanPin} - ${labelProd}`.slice(0, 500),
+            observations: `${splitMode === 'full_100' ? 'Pago total' : 'Apartado 7d'} PIN #${resolvedPin} - ${labelProd}`.slice(0, 500),
           },
         ],
       };
@@ -176,15 +326,15 @@ export async function POST(req: NextRequest) {
         auraPaid = isPaidStatus(auraTx?.status);
       }
       if (!auraPaid) {
-        const { data: auraByPin } = await supabaseAdmin
+        const { data: auraByRes } = await supabaseAdmin
           .from('spidi_transactions')
           .select('status')
-          .eq('reservation_pin', cleanPin)
+          .eq('reservation_id', reservation.id)
           .eq('phase', 'aura_fee')
           .in('status', ['paid', 'accredited'])
           .limit(1)
           .maybeSingle();
-        auraPaid = Boolean(auraByPin);
+        auraPaid = Boolean(auraByRes);
       }
       if (!auraPaid && reservation.aura_fee_status !== 'paid') {
         return NextResponse.json(
@@ -207,7 +357,7 @@ export async function POST(req: NextRequest) {
           );
         }
       }
-      amountUsd = computePhaseAmountUsd(priceUsd, phase, legacyStoreMode);
+      amountUsd = computePhaseAmountUsd(priceUsd, phase, legacyStoreMode, pricing);
     } else {
       if (reservation.aura_fee_status === 'paid') {
         return NextResponse.json(
@@ -215,37 +365,37 @@ export async function POST(req: NextRequest) {
           { status: 409 }
         );
       }
+      // Para Círculos recalcular con pricing dinámico actual
       const rawFeeUsd = isCirculo
-        ? Number(reservation.unlock_fee_usd) > 0
-          ? Number(reservation.unlock_fee_usd)
-          : computeCirculoAuraFeeUsd(priceUsd, pricing)
-        : computePhaseAmountUsd(priceUsd, 'aura_fee', legacyStoreMode);
+        ? computeCirculoAuraFeeUsd(priceUsd, pricing)
+        : computePhaseAmountUsd(priceUsd, 'aura_fee', legacyStoreMode, pricing);
 
       const feeCents = Math.round(rawFeeUsd * 100);
 
-      // Si la Billetera Aura cubre el 100% de la tarifa de Círculo, pagar directo en servidor sin SPIDI
+      // Si la Billetera Aura cubre el 100% de la tarifa, debitar ATÓMICAMENTE antes de confirmar
       if (walletUserId && availableWalletCents >= feeCents && feeCents > 0) {
+        const debitRes = await debitWalletAtomic({
+          userId: walletUserId,
+          reservationId: reservation.id,
+          amountUsd: rawFeeUsd,
+          type: 'APPLIED_TO_UNLOCK',
+          description: `Desbloqueo 100% con Billetera Aura (PIN #${resolvedPin})`,
+          refTag: `wallet_full_${reservation.id}`,
+        });
+
+        if (!debitRes.ok) {
+          return NextResponse.json(
+            { error: debitRes.error || 'Saldo insuficiente en Billetera Aura.' },
+            { status: 409 }
+          );
+        }
+
         const nowIso = new Date().toISOString();
-        const newCredit = Number(((availableWalletCents - feeCents) / 100).toFixed(2));
-        await supabaseAdmin
-          .from('profiles')
-          .update({ wallet_credit_usd: newCredit })
-          .eq('id', walletUserId);
-
-        try {
-          await supabaseAdmin.from('wallet_transactions').insert({
-            user_id: walletUserId,
-            reservation_id: UUID_RE.test(String(reservation.id)) ? reservation.id : null,
-            amount_usd: -rawFeeUsd,
-            type: 'APPLIED_TO_UNLOCK',
-            description: `Desbloqueo 100% con Billetera Aura (PIN #${cleanPin})`,
-          });
-        } catch {}
-
         const resUpdate: Record<string, unknown> = {
+          unlock_fee_usd: rawFeeUsd,
           aura_fee_status: 'paid',
           aura_fee_verified_at: nowIso,
-          aura_fee_reference: `WALLET-${cleanPin}`,
+          aura_fee_reference: `WALLET-${resolvedPin}`,
           paid_with_wallet: true,
           updated_at: nowIso,
         };
@@ -269,9 +419,45 @@ export async function POST(req: NextRequest) {
       const appliedCents = Math.min(availableWalletCents, maxPartialCents);
       walletAppliedUsd = Number((appliedCents / 100).toFixed(2));
       amountUsd = Number(((feeCents - appliedCents) / 100).toFixed(2));
+      auraFeeUsd = amountUsd;
     }
 
-    const identifier = buildSpidiIdentifier(cleanPin, phase);
+    // 7. Retener (debitar atómicamente) el saldo de Billetera Aura ANTES de crear la sesión SPIDI
+    //    Evita doble gasto en sesiones concurrentes; si falla SPIDI o expira la sesión se revierte automáticamente.
+    const holdNonce = crypto.randomBytes(4).toString('hex');
+    let walletHoldDebited = false;
+    if (walletAppliedUsd > 0 && walletUserId) {
+      const holdRes = await debitWalletAtomic({
+        userId: walletUserId,
+        reservationId: reservation.id,
+        amountUsd: walletAppliedUsd,
+        type: 'APPLIED_TO_UNLOCK',
+        description: `Reserva de saldo Billetera para pago SPIDI (PIN #${resolvedPin})`,
+        refTag: `spidi_hold_${reservation.id}_${holdNonce}`,
+      });
+
+      if (!holdRes.ok) {
+        return NextResponse.json(
+          { error: 'Tu saldo de Billetera Aura cambió. Recarga e intenta nuevamente.' },
+          { status: 409 }
+        );
+      }
+      walletHoldDebited = true;
+    }
+
+    const rollbackWalletHold = async () => {
+      if (!walletHoldDebited || !walletUserId || walletAppliedUsd <= 0) return;
+      await creditWalletAtomic({
+        userId: walletUserId,
+        reservationId: reservation.id,
+        amountUsd: walletAppliedUsd,
+        type: 'CREDIT_FROM_FIT_ISSUE',
+        description: `Reverso automático por fallo al crear sesión SPIDI (PIN #${resolvedPin})`,
+        refTag: `spidi_rollback_${reservation.id}_${holdNonce}`,
+      });
+    };
+
+    const identifier = buildSpidiIdentifier(resolvedPin, phase);
     const prodLabel = String(productName || reservation.product_name || 'Reserva');
     const description =
       phase === 'split_payment'
@@ -283,13 +469,6 @@ export async function POST(req: NextRequest) {
     const config = getSpidiConfig();
     const baseUrl = (process.env.NEXT_PUBLIC_APP_URL || req.nextUrl.origin).replace(/\/+$/, '');
 
-    await supabaseAdmin
-      .from('spidi_transactions')
-      .update({ status: 'superseded', updated_at: new Date().toISOString() })
-      .eq('reservation_pin', cleanPin)
-      .eq('phase', phase)
-      .eq('status', 'created');
-
     let sessionData;
     try {
       const spidiRes = await createSpidiButtonSession({
@@ -298,13 +477,14 @@ export async function POST(req: NextRequest) {
         description,
         phase,
         durationMinutes: 20,
-        successUrl: `${baseUrl}/pago-exitoso?phase=${phase}&pin=${encodeURIComponent(cleanPin)}`,
-        failureUrl: `${baseUrl}/pago-fallido?phase=${phase}&pin=${encodeURIComponent(cleanPin)}`,
+        successUrl: `${baseUrl}/pago-exitoso?phase=${phase}&pin=${encodeURIComponent(resolvedPin)}&reservationId=${encodeURIComponent(reservation.id)}`,
+        failureUrl: `${baseUrl}/pago-fallido?phase=${phase}&pin=${encodeURIComponent(resolvedPin)}`,
         webhookUrl: `${baseUrl}/api/spidi/webhook`,
         split: splitConfig,
       });
       sessionData = spidiRes.data;
     } catch (spidiErr: any) {
+      await rollbackWalletHold();
       console.error('[SPIDI Checkout] Error al crear sesión SPIDI:', spidiErr?.message || spidiErr);
       return NextResponse.json(
         { error: 'La pasarela de pagos no está disponible en este momento. Intenta de nuevo.' },
@@ -316,8 +496,8 @@ export async function POST(req: NextRequest) {
 
     const txRecord: Record<string, unknown> = {
       session_id: sessionId,
-      reservation_id: UUID_RE.test(String(reservation.id)) ? reservation.id : null,
-      reservation_pin: cleanPin,
+      reservation_id: reservation.id,
+      reservation_pin: resolvedPin,
       phase,
       account_id: config.accountId,
       agreement_id: sessionData.agreement_id || config.agreementId,
@@ -340,6 +520,8 @@ export async function POST(req: NextRequest) {
         remainingBalanceUsd,
         walletAppliedUsd,
         walletUserId: walletAppliedUsd > 0 ? walletUserId : null,
+        walletDebitedAtCheckout: walletHoldDebited,
+        walletHoldNonce: walletHoldDebited ? holdNonce : null,
         recipientAgreementId,
         productName: prodLabel,
         auraFeeRate: pricing.auraFeeRate,
@@ -349,7 +531,11 @@ export async function POST(req: NextRequest) {
 
     const { error: insertErr } = await supabaseAdmin.from('spidi_transactions').insert(txRecord);
     if (insertErr) {
-      console.error('[SPIDI Checkout] No se pudo registrar la sesión:', insertErr.message);
+      await rollbackWalletHold();
+      console.error(
+        `[SPIDI Checkout] CRITICO: Sesión SPIDI ${sessionId} creada pero falló registro en DB:`,
+        insertErr.message
+      );
       return NextResponse.json(
         { error: 'No se pudo registrar el pago. Verifica la migración de spidi_transactions.' },
         { status: 500 }
@@ -366,7 +552,11 @@ export async function POST(req: NextRequest) {
             unlock_fee_usd: Number(((auraFeeUsd || 0) + walletAppliedUsd).toFixed(2)),
           }
         : phase === 'aura_fee'
-        ? { spidi_aura_session_id: sessionId, spidi_status: 'created' }
+        ? {
+            spidi_aura_session_id: sessionId,
+            spidi_status: 'created',
+            unlock_fee_usd: Number(((auraFeeUsd || 0) + walletAppliedUsd).toFixed(2)),
+          }
         : {
             spidi_store_session_id: sessionId,
             spidi_store_status: 'created',

@@ -6,7 +6,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { Reservation, Store } from '@/types';
-import { logLostDemand, refundFeeToWallet } from '@/lib/monetization';
+import { logLostDemand } from '@/lib/monetization';
 import { getOrderTimeDisplay } from '@/lib/reservations';
 import { useGameSound } from '@/hooks/useGameSound';
 import {
@@ -34,6 +34,7 @@ export default function MostradorPage() {
   // Pestañas del Mostrador
   const [activeTab, setActiveTab] = useState<'semaphore' | 'validate' | 'history' | 'encargo'>('semaphore');
   const [openEncargoCount, setOpenEncargoCount] = useState(0);
+  const [bcvRate, setBcvRate] = useState<number>(1);
 
   // Reservas pendientes y en curso
   const [reservations, setReservations] = useState<Reservation[]>([]);
@@ -83,9 +84,16 @@ export default function MostradorPage() {
     try {
       const { data, error } = await supabase
         .from('stores')
-        .select('id, name, slug, logo_url, zone, address, badges, owner_whatsapp')
+        .select('id, name, slug, logo_url, zone, address, badges, owner_whatsapp, plan_tier, encargo_quota_used, category')
         .eq('id', storeId)
         .maybeSingle();
+
+      fetch('/api/tasa')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (d?.tasa > 0) setBcvRate(Number(d.tasa));
+        })
+        .catch(() => {});
 
       if (error) throw error;
       if (data) {
@@ -259,74 +267,36 @@ export default function MostradorPage() {
   ) => {
     setActionLoading(true);
     try {
-      // En la BD el estado válido en el check constraint es 'STOCK_VERIFIED' tanto para verde como para amarillo
-      const targetDbStatus = newStatus === 'cancelled'
-        ? 'cancelled'
-        : 'STOCK_VERIFIED';
+      const actionMap = {
+        confirmed: 'stock_confirm',
+        ultimo_par: 'stock_last_unit',
+        cancelled: 'stock_out',
+      } as const;
 
-      const updatePayload: any = { status: targetDbStatus };
-      if (newStatus === 'ultimo_par') {
-        updatePayload.payment_type = 'ultimo_par';
+      const apiRes = await fetch('/api/mostrador/action', {
+        method: 'POST',
+        headers: await getAuthHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          action: actionMap[newStatus],
+          storeId: reservation.store_id || storeId,
+          reservationId: reservation.id,
+          pin: reservation.pin_code || reservation.pin,
+        }),
+      });
+      const apiData = await apiRes.json().catch(() => ({}));
+      if (!apiRes.ok || !apiData?.success) {
+        throw new Error(apiData?.error || 'No se pudo actualizar el stock.');
       }
 
-      const isValidUUID = Boolean(reservation.id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(reservation.id));
-      const targetPin = reservation.pin_code || reservation.pin;
-
-      // Actualización optimista inmediata en la UI local para ocultar de inmediato el semáforo de 3 botones
-      setReservations((prev) =>
-        prev.map((r) =>
-          (isValidUUID && r.id === reservation.id) || (targetPin && (r.pin === targetPin || r.pin_code === targetPin))
-            ? { ...r, status: targetDbStatus, ...(newStatus === 'ultimo_par' ? { payment_type: 'ultimo_par' } : {}) }
-            : r
-        )
-      );
-
-      if (isValidUUID) {
-        await supabase
-          .from('reservations')
-          .update(updatePayload)
-          .eq('id', reservation.id)
-          .eq('store_id', storeId);
-      } else if (targetPin) {
-        await supabase
-          .from('reservations')
-          .update(updatePayload)
-          .eq('pin_code', targetPin)
-          .eq('store_id', storeId);
-      }
-
-      // Apagar el producto SOLO en el inventario de esta tienda (nunca en el catálogo global)
-      if (newStatus === 'ultimo_par' || newStatus === 'cancelled') {
-        const tiendaObjetivoId = reservation.store_id || storeId;
-        if (newStatus === 'cancelled') {
-          await logLostDemand({
-            storeId: tiendaObjetivoId,
-            productId: reservation.product_id,
-            productName: reservation.product_name,
-            selectedVariant: reservation.selected_size,
-            customerPhone: reservation.customer_phone,
-            reason: 'OUT_OF_STOCK'
-          });
-        }
-
-        const prodId = reservation.product_id || (reservation as any).products?.id;
-        if (tiendaObjetivoId && prodId) {
-          const { data: desactivado } = await supabase
-            .from('store_products')
-            .update({ is_active: false, stock: 0 })
-            .eq('store_id', tiendaObjetivoId)
-            .eq('product_id', prodId)
-            .select('id');
-
-          // Fallback si product_id guardaba el id directo de store_products
-          if (!desactivado || desactivado.length === 0) {
-            await supabase
-              .from('store_products')
-              .update({ is_active: false, stock: 0 })
-              .eq('store_id', tiendaObjetivoId)
-              .eq('id', prodId);
-          }
-        }
+      if (newStatus === 'cancelled') {
+        await logLostDemand({
+          storeId: reservation.store_id || storeId,
+          productId: reservation.product_id,
+          productName: reservation.product_name,
+          selectedVariant: reservation.selected_size,
+          customerPhone: reservation.customer_phone,
+          reason: 'OUT_OF_STOCK',
+        });
       }
 
       await fetchReservations();
@@ -337,54 +307,28 @@ export default function MostradorPage() {
     }
   };
 
-  // Cancelar reserva cuando el cliente se quedó en selección de 3h o 7d por inactividad
+  // Cancelar reserva cuando el cliente se quedó en selección de 3h o 7d por inactividad (en servidor)
   const handleCancelWaitingReservation = async (reservation: Reservation) => {
-    if (!(await confirm({ title: 'Cancelar solicitud', message: `¿Cancelar "${reservation.product_name}" por inactividad? El stock se liberará.`, confirmText: 'Cancelar solicitud', danger: true }))) {
+    if (!(await confirm({ title: 'Cancelar solicitud', message: `¿Cancelar "${reservation.product_name}" por inactividad? El stock se liberará si era última unidad.`, confirmText: 'Cancelar solicitud', danger: true }))) {
       return;
     }
 
     try {
-      const isValidUUID = Boolean(reservation.id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(reservation.id));
-      const targetPin = reservation.pin_code || reservation.pin;
-
-      setReservations((prev) =>
-        prev.map((r) =>
-          (isValidUUID && r.id === reservation.id) || (targetPin && (r.pin === targetPin || r.pin_code === targetPin))
-            ? { ...r, status: 'cancelled' }
-            : r
-        )
-      );
-
-      const updatePayload = {
-        status: 'cancelled'
-      };
-
-      if (isValidUUID) {
-        const { error: err1 } = await supabase
-          .from('reservations')
-          .update(updatePayload)
-          .eq('id', reservation.id)
-          .eq('store_id', storeId);
-        if (err1) console.error('Error al cancelar reserva por ID:', err1);
-      } else if (targetPin) {
-        const { error: err2 } = await supabase
-          .from('reservations')
-          .update(updatePayload)
-          .eq('pin_code', targetPin)
-          .eq('store_id', storeId);
-        if (err2) console.error('Error al cancelar reserva por PIN:', err2);
+      const apiRes = await fetch('/api/mostrador/action', {
+        method: 'POST',
+        headers: await getAuthHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          action: 'cancel_waiting',
+          storeId: reservation.store_id || storeId,
+          reservationId: reservation.id,
+          pin: reservation.pin_code || reservation.pin,
+        }),
+      });
+      const apiData = await apiRes.json().catch(() => ({}));
+      if (!apiRes.ok || !apiData?.success) {
+        toast.error(apiData?.error || 'No se pudo cancelar la solicitud.');
+        return;
       }
-
-      const tiendaObjetivoId = reservation.store_id || storeId;
-      const prodId = reservation.product_id || (reservation as any).products?.id;
-      if (prodId && tiendaObjetivoId) {
-        await supabase
-          .from('store_products')
-          .update({ is_active: true, stock: 1 })
-          .eq('store_id', tiendaObjetivoId)
-          .eq('product_id', prodId);
-      }
-
       await fetchReservations();
     } catch (err: any) {
       console.error('Error cancelando reserva por inactividad:', err);
@@ -397,9 +341,18 @@ export default function MostradorPage() {
     e?.preventDefault();
     if (!(overridePin ?? ticketSearch).trim()) return;
 
-    const clean = (overridePin ?? ticketSearch).trim().replace('#', '').toUpperCase();
+    const clean = (overridePin ?? ticketSearch).trim().replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+    if (!clean) {
+      setFoundReservation(null);
+      return;
+    }
+
     let found = reservations.find(
-      (r) => (r.pin && r.pin.toUpperCase() === clean) || (r.pin_code && r.pin_code.toUpperCase() === clean)
+      (r) =>
+        !['cancelled', 'cancelada', 'completed', 'completada', 'COMPLETED_IN_STORE', 'ATTENDED_NO_SALE', 'EXPIRED_NO_SHOW'].includes(
+          String(r.status || '')
+        ) &&
+        ((r.pin && r.pin.toUpperCase() === clean) || (r.pin_code && r.pin_code.toUpperCase() === clean))
     );
 
     if (!found) {
@@ -409,7 +362,7 @@ export default function MostradorPage() {
           .from('reservations')
           .select('*, products(name, imageUrl, archetype)')
           .eq('store_id', storeId)
-          .or(`pin_code.eq.${clean},pin_code.eq.${(overridePin ?? ticketSearch).trim()}`)
+          .eq('pin_code', clean)
           .order('created_at', { ascending: false })
           .limit(1)
           .maybeSingle();
@@ -421,7 +374,7 @@ export default function MostradorPage() {
             .from('reservations')
             .select('*')
             .eq('store_id', storeId)
-            .or(`pin_code.eq.${clean},pin_code.eq.${(overridePin ?? ticketSearch).trim()}`)
+            .eq('pin_code', clean)
             .order('created_at', { ascending: false })
             .limit(1)
             .maybeSingle();
@@ -455,6 +408,8 @@ export default function MostradorPage() {
       setFoundReservation(found);
       setValidationSuccessMsg(null);
     } else {
+      setFoundReservation(null);
+      setValidationSuccessMsg(null);
       toast.error(`No se encontró reserva activa con el ticket #${clean}.`);
     }
   };
@@ -624,12 +579,12 @@ export default function MostradorPage() {
   );
 
   const waitingCustomerReservations = reservations.filter(
-    (r) => r.status === 'STOCK_VERIFIED' || r.status === 'ultimo_par'
+    (r) => r.status === 'STOCK_VERIFIED' || r.status === 'ultimo_par' || r.status === 'AWAITING_UNLOCK_PAYMENT'
   );
 
   const activeTickets = reservations.filter((r) => {
     if (['cancelled', 'cancelada', 'completed', 'completada', 'COMPLETED_IN_STORE', 'ATTENDED_NO_SALE', 'EXPIRED_NO_SHOW'].includes(r.status)) return false;
-    if (['pending', 'pendiente', 'PENDING_STOCK_CHECK', 'STOCK_VERIFIED', 'ultimo_par'].includes(r.status)) return false;
+    if (['pending', 'pendiente', 'PENDING_STOCK_CHECK', 'STOCK_VERIFIED', 'ultimo_par', 'AWAITING_UNLOCK_PAYMENT'].includes(r.status)) return false;
     return r.status === 'confirmed' || r.status === 'confirmada' || r.status === 'QR_ACTIVE';
   });
 
@@ -651,9 +606,15 @@ export default function MostradorPage() {
     return true;
   });
 
-  const completedToday = reservations.filter(
-    (r) => r.status === 'completed' || r.status === 'completada' || r.status === 'COMPLETED_IN_STORE'
-  );
+  const todayKey = new Date().toLocaleDateString('en-CA');
+  const completedToday = reservations.filter((r) => {
+    const isComp =
+      r.status === 'completed' || r.status === 'completada' || r.status === 'COMPLETED_IN_STORE';
+    if (!isComp) return false;
+    const dt = (r as any).updated_at || r.created_at;
+    if (!dt) return true;
+    return new Date(dt).toLocaleDateString('en-CA') === todayKey;
+  });
 
   return (
     <div className="aura-pos">
@@ -1096,7 +1057,9 @@ export default function MostradorPage() {
           </section>
         )}
 
-        {activeTab === 'encargo' && store && <EncargoMerchantWidget store={store} />}
+        {activeTab === 'encargo' && store && (
+          <EncargoMerchantWidget store={store} bcvRate={bcvRate} />
+        )}
       </main>
 
       <footer className="aura-pos-footer">Mostrador · {store.name}</footer>

@@ -11,8 +11,10 @@ interface EncargoState {
   winnerReservation: any | null;
   initialQuery: string;
   initialCategory: string;
+  hydrated: boolean;
 
   // Actions
+  hydrateFromStorage: () => void;
   setActiveRequest: (req: EncargoRequest | null) => void;
   setQuotes: (quotes: EncargoQuote[]) => void;
   setIsPanelOpen: (isOpen: boolean) => void;
@@ -64,19 +66,32 @@ const loadInitialWinner = (): { store: Partial<Store>; reservation: any } | null
   }
 };
 
-const initialReq = loadInitialRequest();
-const initialWinner = loadInitialWinner();
-
-export const useEncargoStore = create<EncargoState>((set) => ({
-  activeRequest: initialReq,
+export const useEncargoStore = create<EncargoState>((set, get) => ({
+  activeRequest: null,
   quotes: [],
   isPanelOpen: false,
-  step: initialWinner ? 'WINNER_REVEALED' : initialReq ? 'SCANNING' : 'EMIT',
+  step: 'EMIT',
   hasUnreadQuotes: false,
-  winnerStore: initialWinner?.store || null,
-  winnerReservation: initialWinner?.reservation || null,
-  initialQuery: initialReq?.query_text || '',
-  initialCategory: initialReq?.category_id || 'moda',
+  winnerStore: null,
+  winnerReservation: null,
+  initialQuery: '',
+  initialCategory: 'moda',
+  hydrated: false,
+
+  hydrateFromStorage: () => {
+    if (typeof window === 'undefined' || get().hydrated) return;
+    const req = loadInitialRequest();
+    const winner = loadInitialWinner();
+    set({
+      activeRequest: req,
+      step: winner ? 'WINNER_REVEALED' : req ? 'SCANNING' : 'EMIT',
+      winnerStore: winner?.store || null,
+      winnerReservation: winner?.reservation || null,
+      initialQuery: req?.query_text || '',
+      initialCategory: req?.category_id || 'moda',
+      hydrated: true,
+    });
+  },
 
   setActiveRequest: (req: EncargoRequest | null) => {
     if (typeof window !== 'undefined') {

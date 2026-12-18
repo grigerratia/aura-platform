@@ -220,9 +220,10 @@ export async function obtenerEstadoCirculos(usuarioId?: string | null): Promise<
 
         gruposPorId[grupoLimpio.id] = grupoLimpio;
 
-        if (desbloqueadoReciente && !gruposPorProducto[clave]) {
+        if (desbloqueadoReciente) {
+          // Priorizar el grupo recién desbloqueado del usuario para que nunca desaparezca si otro usuario abrió uno nuevo
           gruposPorProducto[clave] = grupoLimpio;
-        } else if (abiertoVigente) {
+        } else if (abiertoVigente && !gruposPorProducto[clave]) {
           gruposPorProducto[clave] = grupoLimpio;
         }
       });
@@ -461,7 +462,23 @@ export async function salirDeCirculo(groupId: string, usuarioId: string): Promis
       .eq('group_id', groupId)
       .eq('user_id', usuarioId)
       .eq('status', 'JOINED');
-    return !error;
+    if (error) return false;
+
+    // Si el grupo quedó vacío (0 participantes), cerrarlo para que no cuente como sala activa fantasma
+    const { count } = await supabase
+      .from('circulo_members')
+      .select('id', { count: 'exact', head: true })
+      .eq('group_id', groupId)
+      .in('status', ['JOINED', 'CONFIRMED']);
+
+    if ((count ?? 0) === 0) {
+      await supabase
+        .from('circulo_groups')
+        .update({ status: 'CANCELLED', current_units: 0, updated_at: new Date().toISOString() })
+        .eq('id', groupId)
+        .eq('status', 'OPEN');
+    }
+    return true;
   } catch {
     return false;
   }

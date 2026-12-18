@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
-import { verifySpidiWebhookSignature } from '@/lib/spidi';
+import { validateSpidiAmountAndCurrency, verifySpidiWebhookSignature } from '@/lib/spidi';
 import {
   extractSpidiPaymentMeta,
   failSession,
   isPaidStatus,
+  recordRecipientAccreditationEvent,
   settleSession,
   type SpidiTxRow,
 } from '@/lib/spidiSettlement';
@@ -21,12 +22,12 @@ export async function POST(req: NextRequest) {
     const idempotencyKey = req.headers.get('idempotency-key');
 
     if (!verifySpidiWebhookSignature(rawBody, timestamp, signature)) {
-      console.warn('[SPIDI Webhook] Firma inválida o cabeceras faltantes.', {
+      console.warn('[SPIDI Webhook] Firma inválida, timestamp expirado o cabeceras faltantes.', {
         hasTimestamp: Boolean(timestamp),
         hasSignature: Boolean(signature),
       });
       return NextResponse.json(
-        { error: 'Firma inválida o cabeceras incompletas.' },
+        { error: 'Firma inválida, timestamp vencido o cabeceras incompletas.' },
         { status: 401 }
       );
     }
@@ -82,23 +83,46 @@ export async function POST(req: NextRequest) {
     const meta = extractSpidiPaymentMeta(data);
 
     switch (event) {
-      case 'payment_session.paid': {
-        if (!isPaidStatus(tx.status)) {
-          await settleSession(tx, 'paid', meta.bankRef, idempotencyKey, {
-            transactionUrl: meta.transactionUrl,
-            paymentMethod: meta.paymentMethod,
-            cryptoOrderId: meta.cryptoOrderId,
-            receiverCredits: meta.receiverCredits,
-            receiverCreditsSummary: meta.receiverCreditsSummary,
-          });
-        }
-        break;
-      }
-
+      case 'payment_session.paid':
       case 'payment_session.accredited': {
+        const targetStatus: 'paid' | 'accredited' =
+          event === 'payment_session.accredited' ? 'accredited' : 'paid';
+
+        if (targetStatus === 'paid' && isPaidStatus(tx.status)) {
+          break;
+        }
+
+        // Validar integridad de monto y moneda USD antes de liquidar dinero real
+        const check = validateSpidiAmountAndCurrency({
+          remoteAmount: meta.remoteAmount,
+          remoteCurrency: meta.remoteCurrency,
+          expectedAmountUsd: tx.expected_amount_usd ?? tx.amount_usd,
+        });
+        if (!check.ok) {
+          console.error(
+            `[SPIDI Webhook] BLOQUEADO por inconsistencia de monto/moneda (${sessionId}): ${check.reason}`
+          );
+          await supabaseAdmin
+            .from('spidi_transactions')
+            .update({
+              metadata: {
+                amountMismatchIncident: {
+                  event,
+                  reason: check.reason,
+                  remoteAmount: meta.remoteAmount,
+                  remoteCurrency: meta.remoteCurrency,
+                  detectedAt: new Date().toISOString(),
+                },
+              },
+              updated_at: new Date().toISOString(),
+            })
+            .eq('session_id', sessionId);
+          break;
+        }
+
         await settleSession(
           tx,
-          'accredited',
+          targetStatus,
           meta.bankRef || tx.bank_reference_id,
           idempotencyKey,
           {
@@ -112,11 +136,17 @@ export async function POST(req: NextRequest) {
         break;
       }
 
-      case 'payment_session.accreditation_to_recipient_completed':
+      case 'payment_session.accreditation_to_recipient_completed': {
+        await recordRecipientAccreditationEvent(sessionId, 'completed', data?.credit || data || null);
+        break;
+      }
+
       case 'payment_session.accreditation_to_recipient_failed': {
-        console.info(`[SPIDI Webhook] ${event} para sesión ${sessionId}`, {
-          credit: data?.credit || null,
-        });
+        console.error(
+          `[SPIDI Webhook] ALERTA CRITICA: Falló acreditación al comercio receptor para sesión ${sessionId}`,
+          data?.credit || data
+        );
+        await recordRecipientAccreditationEvent(sessionId, 'failed', data?.credit || data || null);
         break;
       }
 

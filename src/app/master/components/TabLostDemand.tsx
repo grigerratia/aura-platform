@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { supabase } from '@/lib/supabase';
 import {
   TrendingDown,
   AlertOctagon,
@@ -37,46 +36,10 @@ export default function TabLostDemand() {
   const fetchLostDemand = async () => {
     setLoading(true);
     try {
-      // 1. Consultar tabla de demanda perdida oficial
-      const { data: lostData, error } = await supabase
-        .from('lost_demand_logs')
-        .select('*, stores(name)')
-        .order('created_at', { ascending: false });
-
-      if (error) {
-        console.warn('Nota: lost_demand_logs:', error);
-      }
-
-      if (lostData && lostData.length > 0) {
-        setLogs(
-          lostData.map((l: any) => ({
-            ...l,
-            store_name: l.stores?.name || 'Tienda Afiliada',
-          }))
-        );
-      } else {
-        // Fallback: Si la tabla aún no tiene registros, recolectamos reservas canceladas por mostrador (Botón Rojo)
-        const { data: resData } = await supabase
-          .from('reservations')
-          .select('*')
-          .in('status', ['cancelled', 'rechazada', 'sin_stock'])
-          .order('created_at', { ascending: false });
-
-        if (resData) {
-          const fallbackLogs: LostDemandItem[] = resData.map((r: any) => ({
-            id: r.id,
-            store_id: r.store_id,
-            store_name: r.store_name,
-            product_id: r.product_id,
-            product_name: r.product_name,
-            category: 'Explorar',
-            selected_variant: r.selected_size,
-            customer_phone: r.customer_phone,
-            reason: 'OUT_OF_STOCK (Botón Rojo)',
-            created_at: r.created_at,
-          }));
-          setLogs(fallbackLogs);
-        }
+      const res = await fetch('/api/master/lost-demand', { cache: 'no-store' });
+      const data = await res.json();
+      if (res.ok && Array.isArray(data?.logs)) {
+        setLogs(data.logs);
       }
     } catch (err) {
       console.error('Error fetching lost demand:', err);
@@ -103,7 +66,7 @@ export default function TabLostDemand() {
   }, [logs, search]);
 
   // Agrupación por productos más solicitados que estaban agotados
-  const topMissedProducts = useMemo(() => {
+  const { uniqueMissedProductsCount, topMissedProducts } = useMemo(() => {
     const map = new Map<string, { name: string; count: number; store: string }>();
     logs.forEach(l => {
       const name = l.product_name || 'Desconocido';
@@ -115,9 +78,11 @@ export default function TabLostDemand() {
       }
     });
 
-    return Array.from(map.values())
-      .sort((a, b) => b.count - a.count)
-      .slice(0, 5);
+    const sorted = Array.from(map.values()).sort((a, b) => b.count - a.count);
+    return {
+      uniqueMissedProductsCount: sorted.length,
+      topMissedProducts: sorted.slice(0, 5),
+    };
   }, [logs]);
 
   return (
@@ -175,7 +140,7 @@ export default function TabLostDemand() {
               Artículos Únicos Agotados
             </span>
             <span className="text-2xl font-black text-slate-900 mt-1 block">
-              {topMissedProducts.length}
+              {uniqueMissedProductsCount}
             </span>
             <span className="text-[11px] text-slate-500 font-medium mt-0.5 block">
               Productos sin stock físico

@@ -85,10 +85,13 @@ export async function PATCH(req: NextRequest) {
         instagram_handle = `@${instagram_handle.replace(/^@+/, '')}`;
       }
 
-      const rawPin = body?.cashier_access_pin !== undefined ? String(body.cashier_access_pin).replace(/\D/g, '') : null;
-      if (rawPin !== null && rawPin.length > 0 && (rawPin.length < 4 || rawPin.length > 6)) {
+      const rawPin =
+        body?.cashier_access_pin !== undefined
+          ? String(body.cashier_access_pin).replace(/\D/g, '')
+          : null;
+      if (rawPin !== null && (rawPin.length < 4 || rawPin.length > 6)) {
         return NextResponse.json(
-          { error: 'El PIN de mostrador debe tener entre 4 y 6 dígitos.' },
+          { error: 'El PIN de mostrador debe tener entre 4 y 6 dígitos numéricos.' },
           { status: 400 }
         );
       }
@@ -199,16 +202,16 @@ export async function PATCH(req: NextRequest) {
         const city = String(body?.payload?.city || store.city || 'Cumaná').trim().slice(0, 60);
         const zone = String(body?.payload?.zone || '').trim().slice(0, 80);
         const address = String(body?.payload?.address || '').trim().slice(0, 240);
-        const latRaw = body?.payload?.latitude;
-        const lngRaw = body?.payload?.longitude;
-        const latitude =
-          latRaw !== '' && latRaw !== null && latRaw !== undefined && Number.isFinite(Number(latRaw))
-            ? Number(latRaw)
-            : null;
-        const longitude =
-          lngRaw !== '' && lngRaw !== null && lngRaw !== undefined && Number.isFinite(Number(lngRaw))
-            ? Number(lngRaw)
-            : null;
+        const latNorm =
+          body?.payload?.latitude !== undefined && body?.payload?.latitude !== null
+            ? String(body.payload.latitude).trim().replace(',', '.')
+            : '';
+        const lngNorm =
+          body?.payload?.longitude !== undefined && body?.payload?.longitude !== null
+            ? String(body.payload.longitude).trim().replace(',', '.')
+            : '';
+        const latitude = latNorm !== '' && Number.isFinite(Number(latNorm)) ? Number(latNorm) : null;
+        const longitude = lngNorm !== '' && Number.isFinite(Number(lngNorm)) ? Number(lngNorm) : null;
 
         if (!zone && !address) {
           return NextResponse.json(

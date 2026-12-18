@@ -2,7 +2,25 @@ import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { COOKIE_MASTER, verificarTokenSesion } from '@/lib/sessionToken';
 
+const RESERVED_SLUGS = new Set([
+  'admin',
+  'master',
+  'api',
+  'negocios',
+  'mostrador',
+  'perfil',
+  'login',
+  'producto',
+  'pago-exitoso',
+  'pago-fallido',
+  'auth',
+  'checkout',
+  'reservas',
+  'circulos',
+]);
+
 export async function POST(req: NextRequest) {
+  let createdAuthUserId: string | null = null;
   try {
     const token = req.cookies.get(COOKIE_MASTER)?.value;
     const sesion = verificarTokenSesion<{ role: string }>(token);
@@ -11,6 +29,26 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
+    const storeName = String(body?.store_name || '').trim();
+    const cleanSlug = String(body?.slug || '')
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9-]/g, '');
+
+    if (!storeName || !cleanSlug || cleanSlug.length < 2) {
+      return NextResponse.json(
+        { error: 'Indica un nombre comercial y un slug válido (mínimo 2 caracteres).' },
+        { status: 400 }
+      );
+    }
+
+    if (RESERVED_SLUGS.has(cleanSlug)) {
+      return NextResponse.json(
+        { error: `El slug "${cleanSlug}" está reservado por el sistema. Elige otro.` },
+        { status: 400 }
+      );
+    }
+
     let finalOwnerId = String(body?.existing_owner_id || '').trim();
 
     if (body?.owner_mode === 'new') {
@@ -39,6 +77,7 @@ export async function POST(req: NextRequest) {
         );
       }
       finalOwnerId = usuarioCreado.user.id;
+      createdAuthUserId = usuarioCreado.user.id;
     } else if (!finalOwnerId) {
       return NextResponse.json(
         { error: 'Debes seleccionar un dueño existente para la tienda.' },
@@ -47,12 +86,13 @@ export async function POST(req: NextRequest) {
     }
 
     const telefonoLimpio = String(body?.owner_whatsapp || '').replace(/\D/g, '');
+    const defaultCashierPin = String(Math.floor(1000 + Math.random() * 9000));
 
     const { data: tiendaCreada, error: storeErr } = await supabaseAdmin
       .from('stores')
       .insert([{
-        name: String(body.store_name || '').trim(),
-        slug: String(body.slug || '').trim().toLowerCase(),
+        name: storeName,
+        slug: cleanSlug,
         owner_whatsapp: telefonoLimpio || null,
         description: String(body.description || '').trim(),
         aura_plan_id: body.aura_plan_id || null,
@@ -61,11 +101,17 @@ export async function POST(req: NextRequest) {
         verification_status: 'VERIFIED',
         banner_url: body.banner_url || null,
         owner_id: finalOwnerId,
+        cashier_access_pin: defaultCashierPin,
+        plan_tier: String(body?.plan_tier || 'VITRINA_20'),
+        subscription_status: 'ACTIVE',
       }])
-      .select('id, name, slug')
+      .select('id, name, slug, cashier_access_pin')
       .single();
 
     if (storeErr || !tiendaCreada) {
+      if (createdAuthUserId) {
+        await supabaseAdmin.auth.admin.deleteUser(createdAuthUserId).catch(() => {});
+      }
       return NextResponse.json(
         { error: storeErr?.message || 'Error al registrar la tienda.' },
         { status: 400 }
@@ -81,6 +127,9 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ success: true, store: tiendaCreada });
   } catch (err: any) {
+    if (createdAuthUserId) {
+      await supabaseAdmin.auth.admin.deleteUser(createdAuthUserId).catch(() => {});
+    }
     return NextResponse.json({ error: err.message || 'Error interno al crear tienda.' }, { status: 500 });
   }
 }

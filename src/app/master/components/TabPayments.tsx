@@ -10,7 +10,9 @@ import {
   Wallet,
   Loader2,
   Receipt,
+  AlertTriangle,
 } from 'lucide-react';
+import { useFeedback } from '@/components/ui/FeedbackProvider';
 
 interface OperationRow {
   id: string;
@@ -26,6 +28,10 @@ interface OperationRow {
   spidiPaidUsd: number;
   auraFeeUsd: number;
   isPaid: boolean;
+  isRefunded?: boolean;
+  accreditationFailed?: boolean;
+  accreditationError?: string | null;
+  supersededIncident?: boolean;
   spidiStatus: string;
   paymentMethod: string | null;
   bankRef: string | null;
@@ -35,6 +41,7 @@ interface OperationRow {
 }
 
 export default function TabPayments({ onRefresh }: { onRefresh?: () => void }) {
+  const { confirm } = useFeedback();
   const [operations, setOperations] = useState<OperationRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -80,15 +87,17 @@ export default function TabPayments({ onRefresh }: { onRefresh?: () => void }) {
     let feesCollected = 0;
     let gmvCompleted = 0;
     let free3h = 0;
+    let splitAlerts = 0;
 
     for (const op of operations) {
       if (op.channel === 'spidi') spidiOps += 1;
       if (op.channel === 'free_3h') free3h += 1;
-      if (op.isPaid && op.auraFeeUsd > 0) feesCollected += op.auraFeeUsd;
+      if (op.isPaid && !op.isRefunded && op.auraFeeUsd > 0) feesCollected += op.auraFeeUsd;
       if (op.statusGroup === 'completed') gmvCompleted += op.totalUsd;
+      if (op.accreditationFailed || op.supersededIncident) splitAlerts += 1;
     }
 
-    return { spidiOps, feesCollected, gmvCompleted, free3h };
+    return { spidiOps, feesCollected, gmvCompleted, free3h, splitAlerts };
   }, [operations]);
 
   const filtered = useMemo(() => {
@@ -109,6 +118,17 @@ export default function TabPayments({ onRefresh }: { onRefresh?: () => void }) {
   };
 
   const handleCancelOperation = async (op: OperationRow) => {
+    const ok = await confirm({
+      title: `¿Cancelar reserva #${op.pin}?`,
+      message: op.isPaid
+        ? `Esta operación (${op.productName}) ya registra pago SPIDI ($${op.spidiPaidUsd.toFixed(2)} USD). Cancelar aquí NO revierte el banco automáticamente; deberás emitir un reembolso a billetera si corresponde.`
+        : `Se cancelará la reserva de ${op.customerName} (${op.productName}) y se liberará cualquier saldo retenido en billetera.`,
+      confirmText: 'Sí, cancelar reserva',
+      cancelText: 'Volver',
+      danger: true,
+    });
+    if (!ok) return;
+
     setBusyId(op.id);
     try {
       const res = await fetch('/api/master/operations', {
@@ -223,7 +243,11 @@ export default function TabPayments({ onRefresh }: { onRefresh?: () => void }) {
         <div className="aura-master-kpi">
           <span className="aura-master-kpi__k">Total en registro</span>
           <strong className="aura-master-kpi__v">{operations.length}</strong>
-          <span className="aura-master-kpi__sub">Últimas 180 operaciones</span>
+          <span className="aura-master-kpi__sub">
+            {summary.splitAlerts > 0
+              ? `${summary.splitAlerts} alerta(s) de dispersión SPIDI`
+              : 'Últimas 500 operaciones'}
+          </span>
         </div>
       </div>
 
@@ -369,9 +393,31 @@ export default function TabPayments({ onRefresh }: { onRefresh?: () => void }) {
                         )}
                       </td>
                       <td>
-                        <span className={`aura-settings__tag aura-settings__tag--${st.tone}`}>
-                          {st.text}
-                        </span>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                          <span className={`aura-settings__tag aura-settings__tag--${st.tone}`}>
+                            {st.text}
+                          </span>
+                          {op.accreditationFailed && (
+                            <span
+                              className="aura-settings__tag aura-settings__tag--err"
+                              title={op.accreditationError || 'SPIDI reportó fallo al acreditar al comercio'}
+                              style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                            >
+                              <AlertTriangle size={11} />
+                              Fallo Split Comercio
+                            </span>
+                          )}
+                          {op.supersededIncident && (
+                            <span
+                              className="aura-settings__tag aura-settings__tag--warn"
+                              title="Se recibió pago sobre una sesión SPIDI que había sido reemplazada. Auditar conciliación."
+                              style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                            >
+                              <AlertTriangle size={11} />
+                              Sesión reemplazada
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td>
                         <div className="aura-master-cell-actions">

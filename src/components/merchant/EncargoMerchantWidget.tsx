@@ -3,6 +3,7 @@
 import { useFeedback } from '@/components/ui/FeedbackProvider';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
+import { getAuthHeaders } from '@/lib/clientAuth';
 import { Store, EncargoRequest } from '@/types';
 import { fetchOpenRequestsForStore, submitEncargoQuote } from '@/lib/encargo';
 import { useGameSound } from '@/hooks/useGameSound';
@@ -158,19 +159,23 @@ export default function EncargoMerchantWidget({
       const pinToValidate = quote.pin_code;
       const resId = quote.reservation_id;
 
-      // 1. Actualizar estado de la reserva en Supabase (aislado por store_id)
-      if (resId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(resId)) {
-        await supabase
-          .from('reservations')
-          .update({ status: 'completed' })
-          .eq('id', resId)
-          .eq('store_id', store.id);
-      } else if (pinToValidate && pinToValidate !== 'TICKET') {
-        await supabase
-          .from('reservations')
-          .update({ status: 'completed' })
-          .eq('pin_code', pinToValidate)
-          .eq('store_id', store.id);
+      // 1. Completar reserva en servidor para acreditar Puntos Aura de forma atómica
+      const apiRes = await fetch('/api/mostrador/action', {
+        method: 'POST',
+        headers: await getAuthHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          action: 'complete_sale',
+          storeId: store.id,
+          reservationId:
+            resId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(resId)
+              ? resId
+              : undefined,
+          pin: pinToValidate && pinToValidate !== 'TICKET' ? pinToValidate : undefined,
+        }),
+      });
+      const apiData = await apiRes.json().catch(() => ({}));
+      if (!apiRes.ok || !apiData?.success) {
+        throw new Error(apiData?.error || 'No se pudo validar la entrega en el servidor.');
       }
 
       // 2. Actualizar estado de la cotización para archivarla

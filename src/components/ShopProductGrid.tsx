@@ -64,7 +64,7 @@ export default function ShopProductGrid({ products, store, tasa }: Props) {
       <ProductBottomSheet
         product={selectedProduct}
         onClose={() => setSelectedProduct(null)}
-        onSuccessUnlock={() => setSelectedProduct(null)}
+        onSuccessUnlock={() => {}}
         stores={[store]}
         tasa={tasa}
       />

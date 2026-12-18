@@ -1,31 +1,44 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerAuthUser } from '@/lib/serverAuth';
 import { supabaseAdmin, supabaseAdminStatus } from '@/lib/supabaseAdmin';
-import { COOKIE_MASTER, verificarTokenSesion } from '@/lib/sessionToken';
+import { COOKIE_MASTER, COOKIE_MOSTRADOR, verificarTokenSesion } from '@/lib/sessionToken';
 import { AURA_POINT_RULES, getReservationPointsDelta } from '@/lib/auraPoints';
+import { awardAuraPointsAtomic, creditWalletAtomic } from '@/lib/walletServer';
+import { releaseSessionWalletHold } from '@/lib/spidiSettlement';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const COMPLETED_STATUSES = new Set(['completed', 'COMPLETED_IN_STORE', 'completada']);
+const CANCELLED_OR_CLOSED = new Set([
+  'cancelled',
+  'cancelada',
+  'ATTENDED_NO_SALE',
+  'EXPIRED_NO_SHOW',
+  'REJECTED_OUT_OF_STOCK',
+]);
 
-type MostradorAction = 'complete_sale' | 'attended_no_sale' | 'no_show';
+type MostradorAction =
+  | 'complete_sale'
+  | 'attended_no_sale'
+  | 'no_show'
+  | 'stock_confirm'
+  | 'stock_last_unit'
+  | 'stock_out'
+  | 'cancel_waiting';
 
 async function authorizeStoreOperator(req: NextRequest, storeId: string): Promise<boolean> {
   const masterToken = req.cookies.get(COOKIE_MASTER)?.value;
   const masterSession = verificarTokenSesion<{ role: string }>(masterToken);
   if (masterSession?.role === 'master') return true;
 
-  for (const cookie of req.cookies.getAll()) {
-    const posSession = verificarTokenSesion<{
-      role?: string;
-      storeId?: string;
-      store_id?: string;
-    }>(cookie.value);
-    if (
-      posSession &&
-      (posSession.role === 'master' ||
-        posSession.storeId === storeId ||
-        posSession.store_id === storeId)
-    ) {
+  const posToken = req.cookies.get(COOKIE_MOSTRADOR)?.value;
+  const posSession = verificarTokenSesion<{ storeId?: string; store_id?: string }>(posToken);
+  if (posSession && (posSession.storeId === storeId || posSession.store_id === storeId)) {
+    const { data: st } = await supabaseAdmin
+      .from('stores')
+      .select('verification_status')
+      .eq('id', storeId)
+      .maybeSingle();
+    if (String(st?.verification_status || '').toUpperCase() !== 'SUSPENDED') {
       return true;
     }
   }
@@ -35,13 +48,22 @@ async function authorizeStoreOperator(req: NextRequest, storeId: string): Promis
     if (!user) return false;
 
     const [{ data: store }, { data: prof }] = await Promise.all([
-      supabaseAdmin.from('stores').select('owner_id').eq('id', storeId).maybeSingle(),
-      supabaseAdmin.from('profiles').select('role, store_id').eq('id', user.id).maybeSingle(),
+      supabaseAdmin
+        .from('stores')
+        .select('owner_id, verification_status')
+        .eq('id', storeId)
+        .maybeSingle(),
+      supabaseAdmin
+        .from('profiles')
+        .select('role, is_blocked')
+        .eq('id', user.id)
+        .maybeSingle(),
     ]);
 
+    if (prof?.is_blocked) return false;
     if (prof?.role === 'admin') return true;
+    if (String(store?.verification_status || '').toUpperCase() === 'SUSPENDED') return false;
     if (store?.owner_id && store.owner_id === user.id) return true;
-    if (prof?.store_id && prof.store_id === storeId) return true;
     return false;
   } catch {
     return false;
@@ -53,12 +75,14 @@ async function resolveCustomerUserId(reservation: any): Promise<string | null> {
     return String(reservation.user_id);
   }
   if (reservation.customer_phone) {
-    const rawPhone = String(reservation.customer_phone).replace(/[^0-9]/g, '');
+    // Extraer solo dígitos para evitar inyección o errores de sintaxis en PostgREST
+    const rawPhone = String(reservation.customer_phone).replace(/\D/g, '');
     if (rawPhone.length >= 10) {
+      const last10 = rawPhone.slice(-10);
       const { data: matched } = await supabaseAdmin
         .from('profiles')
         .select('id')
-        .or(`phone.eq.${reservation.customer_phone},phone.eq.${rawPhone}`)
+        .ilike('phone', `%${last10}`)
         .limit(1)
         .maybeSingle();
       if (matched?.id) return String(matched.id);
@@ -67,76 +91,17 @@ async function resolveCustomerUserId(reservation: any): Promise<string | null> {
   return null;
 }
 
-async function recordPointsIdempotent(params: {
-  userId: string;
-  reservationId: string;
-  eventType: string;
-  delta: number;
-  description: string;
-  referenceKey: string;
-  skipIfAlreadyAwarded: boolean;
-}): Promise<{ applied: boolean; newPoints: number }> {
-  const { userId, reservationId, eventType, delta, description, referenceKey, skipIfAlreadyAwarded } =
-    params;
-
-  const { data: prof, error: readErr } = await supabaseAdmin
-    .from('profiles')
-    .select('id, trust_score')
-    .eq('id', userId)
-    .maybeSingle();
-
-  if (readErr) {
-    throw new Error(`No se pudo leer el perfil del cliente: ${readErr.message}`);
+async function restoreUltimoParStockIfZero(reservation: any) {
+  if (!reservation?.store_id || !reservation?.product_id) return;
+  if (reservation.status === 'ultimo_par' || reservation.payment_type === 'ultimo_par') {
+    await supabaseAdmin
+      .from('store_products')
+      .update({ is_active: true, stock: 1 })
+      .eq('store_id', reservation.store_id)
+      .eq('product_id', reservation.product_id)
+      .eq('stock', 0)
+      .eq('is_active', false);
   }
-  if (!prof) {
-    throw new Error(`El perfil ${userId} no existe o está bloqueado por permisos de servidor.`);
-  }
-
-  const currentPoints = Math.max(0, Number(prof.trust_score ?? 0));
-  if (skipIfAlreadyAwarded) {
-    return { applied: false, newPoints: currentPoints };
-  }
-
-  const { data: existing } = await supabaseAdmin
-    .from('aura_point_events')
-    .select('id')
-    .eq('reference_key', referenceKey)
-    .maybeSingle();
-
-  if (existing) {
-    return { applied: false, newPoints: currentPoints };
-  }
-
-  const newPoints = Math.max(0, currentPoints + delta);
-
-  const { data: updatedProf, error: updErr } = await supabaseAdmin
-    .from('profiles')
-    .update({ trust_score: newPoints })
-    .eq('id', userId)
-    .select('id, trust_score')
-    .maybeSingle();
-
-  if (updErr || !updatedProf) {
-    throw new Error(
-      `No se pudo guardar trust_score en profiles (${updErr?.message || '0 filas actualizadas — revisa SUPABASE_SERVICE_ROLE_KEY en Vercel'}).`
-    );
-  }
-
-  const { error: evErr } = await supabaseAdmin.from('aura_point_events').insert({
-    user_id: userId,
-    reservation_id: reservationId,
-    event_type: eventType,
-    points_delta: delta,
-    balance_after: Number(updatedProf.trust_score ?? newPoints),
-    description,
-    reference_key: referenceKey,
-  });
-
-  if (evErr) {
-    console.warn('[Mostrador Action] Error insertando aura_point_events:', evErr.message);
-  }
-
-  return { applied: true, newPoints: Number(updatedProf.trust_score ?? newPoints) };
 }
 
 export async function POST(req: NextRequest) {
@@ -146,10 +111,9 @@ export async function POST(req: NextRequest) {
         {
           error:
             supabaseAdminStatus.reason ||
-            'Configuración de servidor incompleta (SUPABASE_SERVICE_ROLE_KEY).',
-          code: 'MISSING_SERVICE_ROLE_KEY',
+            'Falta configurar SUPABASE_SERVICE_ROLE_KEY en el servidor.',
         },
-        { status: 500 }
+        { status: 503 }
       );
     }
 
@@ -159,7 +123,17 @@ export async function POST(req: NextRequest) {
     const reservationId = String(body?.reservationId || '').trim();
     const pin = String(body?.pin || '').trim();
 
-    if (!['complete_sale', 'attended_no_sale', 'no_show'].includes(action)) {
+    const VALID_ACTIONS: MostradorAction[] = [
+      'complete_sale',
+      'attended_no_sale',
+      'no_show',
+      'stock_confirm',
+      'stock_last_unit',
+      'stock_out',
+      'cancel_waiting',
+    ];
+
+    if (!VALID_ACTIONS.includes(action)) {
       return NextResponse.json({ error: 'Acción de mostrador inválida.' }, { status: 400 });
     }
     if (!UUID_RE.test(storeId)) {
@@ -200,11 +174,110 @@ export async function POST(req: NextRequest) {
     }
 
     const nowIso = new Date().toISOString();
+    const currentStatus = String(reservation.status || '');
+
+    // ACCIONES DE SEMÁFORO DE STOCK EN SERVIDOR
+    if (action === 'stock_confirm' || action === 'stock_last_unit') {
+      if (COMPLETED_STATUSES.has(currentStatus) || CANCELLED_OR_CLOSED.has(currentStatus)) {
+        return NextResponse.json(
+          { error: 'Esta reserva ya fue cerrada y no puede confirmarse.' },
+          { status: 409 }
+        );
+      }
+
+      const nextStatus = action === 'stock_last_unit' ? 'ultimo_par' : 'STOCK_VERIFIED';
+      const { error: updErr } = await supabaseAdmin
+        .from('reservations')
+        .update({ status: nextStatus, updated_at: nowIso })
+        .eq('id', reservation.id)
+        .eq('store_id', storeId);
+
+      if (updErr) {
+        return NextResponse.json({ error: updErr.message }, { status: 500 });
+      }
+
+      if (action === 'stock_last_unit' && reservation.product_id) {
+        await supabaseAdmin
+          .from('store_products')
+          .update({ is_active: false, stock: 0 })
+          .eq('store_id', storeId)
+          .eq('product_id', reservation.product_id);
+      }
+
+      return NextResponse.json({ success: true, status: nextStatus });
+    }
+
+    if (action === 'stock_out') {
+      if (COMPLETED_STATUSES.has(currentStatus)) {
+        return NextResponse.json(
+          { error: 'Una compra entregada no puede marcarse agotada.' },
+          { status: 409 }
+        );
+      }
+      await supabaseAdmin
+        .from('reservations')
+        .update({ status: 'REJECTED_OUT_OF_STOCK', updated_at: nowIso })
+        .eq('id', reservation.id)
+        .eq('store_id', storeId);
+
+      if (reservation.product_id) {
+        await supabaseAdmin
+          .from('store_products')
+          .update({ is_active: false, stock: 0 })
+          .eq('store_id', storeId)
+          .eq('product_id', reservation.product_id);
+      }
+
+      return NextResponse.json({ success: true, status: 'REJECTED_OUT_OF_STOCK' });
+    }
+
+    if (action === 'cancel_waiting') {
+      if (COMPLETED_STATUSES.has(currentStatus)) {
+        return NextResponse.json(
+          { error: 'Esta compra ya fue entregada.' },
+          { status: 409 }
+        );
+      }
+
+      const { data: openTx } = await supabaseAdmin
+        .from('spidi_transactions')
+        .select('session_id')
+        .eq('reservation_id', reservation.id)
+        .eq('status', 'created');
+
+      if (openTx && openTx.length > 0) {
+        await supabaseAdmin
+          .from('spidi_transactions')
+          .update({ status: 'expired', updated_at: nowIso })
+          .eq('reservation_id', reservation.id)
+          .eq('status', 'created');
+        for (const s of openTx) {
+          await releaseSessionWalletHold(s.session_id, 'cancelled');
+        }
+      }
+
+      await supabaseAdmin
+        .from('reservations')
+        .update({ status: 'cancelled', updated_at: nowIso })
+        .eq('id', reservation.id)
+        .eq('store_id', storeId);
+
+      await restoreUltimoParStockIfZero(reservation);
+      return NextResponse.json({ success: true, status: 'cancelled' });
+    }
+
     const customerUserId = await resolveCustomerUserId(reservation);
 
-    // 1. ENTREGA COMPLETADA: sumar Puntos Aura ANTES de marcar completed
+    // 1. ENTREGA COMPLETADA: validar transición y sumar Puntos Aura atómicamente
     if (action === 'complete_sale') {
-      const wasAlreadyCompleted = COMPLETED_STATUSES.has(String(reservation.status || ''));
+      if (CANCELLED_OR_CLOSED.has(currentStatus) || currentStatus === 'PENDING_STOCK_CHECK') {
+        return NextResponse.json(
+          { error: `No se puede completar una reserva en estado "${currentStatus}".` },
+          { status: 409 }
+        );
+      }
+
+      const wasAlreadyCompleted = COMPLETED_STATUSES.has(currentStatus);
       const delta = getReservationPointsDelta(reservation);
       const eventType =
         delta === AURA_POINT_RULES.PURCHASE_CIRCULO
@@ -215,20 +288,6 @@ export async function POST(req: NextRequest) {
 
       let newPoints: number | null = null;
       let pointsAwarded = 0;
-
-      if (customerUserId) {
-        const resPts = await recordPointsIdempotent({
-          userId: customerUserId,
-          reservationId: reservation.id,
-          eventType,
-          delta,
-          description: `Compra completada en tienda (#${reservation.pin_code || ''})`,
-          referenceKey: `complete_${reservation.id}`,
-          skipIfAlreadyAwarded: wasAlreadyCompleted,
-        });
-        newPoints = resPts.newPoints;
-        pointsAwarded = resPts.applied ? delta : 0;
-      }
 
       if (!wasAlreadyCompleted) {
         const { error: resUpdErr } = await supabaseAdmin
@@ -242,6 +301,19 @@ export async function POST(req: NextRequest) {
         }
       }
 
+      if (customerUserId && !wasAlreadyCompleted) {
+        const resPts = await awardAuraPointsAtomic({
+          userId: customerUserId,
+          reservationId: reservation.id,
+          eventType,
+          delta,
+          description: `Compra completada en tienda (#${reservation.pin_code || ''})`,
+          referenceKey: `complete_${reservation.id}`,
+        });
+        newPoints = resPts.newPoints;
+        pointsAwarded = resPts.applied ? delta : 0;
+      }
+
       return NextResponse.json({
         success: true,
         status: 'completed',
@@ -250,8 +322,15 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // 2. ASISTIÓ PERO NO LLEVÓ: acreditar Billetera Aura en servidor y confirmar actualización real
+    // 2. ASISTIÓ PERO NO LLEVÓ: bloquear si ya fue completada o cancelada
     if (action === 'attended_no_sale') {
+      if (COMPLETED_STATUSES.has(currentStatus) || currentStatus === 'cancelled' || currentStatus === 'cancelada') {
+        return NextResponse.json(
+          { error: 'No se puede aplicar garantía de asistencia sobre una orden ya cerrada.' },
+          { status: 409 }
+        );
+      }
+
       const wasFeePaid =
         reservation.aura_fee_status === 'paid' ||
         reservation.spidi_split_status === 'paid' ||
@@ -265,62 +344,21 @@ export async function POST(req: NextRequest) {
       let creditedUsd = 0;
       let newWalletBalance: number | null = null;
 
-      if (customerUserId && creditToApply > 0) {
-        const { data: alreadyRefunded } = await supabaseAdmin
-          .from('wallet_transactions')
-          .select('id')
-          .eq('user_id', customerUserId)
-          .eq('reservation_id', reservation.id)
-          .eq('type', 'CREDIT_FROM_FIT_ISSUE')
-          .limit(1)
-          .maybeSingle();
+      if (customerUserId && creditToApply > 0 && currentStatus !== 'ATTENDED_NO_SALE') {
+        const creditRes = await creditWalletAtomic({
+          userId: customerUserId,
+          reservationId: reservation.id,
+          amountUsd: creditToApply,
+          type: 'CREDIT_FROM_FIT_ISSUE',
+          description: `Garantía de asistencia — saldo a favor (PIN #${reservation.pin_code || ''})`,
+          refTag: `fit_issue_${reservation.id}`,
+        });
 
-        const { data: prof, error: profReadErr } = await supabaseAdmin
-          .from('profiles')
-          .select('id, wallet_credit_usd')
-          .eq('id', customerUserId)
-          .maybeSingle();
-
-        if (profReadErr || !prof) {
-          throw new Error(
-            `No se pudo leer la billetera del cliente (${profReadErr?.message || 'perfil no encontrado'}).`
-          );
-        }
-
-        const currentWallet = Number(prof.wallet_credit_usd || 0);
-
-        if (!alreadyRefunded && reservation.status !== 'ATTENDED_NO_SALE') {
-          const targetWallet = Number((currentWallet + creditToApply).toFixed(2));
-          const { data: updatedProf, error: walletUpdErr } = await supabaseAdmin
-            .from('profiles')
-            .update({ wallet_credit_usd: targetWallet })
-            .eq('id', customerUserId)
-            .select('id, wallet_credit_usd')
-            .maybeSingle();
-
-          if (walletUpdErr || !updatedProf) {
-            throw new Error(
-              `No se pudo acreditar la billetera en profiles (${walletUpdErr?.message || '0 filas actualizadas — revisa SUPABASE_SERVICE_ROLE_KEY en Vercel'}).`
-            );
-          }
-
-          newWalletBalance = Number(updatedProf.wallet_credit_usd ?? targetWallet);
-
-          const { error: wtErr } = await supabaseAdmin.from('wallet_transactions').insert({
-            user_id: customerUserId,
-            reservation_id: reservation.id,
-            amount_usd: creditToApply,
-            type: 'CREDIT_FROM_FIT_ISSUE',
-            description: `Garantía de asistencia — saldo a favor (PIN #${reservation.pin_code || ''})`,
-          });
-
-          if (wtErr) {
-            console.warn('[Mostrador Action] Error insertando wallet_transactions:', wtErr.message);
-          }
-
+        if (creditRes.ok && creditRes.applied) {
           creditedUsd = creditToApply;
+          newWalletBalance = creditRes.newBalance;
         } else {
-          newWalletBalance = currentWallet;
+          newWalletBalance = creditRes.newBalance;
         }
       }
 
@@ -328,6 +366,7 @@ export async function POST(req: NextRequest) {
         .from('reservations')
         .update({
           status: 'ATTENDED_NO_SALE',
+          aura_fee_status: creditedUsd > 0 ? 'refunded_to_wallet' : reservation.aura_fee_status,
           updated_at: nowIso,
         })
         .eq('id', reservation.id)
@@ -337,6 +376,8 @@ export async function POST(req: NextRequest) {
         throw new Error(`No se pudo actualizar la reserva: ${resUpdErr.message}`);
       }
 
+      await restoreUltimoParStockIfZero(reservation);
+
       return NextResponse.json({
         success: true,
         status: 'ATTENDED_NO_SALE',
@@ -345,40 +386,66 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // 3. NO-SHOW: penalizar -20 pts antes de marcar EXPIRED_NO_SHOW
-    const wasNoShow = reservation.status === 'EXPIRED_NO_SHOW';
-    let newPoints: number | null = null;
-    if (customerUserId) {
-      const resPts = await recordPointsIdempotent({
-        userId: customerUserId,
-        reservationId: reservation.id,
-        eventType: 'NO_SHOW_PENALTY',
-        delta: AURA_POINT_RULES.NO_SHOW_PENALTY,
-        description: `Reserva vencida sin asistencia (#${reservation.pin_code || ''})`,
-        referenceKey: `noshow_${reservation.id}`,
-        skipIfAlreadyAwarded: wasNoShow,
-      });
-      newPoints = resPts.newPoints;
+    // 3. NO-SHOW: bloquear si ya fue completada o cancelada; penalizar -20 pts atómicamente
+    if (COMPLETED_STATUSES.has(currentStatus) || currentStatus === 'cancelled' || currentStatus === 'cancelada' || currentStatus === 'ATTENDED_NO_SALE') {
+      return NextResponse.json(
+        { error: 'No se puede marcar no-show sobre una orden ya cerrada.' },
+        { status: 409 }
+      );
     }
 
+    const wasNoShow = currentStatus === 'EXPIRED_NO_SHOW';
+    let newPoints: number | null = null;
+    let pointsDelta = 0;
+
     if (!wasNoShow) {
-      await supabaseAdmin
+      const { error: resUpdErr } = await supabaseAdmin
         .from('reservations')
         .update({ status: 'EXPIRED_NO_SHOW', updated_at: nowIso })
         .eq('id', reservation.id)
         .eq('store_id', storeId);
+
+      if (resUpdErr) {
+        throw new Error(`No se pudo marcar no-show: ${resUpdErr.message}`);
+      }
+
+      await restoreUltimoParStockIfZero(reservation);
+
+      if (customerUserId) {
+        const resPts = await awardAuraPointsAtomic({
+          userId: customerUserId,
+          reservationId: reservation.id,
+          eventType: 'NO_SHOW_PENALTY',
+          delta: AURA_POINT_RULES.NO_SHOW_PENALTY,
+          description: `Inasistencia a reserva confirmada (#${reservation.pin_code || ''})`,
+          referenceKey: `noshow_${reservation.id}`,
+        });
+        newPoints = resPts.newPoints;
+        pointsDelta = resPts.applied ? AURA_POINT_RULES.NO_SHOW_PENALTY : 0;
+
+        // Incrementar contador de no_show_count_30d
+        const { data: profNs } = await supabaseAdmin
+          .from('profiles')
+          .select('no_show_count_30d')
+          .eq('id', customerUserId)
+          .maybeSingle();
+        await supabaseAdmin
+          .from('profiles')
+          .update({ no_show_count_30d: Number(profNs?.no_show_count_30d || 0) + 1 })
+          .eq('id', customerUserId);
+      }
     }
 
     return NextResponse.json({
       success: true,
       status: 'EXPIRED_NO_SHOW',
-      pointsDelta: AURA_POINT_RULES.NO_SHOW_PENALTY,
+      pointsDelta,
       newPoints,
     });
   } catch (err: any) {
     console.error('[Mostrador Action Error]', err);
     return NextResponse.json(
-      { error: err?.message || 'Error interno en acción de mostrador.' },
+      { error: err?.message || 'Error procesando acción de mostrador.' },
       { status: 500 }
     );
   }

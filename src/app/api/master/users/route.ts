@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { COOKIE_MASTER, verificarTokenSesion } from '@/lib/sessionToken';
+import {
+  awardAuraPointsAtomic,
+  creditWalletAtomic,
+  debitWalletAtomic,
+} from '@/lib/walletServer';
 
 function isMasterAuthorized(req: NextRequest): boolean {
   const token = req.cookies.get(COOKIE_MASTER)?.value;
@@ -51,8 +56,9 @@ export async function GET(req: NextRequest) {
       const cur = statsByUser.get(r.user_id) || { total: 0, completed: 0, noShows: 0 };
       cur.total += 1;
       const st = String(r.status || '');
+      const stLower = st.toLowerCase();
       if (COMPLETED_STATUSES.has(st)) cur.completed += 1;
-      if (st.toLowerCase() === 'no_show') cur.noShows += 1;
+      if (stLower === 'no_show' || stLower === 'expired_no_show') cur.noShows += 1;
       statsByUser.set(r.user_id, cur);
     }
 
@@ -76,7 +82,7 @@ export async function GET(req: NextRequest) {
         created_at: u.created_at || null,
         total_orders: activity.total,
         completed_orders: activity.completed,
-        no_show_count: Number(u.no_show_count_30d || activity.noShows || 0),
+        no_show_count: Math.max(Number(u.no_show_count_30d || 0), activity.noShows),
       };
     });
 
@@ -136,6 +142,23 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'Indica el motivo del ajuste.' }, { status: 400 });
       }
 
+      if (deltaUsd > 0) {
+        const res = await creditWalletAtomic({
+          userId,
+          amountUsd: Number(deltaUsd.toFixed(2)),
+          type: 'master_credit',
+          description: `Soporte Aura: ${reason}`,
+        });
+        if (!res.ok) {
+          return NextResponse.json(
+            { error: res.error || 'No se pudo acreditar el saldo.' },
+            { status: res.error === 'Perfil no encontrado' ? 404 : 500 }
+          );
+        }
+        return NextResponse.json({ success: true, wallet_credit_usd: res.newBalance });
+      }
+
+      // Débito: acotar al saldo disponible para que el movimiento registrado coincida con lo debitado
       const { data: prof, error: profErr } = await supabaseAdmin
         .from('profiles')
         .select('id, wallet_credit_usd')
@@ -146,28 +169,30 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'Usuario no encontrado.' }, { status: 404 });
       }
 
-      const nextBalance = Math.max(
-        0,
-        Number((Number(prof.wallet_credit_usd || 0) + deltaUsd).toFixed(2))
-      );
-
-      const { error: updErr } = await supabaseAdmin
-        .from('profiles')
-        .update({ wallet_credit_usd: nextBalance })
-        .eq('id', userId);
-
-      if (updErr) {
-        return NextResponse.json({ error: updErr.message }, { status: 500 });
+      const available = Number(Number(prof.wallet_credit_usd || 0).toFixed(2));
+      const realDebit = Number(Math.min(available, Math.abs(deltaUsd)).toFixed(2));
+      if (realDebit <= 0) {
+        return NextResponse.json(
+          { error: 'El usuario no tiene saldo disponible para debitar.' },
+          { status: 400 }
+        );
       }
 
-      await supabaseAdmin.from('wallet_transactions').insert({
-        user_id: userId,
-        amount_usd: Number(deltaUsd.toFixed(2)),
-        type: deltaUsd > 0 ? 'master_credit' : 'master_debit',
+      const res = await debitWalletAtomic({
+        userId,
+        amountUsd: realDebit,
+        type: 'master_debit',
         description: `Soporte Aura: ${reason}`,
       });
 
-      return NextResponse.json({ success: true, wallet_credit_usd: nextBalance });
+      if (!res.ok) {
+        return NextResponse.json(
+          { error: res.error || 'No se pudo debitar la billetera.' },
+          { status: 409 }
+        );
+      }
+
+      return NextResponse.json({ success: true, wallet_credit_usd: res.newBalance });
     }
 
     if (action === 'adjust_points') {
@@ -181,37 +206,15 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'Indica el motivo del ajuste.' }, { status: 400 });
       }
 
-      const { data: prof, error: profErr } = await supabaseAdmin
-        .from('profiles')
-        .select('id, trust_score')
-        .eq('id', userId)
-        .single();
-
-      if (profErr || !prof) {
-        return NextResponse.json({ error: 'Usuario no encontrado.' }, { status: 404 });
-      }
-
-      const nextPoints = Math.max(0, Math.floor(Number(prof.trust_score || 0)) + deltaPoints);
-
-      const { error: updErr } = await supabaseAdmin
-        .from('profiles')
-        .update({ trust_score: nextPoints })
-        .eq('id', userId);
-
-      if (updErr) {
-        return NextResponse.json({ error: updErr.message }, { status: 500 });
-      }
-
-      await supabaseAdmin.from('aura_point_events').insert({
-        user_id: userId,
-        event_type: 'master_adjustment',
-        points_delta: deltaPoints,
-        balance_after: nextPoints,
+      const ptRes = await awardAuraPointsAtomic({
+        userId,
+        eventType: 'master_adjustment',
+        delta: deltaPoints,
         description: `Soporte Aura: ${reason}`,
-        reference_key: `master-pts-${userId}-${Date.now()}`,
+        referenceKey: `master-pts-${userId}-${Date.now()}`,
       });
 
-      return NextResponse.json({ success: true, trust_score: nextPoints });
+      return NextResponse.json({ success: true, trust_score: ptRes.newPoints });
     }
 
     return NextResponse.json({ error: 'Acción no reconocida.' }, { status: 400 });

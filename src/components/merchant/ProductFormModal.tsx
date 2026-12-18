@@ -342,10 +342,17 @@ export default function ProductFormModal({
               <input
                 type="number"
                 step="0.01"
+                min="0.01"
                 required
                 placeholder="35.00"
                 value={formData.price}
-                onChange={(e) => setFormData({ ...formData, price: e.target.value })}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    price: e.target.value,
+                    regular_price: e.target.value,
+                  })
+                }
                 className="aura-pform__input aura-pform__input--lg"
               />
             </div>
@@ -369,6 +376,8 @@ export default function ProductFormModal({
                       <input
                         type="number"
                         step="0.01"
+                        min="0.01"
+                        required={formData.has_discount}
                         placeholder="28.00"
                         value={formData.sale_price}
                         onChange={(e) => setFormData({ ...formData, sale_price: e.target.value })}

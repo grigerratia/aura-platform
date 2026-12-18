@@ -3,6 +3,7 @@
 import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { CheckCircle2, ArrowRight, Loader2, RefreshCw, Clock, ExternalLink } from 'lucide-react';
+import { getAuthHeaders } from '@/lib/clientAuth';
 
 type Phase = 'split_payment' | 'aura_fee' | 'store_payment';
 type VerifyState = 'checking' | 'paid' | 'pending';
@@ -15,6 +16,7 @@ function PagoExitosoContent() {
   const router = useRouter();
 
   const pin = searchParams.get('pin') || '';
+  const reservationIdParam = searchParams.get('reservationId') || '';
   const sessionIdParam = searchParams.get('sessionId') || searchParams.get('session_id') || '';
   const rawPhase = searchParams.get('phase');
   const phase: Phase =
@@ -61,12 +63,21 @@ function PagoExitosoContent() {
   );
 
   const verify = useCallback(async (): Promise<boolean> => {
-    if (!sessionIdParam && !pin) return false;
+    if (!sessionIdParam && !reservationIdParam && !pin) return false;
     try {
-      const query = sessionIdParam
-        ? `sessionId=${encodeURIComponent(sessionIdParam)}`
-        : `pin=${encodeURIComponent(pin)}&phase=${phase}`;
-      const res = await fetch(`/api/spidi/status?${query}`, { cache: 'no-store' });
+      const qs = new URLSearchParams();
+      if (sessionIdParam) {
+        qs.set('sessionId', sessionIdParam);
+      } else {
+        if (reservationIdParam) qs.set('reservationId', reservationIdParam);
+        if (pin) qs.set('pin', pin);
+        qs.set('phase', phase);
+      }
+      const headers = await getAuthHeaders();
+      const res = await fetch(`/api/spidi/status?${qs.toString()}`, {
+        cache: 'no-store',
+        headers,
+      });
       if (!res.ok) return false;
       const data = await res.json();
       if (data.isPaid && data.sessionId) {
@@ -81,7 +92,7 @@ function PagoExitosoContent() {
       console.warn('[PagoExitoso] Error al verificar estado de pago:', err);
     }
     return false;
-  }, [sessionIdParam, pin, phase, announceCompletion]);
+  }, [sessionIdParam, reservationIdParam, pin, phase, announceCompletion]);
 
   const runVerification = useCallback(async () => {
     cancelledRef.current = false;
@@ -117,6 +128,7 @@ function PagoExitosoContent() {
     }
     const params = new URLSearchParams({ payment_status: 'success', phase, pin });
     if (sessionId) params.set('session_id', sessionId);
+    if (reservationIdParam) params.set('reservationId', reservationIdParam);
     router.push(`/?${params.toString()}`);
   };
 

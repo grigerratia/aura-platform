@@ -62,6 +62,16 @@ function decodeJwtExpiryMs(jwt: string): number {
   return Date.now() + 8 * 60 * 1000;
 }
 
+async function parseJsonSafe(res: Response): Promise<Record<string, any>> {
+  const raw = await res.text();
+  if (!raw) return {};
+  try {
+    return JSON.parse(raw) as Record<string, any>;
+  } catch {
+    return { message: raw.slice(0, 200) };
+  }
+}
+
 async function fetchFreshSpidiToken(config: SpidiConfig): Promise<string> {
   if (!config.shortName || !config.password) {
     return config.apiToken;
@@ -78,7 +88,7 @@ async function fetchFreshSpidiToken(config: SpidiConfig): Promise<string> {
     cache: 'no-store',
   });
 
-  const data = await res.json();
+  const data = await parseJsonSafe(res);
   const token: string | undefined = data?.token || data?.data?.token || data?.access_token;
   if (!res.ok || !token) {
     if (config.apiToken) return config.apiToken;
@@ -114,8 +124,8 @@ async function spidiRequest(
 
   let res = await fetch(endpoint, { ...init, headers });
 
-  // Si el JWT expiró en vuelo y tenemos credenciales de login, rotar token y reintentar 1 vez
-  if (res.status === 401 && config.shortName && config.password) {
+  // Si el JWT expiró en vuelo (401/403) y tenemos credenciales de login, rotar token y reintentar 1 vez
+  if ((res.status === 401 || res.status === 403) && config.shortName && config.password) {
     const freshToken = await getSpidiBearerToken(config, true);
     headers.set('Authorization', `Bearer ${freshToken}`);
     res = await fetch(endpoint, { ...init, headers });
@@ -147,19 +157,19 @@ export function isSpidiPhase(value: unknown): value is SpidiPhase {
 export function computePhaseAmountUsd(
   priceUsd: number,
   phase: SpidiPhase,
-  storeMode: StorePaymentMode = 'deposit_30'
+  storeMode: StorePaymentMode = 'deposit_30',
+  pricing: EffectivePricing = DEFAULT_EFFECTIVE_PRICING
 ): number {
   if (phase === 'split_payment') {
     const mode: SplitPaymentMode = storeMode === 'full_95' ? 'full_100' : 'deposit_35';
-    return computeSplitBreakdownUsd(priceUsd, mode).totalUsd;
+    return computeSplitBreakdownUsd(priceUsd, mode, pricing).totalUsd;
   }
-  const rate =
-    phase === 'aura_fee'
-      ? AURA_FEE_RATE
-      : storeMode === 'full_95'
-      ? STORE_FULL_RATE
-      : STORE_DEPOSIT_RATE;
-  return Number((priceUsd * rate).toFixed(2));
+  if (phase === 'aura_fee') {
+    const raw = Number((priceUsd * pricing.auraFeeRate).toFixed(2));
+    return Math.min(pricing.auraFeeMaxUsd, Math.max(pricing.auraFeeMinUsd, 0.5, raw));
+  }
+  const rate = storeMode === 'full_95' ? STORE_FULL_RATE : pricing.storeDepositRate;
+  return Math.max(0.5, Number((priceUsd * rate).toFixed(2)));
 }
 
 export function computeSplitBreakdownUsd(
@@ -281,7 +291,7 @@ export async function createSpidiButtonSession(
     body: JSON.stringify(payload),
   });
 
-  const data = await res.json();
+  const data = await parseJsonSafe(res);
 
   if (!res.ok || !data.success) {
     const errorMsg = data?.message || data?.error || res.statusText;
@@ -329,7 +339,7 @@ export async function createSpidiPartner(
     body: JSON.stringify(params),
   });
 
-  const data = await res.json();
+  const data = await parseJsonSafe(res);
 
   if (!res.ok || !data.success) {
     const errorMsg = data?.message || data?.error || res.statusText;
@@ -348,7 +358,7 @@ export async function getSpidiSessionStatus(sessionId: string) {
     cache: 'no-store',
   });
 
-  const data = await res.json();
+  const data = await parseJsonSafe(res);
   if (!res.ok || !data.success) {
     const errorMsg = data?.message || data?.error || res.statusText;
     throw new Error(`[SPIDI API Status Error ${res.status}] ${errorMsg}`);
@@ -357,13 +367,71 @@ export async function getSpidiSessionStatus(sessionId: string) {
   return data.data;
 }
 
+export function parseSpidiTimestampMs(timestamp: string): number | null {
+  const trimmed = timestamp.trim();
+  if (!trimmed) return null;
+  if (/^\d+$/.test(trimmed)) {
+    const num = Number(trimmed);
+    if (!Number.isFinite(num) || num <= 0) return null;
+    // Si tiene <= 10 dígitos está en segundos Unix; si tiene más está en milisegundos
+    return trimmed.length <= 10 ? num * 1000 : num;
+  }
+  const parsed = Date.parse(trimmed);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+export function validateSpidiAmountAndCurrency(params: {
+  remoteAmount?: unknown;
+  remoteCurrency?: unknown;
+  expectedAmountUsd?: number | null;
+  toleranceUsd?: number;
+}): { ok: boolean; reason?: string } {
+  const { remoteAmount, remoteCurrency, expectedAmountUsd, toleranceUsd = 0.02 } = params;
+
+  if (remoteCurrency !== undefined && remoteCurrency !== null && String(remoteCurrency).trim() !== '') {
+    const cur = String(remoteCurrency).trim().toUpperCase();
+    if (cur !== 'USD') {
+      return { ok: false, reason: `Moneda inesperada en SPIDI: ${cur} (se esperaba USD)` };
+    }
+  }
+
+  if (
+    expectedAmountUsd !== null &&
+    expectedAmountUsd !== undefined &&
+    Number(expectedAmountUsd) > 0 &&
+    remoteAmount !== undefined &&
+    remoteAmount !== null &&
+    String(remoteAmount).trim() !== ''
+  ) {
+    const paid = Number(remoteAmount);
+    const expected = Number(expectedAmountUsd);
+    if (!Number.isFinite(paid) || paid < expected - toleranceUsd) {
+      return {
+        ok: false,
+        reason: `Monto insuficiente reportado por SPIDI (${paid}) vs esperado (${expected})`,
+      };
+    }
+  }
+
+  return { ok: true };
+}
+
 export function verifySpidiWebhookSignature(
   rawBody: string,
   timestamp: string | null | undefined,
   headerSignature: string | null | undefined,
-  secretOverride?: string
+  secretOverride?: string,
+  maxSkewSeconds = 300
 ): boolean {
   if (!timestamp || !headerSignature) {
+    return false;
+  }
+
+  const tsMs = parseSpidiTimestampMs(timestamp);
+  if (tsMs === null) {
+    return false;
+  }
+  if (Math.abs(Date.now() - tsMs) > maxSkewSeconds * 1000) {
     return false;
   }
 

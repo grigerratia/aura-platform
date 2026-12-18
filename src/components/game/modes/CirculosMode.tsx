@@ -410,7 +410,7 @@ export default function CirculosMode({
               key={product.store_product_id || `${product.id}-${product.store_id || ''}`}
               onClick={() => {
                 playTap();
-                router.push(`/producto/${product.id}${product.store_id ? `?store=${product.store_id}&modo=círculo` : '?modo=círculo'}`);
+                router.push(`/producto/${product.id}${product.store_id ? `?store=${product.store_id}&modo=circulo` : '?modo=circulo'}`);
               }}
               className="aura-card"
             >

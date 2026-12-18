@@ -102,9 +102,10 @@ export default async function HomePage() {
     }
     const price = isDiscountExpired ? regularPrice : rawPrice;
 
-    const unlockFee = sp.products?.unlock_fee_usd !== undefined
-      ? Number(sp.products?.unlock_fee_usd)
-      : Number((auraPrice * 0.05).toFixed(2));
+    const unlockFee =
+      sp.products?.unlock_fee_usd !== undefined && sp.products?.unlock_fee_usd !== null
+        ? Number(sp.products.unlock_fee_usd)
+        : 0;
 
     const isWholesale = Boolean(
       sp.is_wholesale ||

@@ -22,9 +22,20 @@ export default function WaitlistModal({ product, store, isOpen, onClose }: Props
   const [customerPhone, setCustomerPhone] = useState('');
   const [userId, setUserId] = useState<string | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
-  const [selectedSize, setSelectedSize] = useState(product.sizes?.[0] || 'Única');
+  const optionList =
+    product.variants?.[0]?.options && product.variants[0].options.length > 0
+      ? product.variants[0].options
+      : product.sizes && product.sizes.length > 0
+      ? product.sizes
+      : [];
+  const optionLabel = product.variants?.[0]?.label || 'Talla';
+  const [selectedSize, setSelectedSize] = useState(optionList[0] || 'Única');
   const [loading, setLoading] = useState(false);
   const [successPosition, setSuccessPosition] = useState<number | null>(null);
+
+  useEffect(() => {
+    setSelectedSize(optionList[0] || 'Única');
+  }, [product.id, optionList[0]]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -194,11 +205,11 @@ export default function WaitlistModal({ product, store, isOpen, onClose }: Props
                 </div>
               </div>
 
-              {product.sizes && product.sizes.length > 0 && (
+              {optionList.length > 0 && (
                 <div>
-                  <label className="ui-mlabel">Talla</label>
+                  <label className="ui-mlabel">{optionLabel}</label>
                   <div className="ui-mopts">
-                    {product.sizes.map((sz) => (
+                    {optionList.map((sz) => (
                       <button
                         key={sz}
                         type="button"

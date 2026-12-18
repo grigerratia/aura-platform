@@ -3,6 +3,9 @@ import ShopProductGrid from '@/components/ShopProductGrid';
 import GetDolarTasa from '@/util/getDolarTasa';
 import Header from '@/components/Header';
 import { Product } from '@/types';
+import { isStoreVerified } from '@/lib/storeStatus';
+import { getEffectiveProduct } from '@/lib/flashDeals';
+import { buildWhatsAppUrl } from '@/lib/currency';
 import { MapPin, CheckCircle, ShieldCheck, MessageCircle } from 'lucide-react';
 import Link from 'next/link';
 
@@ -14,14 +17,16 @@ export default async function ShopPage({ params }: { params: Promise<{ shop: str
     supabase.from('stores').select('*').eq('slug', shop).single(),
   ]);
 
-  if (storeError || !store) {
+  if (storeError || !store || !isStoreVerified(store)) {
     return (
       <main className="aura-payres aura-light">
         <div className="aura-payres__card">
           <span className="aura-payres__icon aura-payres__icon--sky">
             <ShieldCheck size={26} />
           </span>
-          <h1 className="aura-payres__title">Tienda no encontrada</h1>
+          <h1 className="aura-payres__title">
+            {store && !isStoreVerified(store) ? 'Tienda no disponible' : 'Tienda no encontrada'}
+          </h1>
           <Link href="/" className="ui-btn ui-btn--sky">
             Ir a Aura
           </Link>
@@ -32,24 +37,26 @@ export default async function ShopPage({ params }: { params: Promise<{ shop: str
 
   const { data: inventory } = await supabase
     .from('store_products')
-    .select('id, price, stock, discount_percent, is_active, products (*)')
+    .select(
+      'id, price, stock, discount_percent, discount_ends_at, has_discount, is_wholesale, wholesale_min_units, wholesale_price_usd, metadata, is_active, products (*)'
+    )
     .eq('store_id', store.id)
-    .eq('is_active', true);
+    .eq('is_active', true)
+    .gt('stock', 0);
 
   const products: Product[] = (inventory || []).map((item: any) => {
     const rawProd = item.products || {};
-    const price = Number(item.price || rawProd.price || 10);
+    const meta = item.metadata && typeof item.metadata === 'object' ? item.metadata : {};
+    const specs = rawProd.specs && typeof rawProd.specs === 'object' ? rawProd.specs : {};
+    const price = Number(item.price || rawProd.price || 0);
     const regularPrice = Number(rawProd.regular_price_usd || price);
     const discountPercent = Number(
       item.discount_percent || rawProd.discount_percent || rawProd.discount_percentage || 0
     );
+    const discountEndsAt = item.discount_ends_at || meta.discount_ends_at || specs.discount_ends_at || null;
+    const hasDiscount = Boolean(item.has_discount || meta.has_discount || discountPercent > 0);
 
-    let auraPrice = rawProd.aura_price_usd ? Number(rawProd.aura_price_usd) : price;
-    if (discountPercent > 0 && regularPrice <= auraPrice) {
-      auraPrice = Number((price * (1 - discountPercent / 100)).toFixed(2));
-    }
-
-    return {
+    const baseProd: Product = {
       ...rawProd,
       id: rawProd.id || item.id,
       name: rawProd.name || 'Producto',
@@ -57,24 +64,38 @@ export default async function ShopPage({ params }: { params: Promise<{ shop: str
       image_url: rawProd.image_url || rawProd.imageUrl,
       price,
       regular_price_usd: regularPrice,
-      aura_price_usd: auraPrice,
+      aura_price_usd: price,
       store_product_id: item.id,
-      stock: item.stock ?? 5,
+      stock: item.stock ?? 0,
       discount_percent: discountPercent,
+      has_discount: hasDiscount,
+      discount_ends_at: discountEndsAt,
+      is_wholesale: Boolean(item.is_wholesale || meta.is_wholesale || rawProd.is_wholesale || specs.is_wholesale),
+      wholesale_min_units: Number(
+        item.wholesale_min_units || meta.wholesale_min_units || rawProd.wholesale_min_units || specs.wholesale_min_units || 6
+      ),
+      wholesale_price_usd:
+        Number(item.wholesale_price_usd || meta.wholesale_price_usd || rawProd.wholesale_price_usd || specs.wholesale_price_usd || 0) ||
+        undefined,
       store_id: store.id,
       sizes: rawProd.sizes || [],
-      is_clearance: discountPercent >= 15 || (item.stock && item.stock <= 2),
-      clearance_badge: discountPercent ? `-${discountPercent}%` : undefined,
+    };
+
+    const effective = getEffectiveProduct(baseProd);
+    const effectiveDisc = Number(effective.discount_percent || 0);
+
+    return {
+      ...effective,
+      is_clearance: effectiveDisc >= 15 || (item.stock && item.stock <= 2),
+      clearance_badge: effectiveDisc > 0 ? `-${effectiveDisc}%` : undefined,
     };
   });
 
   const badges = store.badges || [];
-  const waNumber = (store.owner_whatsapp || store.whatsapp || '').toString().replace(/[^0-9]/g, '');
-  const waLink = waNumber
-    ? `https://wa.me/${waNumber.startsWith('58') ? waNumber : `58${waNumber}`}?text=${encodeURIComponent(
-        `Hola ${store.name}, vi sus productos en Aura.`
-      )}`
-    : null;
+  const waLink = buildWhatsAppUrl(
+    store.owner_whatsapp || store.whatsapp,
+    `Hola ${store.name}, vi sus productos en Aura.`
+  );
 
   return (
     <div className="aura-shop aura-light">

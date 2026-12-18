@@ -19,7 +19,9 @@ export default function OwnerLogin() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [resetLoading, setResetLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [resetMessage, setResetMessage] = useState<string | null>(null);
   const [emailConfirmHelp, setEmailConfirmHelp] = useState(false);
 
   useEffect(() => {
@@ -88,9 +90,14 @@ export default function OwnerLogin() {
 
       const { data: profile } = await supabase
         .from('profiles')
-        .select('role, store_id')
+        .select('role, store_id, is_blocked, block_reason')
         .eq('id', user.id)
         .maybeSingle();
+
+      if (profile?.is_blocked) {
+        await supabase.auth.signOut();
+        throw new Error(profile.block_reason || 'Esta cuenta de comercio se encuentra suspendida.');
+      }
 
       let userStoreId = profile?.store_id;
 
@@ -126,6 +133,30 @@ export default function OwnerLogin() {
       setErrorMessage(error.message || 'Error al iniciar sesión.');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handlePasswordReset = async () => {
+    const targetEmail = email.trim();
+    if (!targetEmail || !targetEmail.includes('@')) {
+      setErrorMessage('Ingresa tu correo comercial arriba para enviarte el enlace de recuperación.');
+      return;
+    }
+    setResetLoading(true);
+    setErrorMessage(null);
+    setResetMessage(null);
+    try {
+      const redirectTo =
+        typeof window !== 'undefined' ? `${window.location.origin}/negocios` : undefined;
+      const { error } = await supabase.auth.resetPasswordForEmail(targetEmail, { redirectTo });
+      if (error) throw error;
+      setResetMessage(
+        `Enviamos un enlace de recuperación a ${targetEmail}. Revisa tu bandeja de entrada o spam.`
+      );
+    } catch (err: any) {
+      setErrorMessage(err?.message || 'No se pudo enviar el correo de recuperación.');
+    } finally {
+      setResetLoading(false);
     }
   };
 
@@ -177,6 +208,16 @@ export default function OwnerLogin() {
             </div>
           )}
 
+          {resetMessage && (
+            <div className="aura-master-vault-note" role="status">
+              <span className="aura-master-vault-note__head">
+                <Mail size={13} />
+                Recuperación enviada
+              </span>
+              <span>{resetMessage}</span>
+            </div>
+          )}
+
           <form onSubmit={handleLogin} className="aura-auth__form">
             <div className="aura-field">
               <label className="aura-field__label">Correo</label>
@@ -221,6 +262,15 @@ export default function OwnerLogin() {
           </form>
 
           <div className="aura-auth__foot">
+            <button
+              type="button"
+              onClick={handlePasswordReset}
+              disabled={resetLoading}
+              className="aura-page-link-btn"
+              style={{ marginBottom: '0.6rem', justifyContent: 'center', width: '100%' }}
+            >
+              {resetLoading ? 'Enviando enlace...' : '¿Olvidaste tu contraseña? Recuperar acceso'}
+            </button>
             <div className="aura-auth__signup">
               ¿Aún no registras tu tienda?
               <Link href="/negocios/registro">Afiliar comercio</Link>

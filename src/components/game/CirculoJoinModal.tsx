@@ -27,7 +27,7 @@ import {
   Lock,
   ExternalLink,
   RefreshCw,
-  Smartphone,
+  Wallet,
 } from 'lucide-react';
 import { Product, Store, Reservation } from '@/types';
 import {
@@ -39,6 +39,8 @@ import {
   calcularTarifaAuraCirculo,
 } from '@/lib/circulos';
 import { supabase } from '@/lib/supabase';
+import { getAuthHeaders } from '@/lib/clientAuth';
+import { buildWhatsAppUrl } from '@/lib/currency';
 import { useGameSound } from '@/hooks/useGameSound';
 import { useReservations } from '@/store/useReservations';
 import QRCodeView from '@/components/QRCodeView';
@@ -81,7 +83,7 @@ export default function CirculoJoinModal({
   const [grupoLocal, setGrupoLocal] = useState<GrupoCirculo | undefined>(grupo);
   const [miembroLocal, setMiembroLocal] = useState<MiembroCirculo | undefined>(miembro);
 
-  // Estado de desbloqueo de tarifa Aura (3%)
+  // Estado de desbloqueo de tarifa Aura (SPIDI / Billetera Aura)
   const [spidiLoading, setSpidiLoading] = useState(false);
   const [spidiChecking, setSpidiChecking] = useState(false);
   const [spidiSession, setSpidiSession] = useState<{
@@ -90,9 +92,8 @@ export default function CirculoJoinModal({
     paymentQr?: string;
     amountUsd: number;
   } | null>(null);
-  const [showManualPay, setShowManualPay] = useState(false);
-  const [manualRef, setManualRef] = useState('');
-  const [manualSubmitting, setManualSubmitting] = useState(false);
+  const [walletCreditUsd, setWalletCreditUsd] = useState<number>(0);
+  const [useWallet, setUseWallet] = useState<boolean>(false);
 
   const opcionesVariante = useMemo(() => {
     if (!producto) return [];
@@ -109,9 +110,6 @@ export default function CirculoJoinModal({
     setMiembroLocal(miembro);
     setConfirmandoSalida(false);
     setErrorMsg(null);
-    setSpidiSession(null);
-    setShowManualPay(false);
-    setManualRef('');
     setUnidades(miembro?.units_requested || 1);
 
     if (miembro?.selected_variant) {
@@ -121,7 +119,11 @@ export default function CirculoJoinModal({
     } else {
       setVarianteSeleccionada('Estándar');
     }
-  }, [producto?.id, grupo, miembro, opcionesVariante]);
+  }, [producto?.id, grupo?.id, miembro?.id, miembro?.status, miembro?.aura_fee_status, opcionesVariante]);
+
+  useEffect(() => {
+    setSpidiSession(null);
+  }, [producto?.id, grupo?.id]);
 
   useEffect(() => {
     if (!producto) return;
@@ -138,7 +140,7 @@ export default function CirculoJoinModal({
           setUsuarioId(user.id);
           const { data: perfil } = await supabase
             .from('profiles')
-            .select('full_name, phone')
+            .select('full_name, phone, wallet_credit_usd')
             .eq('id', user.id)
             .maybeSingle();
 
@@ -154,8 +156,13 @@ export default function CirculoJoinModal({
               user.user_metadata?.phone ||
               ''
           );
+          const creditVal = Number(perfil?.wallet_credit_usd || 0);
+          setWalletCreditUsd(creditVal);
+          setUseWallet(creditVal > 0);
         } else {
           setUsuarioId(null);
+          setWalletCreditUsd(0);
+          setUseWallet(false);
         }
       } catch {
         setUsuarioId(null);
@@ -174,10 +181,38 @@ export default function CirculoJoinModal({
 
   useEffect(() => {
     if (!producto || !spidiSession?.sessionId) return;
-    const interval = setInterval(() => {
-      checkSpidiRef.current();
-    }, 4000);
-    return () => clearInterval(interval);
+    const trigger = () => checkSpidiRef.current();
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') trigger();
+    };
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === 'aura_last_paid_session' && e.newValue) trigger();
+    };
+
+    let broadcastChan: BroadcastChannel | null = null;
+    try {
+      broadcastChan = new BroadcastChannel('aura_payment_channel');
+      broadcastChan.onmessage = (event) => {
+        if (event?.data?.type === 'PAYMENT_COMPLETED') trigger();
+      };
+    } catch {}
+
+    window.addEventListener('focus', trigger);
+    window.addEventListener('storage', handleStorage);
+    document.addEventListener('visibilitychange', handleVisibility);
+    const interval = setInterval(trigger, 4000);
+
+    return () => {
+      if (broadcastChan) {
+        try {
+          broadcastChan.close();
+        } catch {}
+      }
+      window.removeEventListener('focus', trigger);
+      window.removeEventListener('storage', handleStorage);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      clearInterval(interval);
+    };
   }, [producto, spidiSession?.sessionId]);
 
   if (!producto) return null;
@@ -319,7 +354,6 @@ export default function CirculoJoinModal({
     };
     setMiembroLocal(actualizado);
     setSpidiSession(null);
-    setShowManualPay(false);
 
     const totalFinal = Number((precioMayorista * miembroLocal.units_requested).toFixed(2));
     const reservaConfirmada: Reservation = {
@@ -366,17 +400,25 @@ export default function CirculoJoinModal({
     try {
       const res = await fetch('/api/spidi/checkout', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await getAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({
           reservationId: miembroLocal.reservation_id,
           pin: miembroLocal.pin_code,
           phase: 'aura_fee',
           productName: producto.name,
+          useWallet,
         }),
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
         throw new Error(data.error || 'No se pudo abrir la pasarela de pago.');
+      }
+      if (data.paidWithWalletOnly) {
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('aura_wallet_updated'));
+        }
+        marcarTarifaPagadaLocal(Number(data.walletAppliedUsd || tarifaAuraUsd));
+        return;
       }
       setSpidiSession({
         sessionId: data.sessionId,
@@ -395,9 +437,16 @@ export default function CirculoJoinModal({
     if (!spidiSession?.sessionId || spidiChecking) return;
     if (!silent) setSpidiChecking(true);
     try {
-      const res = await fetch(`/api/spidi/status?sessionId=${encodeURIComponent(spidiSession.sessionId)}`);
+      const headers = await getAuthHeaders();
+      const res = await fetch(
+        `/api/spidi/status?sessionId=${encodeURIComponent(spidiSession.sessionId)}`,
+        { headers, cache: 'no-store' }
+      );
       const data = await res.json();
       if (data?.isPaid) {
+        if (useWallet && typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('aura_wallet_updated'));
+        }
         marcarTarifaPagadaLocal(spidiSession.amountUsd || tarifaAuraUsd);
       } else if (!silent) {
         setErrorMsg('Aún no recibimos la confirmación del pago. Intenta de nuevo en unos segundos.');
@@ -411,40 +460,6 @@ export default function CirculoJoinModal({
 
   checkSpidiRef.current = () => {
     if (requierePagoAura) verificarEstadoSpidiCirculo(true);
-  };
-
-  const confirmarPagoManualCirculo = async () => {
-    if (!miembroLocal?.pin_code || manualSubmitting) return;
-    const cleanRef = manualRef.trim();
-    if (cleanRef.length < 4) {
-      setErrorMsg('Ingresa los últimos 4 a 8 dígitos de la referencia.');
-      return;
-    }
-    playTap();
-    setManualSubmitting(true);
-    setErrorMsg(null);
-    try {
-      const ahora = new Date().toISOString();
-      const query = supabase
-        .from('reservations')
-        .update({
-          aura_fee_status: 'paid',
-          aura_fee_reference: cleanRef,
-          aura_fee_verified_at: ahora,
-          status: 'confirmed',
-          current_step: 'OPTION_A_TICKET',
-          updated_at: ahora,
-        });
-      const { error } = miembroLocal.reservation_id
-        ? await query.eq('id', miembroLocal.reservation_id)
-        : await query.eq('pin_code', miembroLocal.pin_code);
-      if (error) throw error;
-      marcarTarifaPagadaLocal(tarifaAuraUsd);
-    } catch (err: any) {
-      setErrorMsg(err?.message || 'No se pudo registrar la referencia.');
-    } finally {
-      setManualSubmitting(false);
-    }
   };
 
   const manejarSalir = async () => {
@@ -565,6 +580,45 @@ export default function CirculoJoinModal({
                   La tienda recibe el 100% de su precio mayorista en caja. Paga el 3% de servicio a Aura para liberar tu QR y PIN de retiro.
                 </p>
 
+                {walletCreditUsd > 0 && !spidiSession && (
+                  <label
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 8,
+                      fontSize: '0.8rem',
+                      padding: '8px 10px',
+                      borderRadius: 10,
+                      background: 'rgba(16, 185, 129, 0.08)',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                      <input
+                        type="checkbox"
+                        checked={useWallet}
+                        disabled={spidiLoading}
+                        onChange={(e) => {
+                          playTap();
+                          setUseWallet(e.target.checked);
+                        }}
+                      />
+                      <Wallet size={14} />
+                      <span>
+                        Usar Billetera Aura (<strong>${walletCreditUsd.toFixed(2)}</strong>)
+                      </span>
+                    </span>
+                    {useWallet && (
+                      <strong style={{ color: '#059669' }}>
+                        {walletCreditUsd >= tarifaAuraUsd
+                          ? 'Cubre 100%'
+                          : `-$${Math.min(walletCreditUsd, Math.max(0, tarifaAuraUsd - 0.5)).toFixed(2)}`}
+                      </strong>
+                    )}
+                  </label>
+                )}
+
                 {spidiSession ? (
                   <div className="aura-mmodal-spidi-box">
                     {spidiSession.paymentQr && (
@@ -577,7 +631,6 @@ export default function CirculoJoinModal({
                     <a
                       href={spidiSession.paymentUrl}
                       target="_blank"
-                      rel="noopener noreferrer"
                       className="aura-mmodal-btn aura-mmodal-btn--whatsapp"
                     >
                       <ExternalLink size={15} />
@@ -611,57 +664,16 @@ export default function CirculoJoinModal({
                     )}
                     <span>
                       {spidiLoading
-                        ? 'Abriendo pasarela...'
-                        : `Pagar ${tarifaAuraUsd.toFixed(2)} USD con SPIDI`}
+                        ? 'Procesando pago...'
+                        : useWallet && walletCreditUsd >= tarifaAuraUsd
+                        ? `Desbloquear PIN con Billetera ($${tarifaAuraUsd.toFixed(2)})`
+                        : `Pagar $${(
+                            useWallet
+                              ? Math.max(0.5, tarifaAuraUsd - Math.min(walletCreditUsd, Math.max(0, tarifaAuraUsd - 0.5)))
+                              : tarifaAuraUsd
+                          ).toFixed(2)} USD con SPIDI`}
                     </span>
                   </button>
-                )}
-
-                <button
-                  type="button"
-                  onClick={() => setShowManualPay((v) => !v)}
-                  className="aura-mmodal-link-btn"
-                >
-                  {showManualPay ? 'Ocultar Pago Móvil manual' : 'Usar Pago Móvil manual'}
-                </button>
-
-                {showManualPay && (
-                  <div className="aura-mmodal-manual">
-                    <div className="aura-mmodal-pay__rows">
-                      <div className="aura-mmodal-pay__row">
-                        <span>Banco</span>
-                        <strong>0102 Banco de Venezuela</strong>
-                      </div>
-                      <div className="aura-mmodal-pay__row">
-                        <span>Teléfono Aura</span>
-                        <strong>{process.env.NEXT_PUBLIC_AURA_PAGOMOVIL_PHONE || '0414-0857379'}</strong>
-                      </div>
-                      <div className="aura-mmodal-pay__row">
-                        <span>Monto exacto</span>
-                        <strong>Bs. {tarifaAuraVes.toLocaleString('es-VE')}</strong>
-                      </div>
-                    </div>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      maxLength={12}
-                      placeholder="Referencia bancaria (últimos 4-8 dígitos)"
-                      value={manualRef}
-                      onChange={(e) => setManualRef(e.target.value.replace(/[^0-9]/g, ''))}
-                      className="aura-mmodal-input"
-                    />
-                    <button
-                      type="button"
-                      onClick={confirmarPagoManualCirculo}
-                      disabled={manualSubmitting || manualRef.trim().length < 4}
-                      className="aura-mmodal-btn aura-mmodal-btn--secondary"
-                    >
-                      <Smartphone size={14} />
-                      <span>
-                        {manualSubmitting ? 'Confirmando...' : 'Confirmar referencia y liberar PIN'}
-                      </span>
-                    </button>
-                  </div>
                 )}
               </div>
             </div>
@@ -701,25 +713,28 @@ export default function CirculoJoinModal({
                 </div>
               </div>
 
-              {whatsappTienda && (
-                <a
-                  href={`https://wa.me/${
-                    whatsappTienda.startsWith('58') ? whatsappTienda : `58${whatsappTienda}`
-                  }?text=${encodeURIComponent(
-                    `Hola ${nombreTienda}, nuestra Círculo en Aura completó la meta para "${producto.name}" (${miembroLocal.units_requested} uds${
-                      miembroLocal.selected_variant && miembroLocal.selected_variant !== 'Estándar'
-                        ? `, ${miembroLocal.selected_variant}`
-                        : ''
-                    }). Mi PIN es #${miembroLocal.pin_code}.`
-                  )}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="aura-mmodal-btn aura-mmodal-btn--whatsapp"
-                >
-                  <MessageCircle size={15} />
-                  <span>Avisar por WhatsApp</span>
-                </a>
-              )}
+              {(() => {
+                const waUrl = buildWhatsAppUrl(
+                  whatsappTienda,
+                  `Hola ${nombreTienda}, nuestro Círculo en Aura completó la meta para "${producto.name}" (${miembroLocal.units_requested} uds${
+                    miembroLocal.selected_variant && miembroLocal.selected_variant !== 'Estándar'
+                      ? `, ${miembroLocal.selected_variant}`
+                      : ''
+                  }). Mi PIN es #${miembroLocal.pin_code}.`
+                );
+                if (!waUrl) return null;
+                return (
+                  <a
+                    href={waUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="aura-mmodal-btn aura-mmodal-btn--whatsapp"
+                  >
+                    <MessageCircle size={15} />
+                    <span>Avisar por WhatsApp</span>
+                  </a>
+                );
+              })()}
 
               <button
                 type="button"
@@ -938,7 +953,9 @@ export default function CirculoJoinModal({
 
                   <div className="aura-mmodal-note">
                     <ShieldCheck size={14} className="aura-mmodal-icon--violet" />
-                    <span>Pagas $0 hoy · Liquidación en {nombreTienda} al completar {metaUnidades} uds.</span>
+                    <span>
+                      Pagas $0 hoy · Al completarse {metaUnidades} uds liberas tu PIN con tarifa Aura (3%, mín. $0.50) y pagas el mayorista en {nombreTienda}.
+                    </span>
                   </div>
 
                   <button

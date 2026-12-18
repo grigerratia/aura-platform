@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
-import { createClient } from '@/lib/server';
+import { getServerAuthUser } from '@/lib/serverAuth';
 import { createSpidiPartner } from '@/lib/spidi';
+import { isStoreVerified } from '@/lib/storeStatus';
 import { COOKIE_MASTER, verificarTokenSesion } from '@/lib/sessionToken';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -25,27 +26,25 @@ function cleanDigits(raw?: string | null): string {
 async function authorizeStoreAccess(
   req: NextRequest,
   storeOwnerId?: string | null
-): Promise<boolean> {
+): Promise<{ authorized: boolean; isMaster: boolean }> {
   const masterToken = req.cookies.get(COOKIE_MASTER)?.value;
   const masterSession = verificarTokenSesion<{ role: string }>(masterToken);
-  if (masterSession?.role === 'master') return true;
+  if (masterSession?.role === 'master') return { authorized: true, isMaster: true };
 
   try {
-    const supabase = await createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) return false;
-    if (storeOwnerId && storeOwnerId === user.id) return true;
+    const user = await getServerAuthUser(req);
+    if (!user) return { authorized: false, isMaster: false };
+    if (storeOwnerId && storeOwnerId === user.id) return { authorized: true, isMaster: false };
 
     const { data: profile } = await supabaseAdmin
       .from('profiles')
       .select('role')
       .eq('id', user.id)
       .maybeSingle();
-    return profile?.role === 'admin';
+    if (profile?.role === 'admin') return { authorized: true, isMaster: true };
+    return { authorized: false, isMaster: false };
   } catch {
-    return false;
+    return { authorized: false, isMaster: false };
   }
 }
 
@@ -72,9 +71,19 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Tienda no encontrada.' }, { status: 404 });
     }
 
-    const authorized = await authorizeStoreAccess(req, store.owner_id);
+    const { authorized, isMaster } = await authorizeStoreAccess(req, store.owner_id);
     if (!authorized) {
-      return NextResponse.json({ error: 'No autorizado para configurar SPIDI en esta tienda.' }, { status: 401 });
+      return NextResponse.json(
+        { error: 'No autorizado para configurar SPIDI en esta tienda.' },
+        { status: 401 }
+      );
+    }
+
+    if (!isMaster && !isStoreVerified(store)) {
+      return NextResponse.json(
+        { error: 'La tienda debe estar verificada por Aura antes de activar pagos SPIDI.' },
+        { status: 403 }
+      );
     }
 
     if (store.spidi_recipient_agreement_id && !body.forceRecreate) {
@@ -91,20 +100,38 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    const pm = (store.pago_movil && typeof store.pago_movil === 'object' ? store.pago_movil : {}) as Record<string, any>;
+    // Leer columna real pago_movil_info (con respaldo a pago_movil si existiera)
+    const rawPm = store.pago_movil_info || store.pago_movil;
+    const pm = (rawPm && typeof rawPm === 'object' ? rawPm : {}) as Record<string, any>;
+
+    // Obtener correo real del dueño en Supabase Auth en lugar de inventar @aura.com.ve
+    let ownerAuthEmail = '';
+    if (!body.contact_email && store.owner_id && UUID_RE.test(String(store.owner_id))) {
+      try {
+        const { data: ownerData } = await supabaseAdmin.auth.admin.getUserById(store.owner_id);
+        ownerAuthEmail = ownerData?.user?.email || '';
+      } catch {}
+    }
+
     const name = String(body.name || store.name || '').trim();
-    const identification = cleanIdentification(body.identification || store.rif || pm.id_doc);
-    const contactEmail = String(body.contact_email || store.email || `${store.slug || 'tienda'}@aura.com.ve`).trim();
-    const contactPhone = cleanDigits(body.contact_phone || store.whatsapp || store.owner_whatsapp || pm.phone);
+    const identification = cleanIdentification(
+      body.identification || store.rif || store.rif_or_id_number || pm.id_doc
+    );
+    const contactEmail = String(body.contact_email || ownerAuthEmail || '').trim();
+    const contactPhone = cleanDigits(
+      body.contact_phone || store.owner_whatsapp || store.whatsapp || pm.phone
+    );
     const bankCode = extractBankCode(body.bank_code || pm.bank);
-    const paymentTarget = cleanDigits(body.payment_phone_or_cnta || pm.phone || store.whatsapp || store.owner_whatsapp);
+    const paymentTarget = cleanDigits(
+      body.payment_phone_or_cnta || pm.phone || store.owner_whatsapp || store.whatsapp
+    );
     const userType: 'personal' | 'comercial' =
       body.user_type === 'personal' ? 'personal' : 'comercial';
 
     const missing: string[] = [];
     if (!name) missing.push('name');
     if (!identification) missing.push('identification (RIF/CI)');
-    if (!contactEmail) missing.push('contact_email');
+    if (!contactEmail || !contactEmail.includes('@')) missing.push('contact_email (correo real del titular)');
     if (!contactPhone) missing.push('contact_phone');
     if (!bankCode) missing.push('bank_code (ej. 0102)');
     if (!paymentTarget) missing.push('payment_phone_or_cnta');
@@ -140,7 +167,9 @@ export async function POST(req: NextRequest) {
 
     if (updateErr) {
       return NextResponse.json(
-        { error: `Partner creado en SPIDI (${p.split_recipient_agreement_id}), pero falló guardar en Supabase: ${updateErr.message}` },
+        {
+          error: `Partner creado en SPIDI (${p.split_recipient_agreement_id}), pero falló guardar en Supabase: ${updateErr.message}`,
+        },
         { status: 500 }
       );
     }
@@ -194,7 +223,7 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: 'Tienda no encontrada.' }, { status: 404 });
     }
 
-    const authorized = await authorizeStoreAccess(req, store.owner_id);
+    const { authorized } = await authorizeStoreAccess(req, store.owner_id);
     if (!authorized) {
       return NextResponse.json({ error: 'No autorizado.' }, { status: 401 });
     }
@@ -213,6 +242,9 @@ export async function PATCH(req: NextRequest) {
 
     return NextResponse.json({ success: true, storeId: store.id, recipientAgreementId });
   } catch (err: any) {
-    return NextResponse.json({ error: err.message || 'Error al vincular receptor.' }, { status: 500 });
+    return NextResponse.json(
+      { error: err.message || 'Error al vincular receptor.' },
+      { status: 500 }
+    );
   }
 }
