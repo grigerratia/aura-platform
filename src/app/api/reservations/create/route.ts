@@ -181,38 +181,63 @@ export async function POST(req: NextRequest) {
       profile?.phone || body?.customerPhone || user.phone || user.user_metadata?.phone || ''
     ).trim();
 
-    const insertPayload: Record<string, unknown> = {
+    const basePayload: Record<string, unknown> = {
       user_id: user.id,
       pin_code: pinCode,
       store_id: store.id,
       product_id: productId,
-      product_name: rawProd.name || 'Producto',
-      store_name: store.name,
-      image_url: rawProd.imageUrl || rawProd.image_url || null,
       customer_name: customerName,
       customer_phone: customerPhone,
       selected_size: selectedVariant,
       total_price: serverPriceUsd,
-      unlock_fee_usd: 0,
-      store_pay_balance_usd: serverPriceUsd,
       bcv_rate: bcvRate > 0 ? bcvRate : 1,
       status: mode === 'reserva_3h' ? 'confirmed' : 'AWAITING_UNLOCK_PAYMENT',
-      payment_method: mode === 'reserva_3h' ? 'en_tienda' : 'pago_movil',
-      payment_type: mode,
-      current_step: mode === 'reserva_3h' ? 'OPTION_A_TICKET' : 'OPTION_B_LAYAWAY',
       expires_at: expiresAt,
     };
 
-    const { data: created, error: insertErr } = await supabaseAdmin
+    const extendedPayload: Record<string, unknown> = {
+      ...basePayload,
+      product_name: rawProd.name || 'Producto',
+      image_url: rawProd.imageUrl || rawProd.image_url || null,
+      unlock_fee_usd: 0,
+      store_pay_balance_usd: serverPriceUsd,
+      payment_method: mode === 'reserva_3h' ? 'en_tienda' : 'pago_movil',
+      payment_type: mode,
+      current_step: mode === 'reserva_3h' ? 'OPTION_A_TICKET' : 'OPTION_B_LAYAWAY',
+    };
+
+    let created: Record<string, any> | null = null;
+    let insertErr: { message?: string } | null = null;
+
+    const firstTry = await supabaseAdmin
       .from('reservations')
-      .insert([insertPayload])
+      .insert([extendedPayload])
       .select('*')
       .single();
 
-    if (insertErr || !created) {
+    if (!firstTry.error && firstTry.data) {
+      created = firstTry.data;
+    } else {
+      console.warn(
+        '[Create Reservation] Fallback a basePayload:',
+        firstTry.error?.message || 'Error en insert extendido'
+      );
+      const fallbackTry = await supabaseAdmin
+        .from('reservations')
+        .insert([basePayload])
+        .select('*')
+        .single();
+      created = fallbackTry.data || null;
+      insertErr = fallbackTry.error || firstTry.error;
+    }
+
+    if (!created) {
       console.error('[Create Reservation] Error insertando reserva:', insertErr?.message);
       return NextResponse.json(
-        { error: 'No se pudo registrar la reserva. Intenta nuevamente.' },
+        {
+          error: 'No se pudo registrar la reserva. Intenta nuevamente.',
+          detail: insertErr?.message || undefined,
+        },
         { status: 500 }
       );
     }
@@ -223,6 +248,8 @@ export async function POST(req: NextRequest) {
         ...created,
         pin: created.pin_code,
         price_usd: serverPriceUsd,
+        store_name: store.name,
+        product_name: created.product_name || rawProd.name || 'Producto',
         store_whatsapp: store.owner_whatsapp || undefined,
         store_address: store.address || store.zone || undefined,
         product_image: created.image_url || rawProd.imageUrl || rawProd.image_url || undefined,

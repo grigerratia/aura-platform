@@ -39,7 +39,7 @@ export async function GET(req: NextRequest) {
     // Fallback seguro usando supabaseAdmin si lost_demand_logs aún está vacío
     const { data: resData } = await supabaseAdmin
       .from('reservations')
-      .select('id, store_id, store_name, product_id, product_name, selected_size, customer_phone, status, created_at')
+      .select('id, store_id, product_id, product_name, selected_size, customer_phone, status, created_at, stores(name)')
       .or('store_stock_status.eq.agotado,status.in.(rechazada,sin_stock)')
       .order('created_at', { ascending: false })
       .limit(300);
@@ -47,7 +47,7 @@ export async function GET(req: NextRequest) {
     const fallbackLogs = (resData || []).map((r: Record<string, any>) => ({
       id: r.id,
       store_id: r.store_id,
-      store_name: r.store_name || 'Tienda Afiliada',
+      store_name: r.stores?.name || 'Tienda Afiliada',
       product_id: r.product_id,
       product_name: r.product_name,
       category: 'Explorar',
