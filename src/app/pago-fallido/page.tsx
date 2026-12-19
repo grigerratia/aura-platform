@@ -3,6 +3,7 @@
 import React, { Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { XCircle, ArrowLeft, Loader2 } from 'lucide-react';
+import AuraLogo from '@/components/ui/AuraLogo';
 
 function PagoFallidoContent() {
   const router = useRouter();
@@ -12,6 +13,9 @@ function PagoFallidoContent() {
   return (
     <div className="aura-payres aura-light">
       <div className="aura-payres__card">
+        <div style={{ marginBottom: 4 }}>
+          <AuraLogo variant="horizontal" height={24} />
+        </div>
         <span className="aura-payres__icon aura-payres__icon--coral">
           <XCircle size={30} />
         </span>

@@ -1,13 +1,14 @@
 /* Aura Platform — Service Worker PWA (ligero y seguro con SPIDI/Supabase) */
-const CACHE_NAME = 'aura-pwa-v1';
+const CACHE_NAME = 'aura-pwa-v2';
 const OFFLINE_URL = '/offline';
 
 const PRECACHE_ASSETS = [
   OFFLINE_URL,
   '/icons/icon-192x192.png',
   '/icons/icon-512x512.png',
-  '/logo-n.png',
-  '/logo-h-192.png',
+  '/brand/logo-h.png',
+  '/brand/logo-mark.png',
+  '/brand/logo-n.png',
 ];
 
 self.addEventListener('install', (event) => {

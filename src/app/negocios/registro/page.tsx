@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import AuraLogo from '@/components/ui/AuraLogo';
 import {
   Store, Building2, MapPin, CreditCard, ShieldCheck,
   CheckCircle2, ArrowRight, ArrowLeft, Loader2, Sparkles,
@@ -382,16 +383,11 @@ export default function BusinessRegisterPage() {
       {/* HEADER DE AFILIACIÓN */}
       <header className="aura-breg-header">
         <div className="max-w-5xl mx-auto px-6 py-4 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-2 group">
-            <div className="w-9 h-9 rounded-2xl bg-gradient-to-tr from-[#399ee6] to-[#2fa89b] flex items-center justify-center text-white font-black text-lg shadow-md">
-              A
-            </div>
-            <div>
-              <span className="font-black tracking-tight text-[#2f3740] text-lg">AURA</span>
-              <span className="ml-1.5 text-[10px] font-bold text-[#1b7369] uppercase bg-[#e6f5f3] border border-[#2fa89b]/30 px-2 py-0.5 rounded-md text-[#1b7369]">
-                Business Cumaná
-              </span>
-            </div>
+          <Link href="/" className="flex items-center gap-2.5 group" aria-label="Aura">
+            <AuraLogo variant="horizontal" height={26} />
+            <span className="text-[10px] font-bold text-[#1b7369] uppercase bg-[#e6f5f3] border border-[#2fa89b]/30 px-2 py-0.5 rounded-md">
+              Business Cumaná
+            </span>
           </Link>
 
           <div className="flex items-center gap-3 text-xs">

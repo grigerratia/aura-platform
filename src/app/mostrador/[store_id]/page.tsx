@@ -4,6 +4,7 @@ import { getAuthHeaders } from '@/lib/clientAuth';
 import { useFeedback } from '@/components/ui/FeedbackProvider';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
+import AuraLogo from '@/components/ui/AuraLogo';
 import { supabase } from '@/lib/supabase';
 import { Reservation, Store } from '@/types';
 import { logLostDemand } from '@/lib/monetization';
@@ -546,6 +547,9 @@ export default function MostradorPage() {
     return (
       <div className="aura-pos-center">
         <div className="aura-pos-lock">
+          <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 4 }}>
+            <AuraLogo variant="horizontal" height={26} />
+          </div>
           <div className="aura-pos-lock__icon">
             <Lock size={24} />
           </div>
@@ -621,7 +625,12 @@ export default function MostradorPage() {
       <header className="aura-pos-header">
         <div className="aura-pos-header__top">
           <div className="aura-pos-brand">
-            <div className="aura-pos-brand__mark">A</div>
+            <div
+              className="aura-pos-brand__mark"
+              style={{ background: '#f7f6f2', border: '1px solid rgba(47,55,64,0.1)' }}
+            >
+              <AuraLogo variant="mark" height={20} />
+            </div>
             <div className="aura-pos-brand__info">
               <div className="aura-pos-brand__row">
                 <h1 className="aura-pos-brand__name">{store.name}</h1>

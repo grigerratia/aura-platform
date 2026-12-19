@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import AuraLogo from '@/components/ui/AuraLogo';
 import {
   User,
   Mail,
@@ -328,9 +329,8 @@ export default function CustomerRegisterPage() {
     <div className="aura-reg">
       <header className="aura-reg-header">
         <div className="aura-reg-header__inner">
-          <Link href="/" className="aura-reg-brand">
-            <span className="aura-reg-brand__mark">A</span>
-            <span className="aura-reg-brand__name">AURA</span>
+          <Link href="/" className="aura-reg-brand" aria-label="Aura">
+            <AuraLogo variant="horizontal" height={24} />
             <span className="aura-reg-brand__city">Cumaná</span>
           </Link>
 

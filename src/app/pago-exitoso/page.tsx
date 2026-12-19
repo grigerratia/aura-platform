@@ -4,6 +4,7 @@ import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react
 import { useSearchParams, useRouter } from 'next/navigation';
 import { CheckCircle2, ArrowRight, Loader2, RefreshCw, Clock, ExternalLink } from 'lucide-react';
 import { getAuthHeaders } from '@/lib/clientAuth';
+import AuraLogo from '@/components/ui/AuraLogo';
 
 type Phase = 'split_payment' | 'aura_fee' | 'store_payment';
 type VerifyState = 'checking' | 'paid' | 'pending';
@@ -135,6 +136,9 @@ function PagoExitosoContent() {
   return (
     <div className="aura-payres aura-light">
       <div className="aura-payres__card">
+        <div style={{ marginBottom: 4 }}>
+          <AuraLogo variant="horizontal" height={24} />
+        </div>
         {verifyState === 'paid' && (
           <>
             <span className="aura-payres__icon aura-payres__icon--ok">

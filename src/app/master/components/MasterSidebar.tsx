@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import AuraLogo from '@/components/ui/AuraLogo';
 import {
   LayoutDashboard,
   Receipt,
@@ -75,8 +76,11 @@ export default function MasterSidebar({
 
       <aside className={`aura-master-side ${isOpen ? 'aura-master-side--open' : ''}`}>
         <div className="aura-master-side__head">
-          <span className="aura-master-side__mark">
-            <Shield size={17} />
+          <span
+            className="aura-master-side__mark"
+            style={{ background: '#f7f6f2', border: '1px solid rgba(47,55,64,0.1)' }}
+          >
+            <AuraLogo variant="mark" height={19} />
           </span>
           <div>
             <h1 className="aura-master-side__title">Aura Master</h1>

@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowLeft, ShieldCheck, Trash2, Mail } from 'lucide-react';
 import { buildWhatsAppUrl } from '@/lib/currency';
+import AuraLogo from '@/components/ui/AuraLogo';
 
 export const metadata: Metadata = {
   title: 'Política de Privacidad · Aura',
@@ -43,13 +44,7 @@ export default function PrivacidadPage() {
             <ArrowLeft size={15} />
             <span>Volver a Aura</span>
           </Link>
-          <img
-            src="/logo-h-192.png"
-            alt="Aura"
-            width={78}
-            height={78}
-            style={{ objectFit: 'contain' }}
-          />
+          <AuraLogo variant="horizontal" height={28} />
         </div>
 
         <article

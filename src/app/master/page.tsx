@@ -1,6 +1,7 @@
 'use client';
 
 import { useFeedback } from '@/components/ui/FeedbackProvider';
+import AuraLogo from '@/components/ui/AuraLogo';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Lock,
@@ -249,8 +250,16 @@ export default function MasterDashboard() {
       <div className="aura-payres aura-light">
         <div className="aura-auth__card" style={{ width: '100%', maxWidth: 420 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            <span className="aura-master-side__mark" style={{ width: 42, height: 42 }}>
-              <Shield size={20} />
+            <span
+              className="aura-master-side__mark"
+              style={{
+                width: 42,
+                height: 42,
+                background: '#f7f6f2',
+                border: '1px solid rgba(47,55,64,0.1)',
+              }}
+            >
+              <AuraLogo variant="mark" height={22} />
             </span>
             <div>
               <h1 className="aura-auth__title" style={{ fontSize: '1.25rem' }}>

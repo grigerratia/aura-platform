@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useMemo, useRef } from 'react';
+import AuraLogo from '@/components/ui/AuraLogo';
 import Link from 'next/link';
 import { Product, Store } from '@/types';
 import GameProductCard from '../GameProductCard';
@@ -383,6 +384,7 @@ export default function ExplorarMode({
           <div className="aura-hero__desk">
             <div className="aura-hero__left">
               <div className="aura-hero__meta">
+                <AuraLogo variant="mark" height={15} />
                 <span>{selectedCity}</span>
                 {flashOffersCount > 0 && onOpenRebajas && (
                   <>

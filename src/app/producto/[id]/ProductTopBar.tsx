@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
+import AuraLogo from '@/components/ui/AuraLogo';
 
 interface Props {
   tasa: number;
@@ -30,9 +31,8 @@ export default function ProductTopBar({ tasa }: Props) {
             <ArrowLeft size={17} />
           </button>
 
-          <Link href="/" className="pdp-bar__brand">
-            <span className="pdp-bar__logo">A</span>
-            <span>AURA</span>
+          <Link href="/" className="pdp-bar__brand" aria-label="Aura">
+            <AuraLogo variant="horizontal" height={22} />
           </Link>
         </div>
 

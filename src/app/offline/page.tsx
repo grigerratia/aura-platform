@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { WifiOff, RefreshCw } from 'lucide-react';
+import AuraLogo from '@/components/ui/AuraLogo';
 
 export default function OfflinePage() {
   return (
@@ -31,13 +32,7 @@ export default function OfflinePage() {
           gap: '0.9rem',
         }}
       >
-        <img
-          src="/logo-h-192.png"
-          alt="Aura"
-          width={96}
-          height={96}
-          style={{ objectFit: 'contain' }}
-        />
+        <AuraLogo variant="horizontal" height={32} />
 
         <div
           style={{

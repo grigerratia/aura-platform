@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect } from 'react';
 import { motion } from 'framer-motion';
+import AuraLogo from '@/components/ui/AuraLogo';
 import { Compass, Zap, Users, Ticket } from 'lucide-react';
 import { useGameSound } from '@/hooks/useGameSound';
 import { GameMode } from './BottomDock';
@@ -51,10 +52,8 @@ export default function WelcomePortal({ onSelectMode }: Props) {
           transition={{ duration: isLeaving ? 0.2 : 0.45, ease: EASE }}
           className="aura-portal__head"
         >
-          <span className="aura-portal__mark">A</span>
-          <h1 className="aura-portal__title">
-            <span className="aura-portal__brand">Aura</span>
-          </h1>
+          <AuraLogo variant="vertical" height={86} />
+          <h1 className="sr-only">Aura</h1>
         </motion.div>
 
         <div className="aura-portal__grid">

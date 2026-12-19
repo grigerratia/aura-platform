@@ -23,6 +23,7 @@ import {
   Edit, Ticket
 } from 'lucide-react';
 import Link from 'next/link';
+import AuraLogo from '@/components/ui/AuraLogo';
 import EncargoMerchantWidget from '@/components/merchant/EncargoMerchantWidget';
 import QRCodeView from '@/components/QRCodeView';
 import ProductFormModal from '@/components/merchant/ProductFormModal';
@@ -1287,7 +1288,12 @@ export default function OwnerDashboard() {
       <aside className="aura-dash-side">
         <div className="aura-dash-side__head">
           <Link href="/" className="aura-dash-brand" title="Ir a portada">
-            <div className="aura-dash-brand__mark">A</div>
+            <div
+              className="aura-dash-brand__mark"
+              style={{ background: '#f7f6f2', border: '1px solid rgba(47,55,64,0.1)' }}
+            >
+              <AuraLogo variant="mark" height={20} />
+            </div>
             <div className="aura-dash-brand__text">
               <h2 className="aura-dash-brand__name">{store?.name || 'Mi Comercio'}</h2>
               <span className="aura-dash-brand__plan">Plan {planName}</span>

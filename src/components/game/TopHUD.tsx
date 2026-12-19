@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
+import AuraLogo from '@/components/ui/AuraLogo';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { purgeClientUserCache } from '@/lib/clientAuth';
@@ -318,9 +319,9 @@ export default function TopHUD({
               }}
               className="aura-hud__brand"
               title="Aura"
+              aria-label="Aura"
             >
-              <span className="aura-hud__mark">A</span>
-              <span className="aura-hud__wordmark">AURA</span>
+              <AuraLogo variant="horizontal" height={24} />
             </Link>
 
             <span className="aura-hud__sep" />

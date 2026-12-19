@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import AuraLogo from '@/components/ui/AuraLogo';
 import {
   Lock,
   Mail,
@@ -164,9 +165,8 @@ export default function OwnerLogin() {
     <div className="aura-auth aura-light">
       <header className="aura-page-header">
         <div className="aura-page-header__inner aura-page-header__inner--sm">
-          <Link href="/" className="aura-page-brand">
-            <span className="aura-page-brand__mark">A</span>
-            <span className="aura-page-brand__name">AURA</span>
+          <Link href="/" className="aura-page-brand" aria-label="Aura">
+            <AuraLogo variant="horizontal" height={24} />
             <span className="aura-page-brand__city">Comercios</span>
           </Link>
 
