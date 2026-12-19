@@ -10,7 +10,6 @@ import Link from 'next/link';
 import {
   User,
   MapPin,
-  Tag,
   ShieldCheck,
   LogOut,
   Save,
@@ -37,9 +36,6 @@ const CUMANA_ZONES = [
   'Otra Zona de Cumaná',
 ];
 
-const SHOE_SIZES = ['35', '36', '37', '38', '39', '40', '41', '42', '43', '44', '45'];
-const CLOTHING_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
-
 export default function ProfilePage() {
   const router = useRouter();
   const { confirm, toast } = useFeedback();
@@ -57,8 +53,6 @@ export default function ProfilePage() {
     phone_alt: '',
     zone: 'Centro de Cumaná',
     delivery_address: '',
-    shoe_size: '',
-    clothing_size: '',
     wallet_credit_usd: 0,
     trust_score: 0,
     is_vip: false,
@@ -106,8 +100,6 @@ export default function ProfilePage() {
           phone_alt: profileData?.phone_alt || meta.phone_alt || '',
           zone: profileData?.zone || meta.favorite_zone || 'Centro de Cumaná',
           delivery_address: profileData?.delivery_address || meta.delivery_address || '',
-          shoe_size: profileData?.shoe_size || meta.preferred_shoe_size || '',
-          clothing_size: profileData?.clothing_size || meta.preferred_clothing_size || '',
           wallet_credit_usd: profileData?.wallet_credit_usd ?? 0,
           trust_score: Number(profileData?.trust_score ?? 0),
           is_vip: profileData?.is_vip ?? false,
@@ -146,8 +138,6 @@ export default function ProfilePage() {
           phone_alt: cleanPhoneAlt,
           favorite_zone: profile.zone,
           delivery_address: profile.delivery_address.trim(),
-          preferred_shoe_size: profile.shoe_size,
-          preferred_clothing_size: profile.clothing_size,
         },
       });
 
@@ -159,8 +149,6 @@ export default function ProfilePage() {
         zone: profile.zone,
         delivery_address: profile.delivery_address.trim(),
         phone_alt: cleanPhoneAlt,
-        shoe_size: profile.shoe_size,
-        clothing_size: profile.clothing_size,
       });
 
       if (error) throw error;
@@ -370,74 +358,6 @@ export default function ProfilePage() {
             </div>
           </section>
 
-          <section className="aura-profile__section">
-            <div className="aura-profile__sec-head">
-              <h2 className="aura-profile__sec-title">
-                <Tag size={16} style={{ color: 'var(--aura-sky)' }} />
-                Tallas
-              </h2>
-              {(profile.shoe_size || profile.clothing_size) && (
-                <button
-                  type="button"
-                  onClick={() => setProfile({ ...profile, shoe_size: '', clothing_size: '' })}
-                  className="aura-link-btn"
-                  style={{ color: 'var(--aura-coral-ink)' }}
-                >
-                  Limpiar
-                </button>
-              )}
-            </div>
-
-            <div className="aura-field">
-              <label className="aura-field__label">
-                <span>Calzado</span>
-                {profile.shoe_size && (
-                  <strong style={{ color: 'var(--aura-aurora-ink)' }}>{profile.shoe_size}</strong>
-                )}
-              </label>
-              <div className="ui-mopts">
-                {SHOE_SIZES.map((sz) => (
-                  <button
-                    key={sz}
-                    type="button"
-                    onClick={() =>
-                      setProfile({ ...profile, shoe_size: profile.shoe_size === sz ? '' : sz })
-                    }
-                    className={`ui-mopt ${profile.shoe_size === sz ? 'ui-mopt--active' : ''}`}
-                  >
-                    {sz}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="aura-field">
-              <label className="aura-field__label">
-                <span>Ropa</span>
-                {profile.clothing_size && (
-                  <strong style={{ color: 'var(--aura-sky-ink)' }}>{profile.clothing_size}</strong>
-                )}
-              </label>
-              <div className="ui-mopts">
-                {CLOTHING_SIZES.map((sz) => (
-                  <button
-                    key={sz}
-                    type="button"
-                    onClick={() =>
-                      setProfile({
-                        ...profile,
-                        clothing_size: profile.clothing_size === sz ? '' : sz,
-                      })
-                    }
-                    className={`ui-mopt ${profile.clothing_size === sz ? 'ui-mopt--active' : ''}`}
-                  >
-                    {sz}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </section>
-
           <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
             <button
               type="submit"
@@ -481,7 +401,7 @@ export default function ProfilePage() {
               const ok = await confirm({
                 title: '¿Eliminar tu cuenta permanentemente?',
                 message:
-                  'Se borrarán tu perfil, tus tallas guardadas y tu acceso a Aura. Si tienes saldo o apartados activos, revísalos antes de continuar.',
+                  'Se borrarán tu perfil, tus preferencias y tu acceso a Aura. Si tienes saldo o apartados activos, revísalos antes de continuar.',
                 confirmText: 'Sí, eliminar mi cuenta',
                 cancelText: 'Cancelar',
                 danger: true,

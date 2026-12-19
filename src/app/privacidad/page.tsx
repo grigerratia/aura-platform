@@ -98,8 +98,7 @@ export default function PrivacidadPage() {
                 identidad (para validación en mostrador) y número de teléfono/WhatsApp.
               </li>
               <li>
-                <strong>Preferencias opcionales:</strong> zona de referencia, tallas y tiendas que
-                sigues.
+                <strong>Preferencias opcionales:</strong> zona de referencia y tiendas que sigues.
               </li>
               <li>
                 <strong>Ubicación aproximada (solo con tu permiso):</strong> usada únicamente en tu
