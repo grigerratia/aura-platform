@@ -1,5 +1,6 @@
 import { FeedbackProvider } from '@/components/ui/FeedbackProvider';
-import type { Metadata } from 'next';
+import PwaRegistrar from '@/components/pwa/PwaRegistrar';
+import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import '@/styles/tokens.css';
 import '@/styles/primitives.css';
@@ -9,9 +10,31 @@ import '@/styles/modals.css';
 import '@/styles/pages.css';
 import '@/styles/merchant.css';
 
+export const viewport: Viewport = {
+  themeColor: '#f7f6f2',
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+};
+
 export const metadata: Metadata = {
-  title: 'Aura',
-  description: 'Tu Centro Comercial online',
+  title: 'Aura — Tu Centro Comercial Local',
+  description:
+    'Descubre productos reales en vitrinas locales, aparta en 1 clic con precio claro y retira en tienda o paga protegido con SPIDI.',
+  applicationName: 'Aura',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'default',
+    title: 'Aura',
+  },
+  icons: {
+    icon: [
+      { url: '/favicon-32x32.png', sizes: '32x32', type: 'image/png' },
+      { url: '/favicon-16x16.png', sizes: '16x16', type: 'image/png' },
+    ],
+    shortcut: ['/favicon-32x32.png'],
+    apple: [{ url: '/apple-icon.png', sizes: '180x180', type: 'image/png' }],
+  },
 };
 
 export default function RootLayout({
@@ -30,7 +53,10 @@ export default function RootLayout({
         />
       </head>
       <body suppressHydrationWarning className="min-h-full flex flex-col">
-        <FeedbackProvider>{children}</FeedbackProvider>
+        <FeedbackProvider>
+          {children}
+          <PwaRegistrar />
+        </FeedbackProvider>
       </body>
     </html>
   );

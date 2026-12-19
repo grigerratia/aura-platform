@@ -17,6 +17,8 @@ const RESERVED_SLUGS = new Set([
   'checkout',
   'reservas',
   'circulos',
+  'privacidad',
+  'offline',
 ]);
 
 export async function POST(req: NextRequest) {

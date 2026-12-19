@@ -2,8 +2,9 @@
 
 import { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
-import { purgeClientUserCache } from '@/lib/clientAuth';
+import { getAuthHeaders, purgeClientUserCache } from '@/lib/clientAuth';
 import { resolveAuraLevel } from '@/lib/auraPoints';
+import { useFeedback } from '@/components/ui/FeedbackProvider';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -17,6 +18,7 @@ import {
   CheckCircle2,
   AlertCircle,
   Loader2,
+  Trash2,
 } from 'lucide-react';
 import Header from '@/components/Header';
 
@@ -40,8 +42,10 @@ const CLOTHING_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
 
 export default function ProfilePage() {
   const router = useRouter();
+  const { confirm, toast } = useFeedback();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -452,6 +456,75 @@ export default function ProfilePage() {
             </button>
           </div>
         </form>
+
+        <section
+          className="aura-profile__section"
+          style={{ marginTop: '1.5rem' }}
+        >
+          <div className="aura-profile__sec-head">
+            <h2 className="aura-profile__sec-title">
+              <ShieldCheck size={16} style={{ color: 'var(--aura-ink-muted)' }} />
+              Privacidad y cuenta
+            </h2>
+            <Link href="/privacidad" className="aura-link-btn">
+              Ver política de privacidad
+            </Link>
+          </div>
+          <p style={{ margin: '0 0 0.85rem', fontSize: '0.84rem', color: 'var(--aura-ink-muted)' }}>
+            Si deseas cerrar tu cuenta de forma permanente, eliminaremos tu perfil, preferencias y
+            credenciales de acceso. Esta acción no se puede deshacer.
+          </p>
+          <button
+            type="button"
+            disabled={deletingAccount}
+            onClick={async () => {
+              const ok = await confirm({
+                title: '¿Eliminar tu cuenta permanentemente?',
+                message:
+                  'Se borrarán tu perfil, tus tallas guardadas y tu acceso a Aura. Si tienes saldo o apartados activos, revísalos antes de continuar.',
+                confirmText: 'Sí, eliminar mi cuenta',
+                cancelText: 'Cancelar',
+                danger: true,
+              });
+              if (!ok) return;
+              setDeletingAccount(true);
+              setErrorMsg(null);
+              try {
+                const headers = await getAuthHeaders();
+                const res = await fetch('/api/account/delete', {
+                  method: 'DELETE',
+                  headers,
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || !data?.success) {
+                  throw new Error(data?.error || 'No se pudo eliminar la cuenta.');
+                }
+                await supabase.auth.signOut().catch(() => {});
+                purgeClientUserCache();
+                if (typeof window !== 'undefined') {
+                  window.dispatchEvent(new CustomEvent('aura_user_signed_out'));
+                }
+                toast.success('Tu cuenta ha sido eliminada.');
+                router.push('/');
+              } catch (err: any) {
+                setErrorMsg(err?.message || 'Error al eliminar tu cuenta.');
+              } finally {
+                setDeletingAccount(false);
+              }
+            }}
+            className="aura-link-btn"
+            style={{
+              color: 'var(--aura-coral-ink)',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              fontWeight: 700,
+            }}
+          >
+            {deletingAccount ? <Loader2 size={14} className="ui-spin" /> : <Trash2 size={14} />}
+            <span>{deletingAccount ? 'Eliminando cuenta...' : 'Eliminar mi cuenta'}</span>
+          </button>
+        </section>
       </main>
     </div>
   );

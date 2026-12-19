@@ -158,6 +158,8 @@ export default function BusinessRegisterPage() {
         'pago-exitoso',
         'pago-fallido',
         'admin',
+        'privacidad',
+        'offline',
       ]);
       if (!slugLimpio || slugLimpio.length < 3 || RESERVED_SLUGS.has(slugLimpio)) {
         throw new Error('Ese enlace público (slug) está reservado o es demasiado corto. Elige uno distinto.');
