@@ -10,6 +10,10 @@ import { purgeClientUserCache } from '@/lib/clientAuth';
 import { useEncargoStore } from '@/store/useEncargoStore';
 import { useReservations } from '@/store/useReservations';
 import { AURA_LEVELS, resolveAuraLevel } from '@/lib/auraPoints';
+import {
+  VENEZUELA_CITIES,
+  detectUserCityFromBrowser,
+} from '@/lib/venezuelaLocations';
 import { useGameSound } from '@/hooks/useGameSound';
 import {
   Shield,
@@ -17,6 +21,7 @@ import {
   Volume2,
   VolumeX,
   MapPin,
+  LocateFixed,
   ChevronDown,
   Check,
   X,
@@ -65,6 +70,7 @@ export default function TopHUD({
 
   const [showRankModal, setShowRankModal] = useState(false);
   const [showCityMenu, setShowCityMenu] = useState(false);
+  const [detectingCity, setDetectingCity] = useState(false);
   const [showUserDropdown, setShowUserDropdown] = useState(false);
 
   useEffect(() => {
@@ -353,24 +359,76 @@ export default function TopHUD({
                       exit={{ opacity: 0, y: 4, scale: 0.97 }}
                       transition={{ duration: 0.14 }}
                       className="aura-popover aura-popover--left"
+                      style={{ maxHeight: 320, overflowY: 'auto', minWidth: 215 }}
                     >
-                      {['Cumaná', 'Carúpano', 'Puerto La Cruz'].map((city) => (
+                      <button
+                        type="button"
+                        disabled={detectingCity}
+                        onClick={async () => {
+                          playTap();
+                          setDetectingCity(true);
+                          const detected = await detectUserCityFromBrowser();
+                          setDetectingCity(false);
+                          if (detected?.city) {
+                            onSelectCity?.(detected.city);
+                            setShowCityMenu(false);
+                          }
+                        }}
+                        className="aura-popover__opt"
+                        style={{
+                          borderBottom: '1px solid rgba(47,55,64,0.08)',
+                          marginBottom: 4,
+                          color: 'var(--aura-aurora-ink, #1b7369)',
+                          fontWeight: 700,
+                        }}
+                      >
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                          <LocateFixed size={13} />
+                          <span>{detectingCity ? 'Detectando...' : 'Usar mi ubicación'}</span>
+                        </span>
+                      </button>
+
+                      {VENEZUELA_CITIES.map((c) => (
                         <button
-                          key={city}
+                          key={c.name}
                           type="button"
                           onClick={() => {
                             playTap();
-                            onSelectCity?.(city);
+                            onSelectCity?.(c.name);
                             setShowCityMenu(false);
                           }}
                           className={`aura-popover__opt ${
-                            selectedCity === city ? 'aura-popover__opt--active' : ''
+                            selectedCity === c.name ? 'aura-popover__opt--active' : ''
                           }`}
                         >
-                          <span>{city}</span>
-                          {selectedCity === city && <Check size={13} />}
+                          <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', lineHeight: 1.2 }}>
+                            <span>{c.name}</span>
+                            <span style={{ fontSize: '0.68rem', color: 'var(--aura-ink-muted, #6c7682)', fontWeight: 500 }}>
+                              {c.state}
+                            </span>
+                          </span>
+                          {selectedCity === c.name && <Check size={13} />}
                         </button>
                       ))}
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playTap();
+                          onSelectCity?.('Todas');
+                          setShowCityMenu(false);
+                        }}
+                        className={`aura-popover__opt ${
+                          selectedCity === 'Todas' ? 'aura-popover__opt--active' : ''
+                        }`}
+                        style={{
+                          borderTop: '1px solid rgba(47,55,64,0.08)',
+                          marginTop: 4,
+                        }}
+                      >
+                        <span>Toda Venezuela</span>
+                        {selectedCity === 'Todas' && <Check size={13} />}
+                      </button>
                     </motion.div>
                   </>
                 )}

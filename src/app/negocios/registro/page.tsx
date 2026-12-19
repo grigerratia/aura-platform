@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import AuraLogo from '@/components/ui/AuraLogo';
 import {
-  Store, Building2, MapPin, CreditCard, ShieldCheck,
+  Store, Building2, MapPin, LocateFixed, CreditCard, ShieldCheck,
   CheckCircle2, ArrowRight, ArrowLeft, Loader2, Sparkles,
   Phone, Mail, Lock, User, Clock, Check, HelpCircle,
   Truck, AlertCircle
@@ -14,26 +14,19 @@ import {
 import { CategoryArchetype, StorePlanTier } from '@/types';
 import { AURA_OFFICIAL_CATEGORIES } from '@/lib/categories';
 import { getStoreCoordinates } from '@/lib/geoDistance';
-
-// Opciones de zonas reales en Cumaná
-const CUMANA_ZONES = [
-  'Centro de Cumaná',
-  'Av. Bermúdez',
-  'C.C. Cumaná Plaza',
-  'C.C. Marina Plaza',
-  'Av. Perimetral',
-  'Av. Gran Mariscal',
-  'Av. Cancamure',
-  'Tres Picos',
-  'El Salado / San Juan',
-  'Zona Industrial',
-  'Otra Zona de Cumaná'
-];
+import {
+  DEFAULT_CITY,
+  VENEZUELA_CITIES,
+  detectUserCityFromBrowser,
+  getZonesForCity,
+} from '@/lib/venezuelaLocations';
 
 export default function BusinessRegisterPage() {
   const router = useRouter();
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [loading, setLoading] = useState(false);
+  const [detectingCity, setDetectingCity] = useState(false);
+  const [detectedCoords, setDetectedCoords] = useState<{ latitude: number; longitude: number } | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successPendingConfirm, setSuccessPendingConfirm] = useState(false);
   const [currentUser, setCurrentUser] = useState<any>(null);
@@ -51,7 +44,8 @@ export default function BusinessRegisterPage() {
     description: '',
 
     // Paso 2: Ubicación
-    zone: 'Centro de Cumaná',
+    city: DEFAULT_CITY,
+    zone: getZonesForCity(DEFAULT_CITY)[0],
     address: '',
     reference_point: '',
     schedule: 'Lunes a Sábado de 8:30 AM a 5:30 PM',
@@ -89,6 +83,21 @@ export default function BusinessRegisterPage() {
         }));
       }
     });
+
+    let active = true;
+    detectUserCityFromBrowser().then((detected) => {
+      if (!active || !detected?.city) return;
+      const zones = getZonesForCity(detected.city);
+      setDetectedCoords({ latitude: detected.latitude, longitude: detected.longitude });
+      setFormData((prev) => ({
+        ...prev,
+        city: detected.city,
+        zone: zones[0] || prev.zone,
+      }));
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   // Generar slug automático al tipear el nombre
@@ -241,10 +250,16 @@ export default function BusinessRegisterPage() {
 
       const descripcionTienda =
         formData.description.trim() ||
-        `Vitrina comercial de ${formData.store_name.trim()} en ${formData.zone}.`;
+        `Vitrina comercial de ${formData.store_name.trim()} en ${formData.zone}, ${formData.city}.`;
 
       const pinMostradorInicial = String(Math.floor(1000 + Math.random() * 9000));
-      const coords = getStoreCoordinates({ zone: formData.zone, name: formData.store_name });
+      const coords =
+        detectedCoords ||
+        getStoreCoordinates({
+          city: formData.city,
+          zone: formData.zone,
+          name: formData.store_name,
+        });
 
       const storePayload = {
         name: formData.store_name.trim(),
@@ -253,6 +268,7 @@ export default function BusinessRegisterPage() {
         owner_whatsapp: cleanPhone || null,
         description: descripcionTienda,
         category: formData.category_name,
+        city: formData.city,
         zone: formData.zone,
         address: formData.address.trim(),
         reference_point: formData.reference_point.trim() || null,
@@ -287,7 +303,9 @@ export default function BusinessRegisterPage() {
           owner_id: userId,
           owner_whatsapp: cleanPhone || null,
           description: descripcionTienda,
-          category: formData.category_name
+          category: formData.category_name,
+          city: formData.city,
+          zone: formData.zone,
         };
 
         const retryResult = await supabase
@@ -386,7 +404,7 @@ export default function BusinessRegisterPage() {
           <Link href="/" className="flex items-center gap-2.5 group" aria-label="Aura">
             <AuraLogo variant="horizontal" height={26} />
             <span className="text-[10px] font-bold text-[#1b7369] uppercase bg-[#e6f5f3] border border-[#2fa89b]/30 px-2 py-0.5 rounded-md">
-              Business Cumaná
+              Business Venezuela
             </span>
           </Link>
 
@@ -612,52 +630,106 @@ export default function BusinessRegisterPage() {
               </div>
             )}
 
-            {/* PASO 2: UBICACIÓN Y HORARIOS (CUMANÁ) */}
+            {/* PASO 2: UBICACIÓN Y HORARIOS */}
             {step === 2 && (
               <div className="space-y-6 animate-in fade-in duration-200">
-                <div className="border-b border-[#2f3740]/12 pb-4">
-                  <h2 className="text-xl font-black text-[#2f3740] flex items-center gap-2">
-                    <MapPin className="text-[#1b7369]" size={22} />
-                    Paso 2: Ubicación Física en Cumaná
-                  </h2>
-                  <p className="text-xs text-[#6c7682] mt-1">
-                    Los compradores de Aura van a retirar directamente en tu local. Indícales cómo llegar.
-                  </p>
+                <div className="border-b border-[#2f3740]/12 pb-4 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-xl font-black text-[#2f3740] flex items-center gap-2">
+                      <MapPin className="text-[#1b7369]" size={22} />
+                      Paso 2: Ubicación Física de tu Tienda
+                    </h2>
+                    <p className="text-xs text-[#6c7682] mt-1">
+                      Los compradores de Aura van a retirar directamente en tu local. Indícales tu ciudad y zona.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={detectingCity}
+                    onClick={async () => {
+                      setDetectingCity(true);
+                      const detected = await detectUserCityFromBrowser();
+                      setDetectingCity(false);
+                      if (detected?.city) {
+                        const zones = getZonesForCity(detected.city);
+                        setDetectedCoords({
+                          latitude: detected.latitude,
+                          longitude: detected.longitude,
+                        });
+                        setFormData((prev) => ({
+                          ...prev,
+                          city: detected.city,
+                          zone: zones[0] || prev.zone,
+                        }));
+                      }
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#e6f5f3] border border-[#2fa89b]/30 text-[#1b7369] text-xs font-bold hover:bg-[#d8efec] transition"
+                  >
+                    <LocateFixed size={13} />
+                    <span>{detectingCity ? 'Detectando...' : 'Usar mi ubicación'}</span>
+                  </button>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {/* Selector de Ciudad */}
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold uppercase tracking-wider text-[#6c7682]">
+                      Ciudad *
+                    </label>
+                    <select
+                      value={formData.city}
+                      onChange={(e) => {
+                        const nextCity = e.target.value;
+                        const nextZones = getZonesForCity(nextCity);
+                        setDetectedCoords(null);
+                        setFormData({
+                          ...formData,
+                          city: nextCity,
+                          zone: nextZones[0] || '',
+                        });
+                      }}
+                      className="w-full p-3.5 bg-[#f7f6f2] border border-[#2f3740]/12 rounded-xl text-[#2f3740] text-sm font-bold outline-none focus:ring-2 focus:ring-teal-500"
+                    >
+                      {VENEZUELA_CITIES.map((c) => (
+                        <option key={c.name} value={c.name}>
+                          {c.name} ({c.state})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
                   {/* Selector de Zonas */}
                   <div className="space-y-1.5">
                     <label className="text-xs font-bold uppercase tracking-wider text-[#6c7682]">
-                      Zona o Sector Comercial *
+                      Zona o Sector Comercial en {formData.city} *
                     </label>
                     <select
                       value={formData.zone}
                       onChange={(e) => setFormData({ ...formData, zone: e.target.value })}
                       className="w-full p-3.5 bg-[#f7f6f2] border border-[#2f3740]/12 rounded-xl text-[#2f3740] text-sm font-bold outline-none focus:ring-2 focus:ring-teal-500"
                     >
-                      {CUMANA_ZONES.map((z) => (
+                      {getZonesForCity(formData.city).map((z) => (
                         <option key={z} value={z}>{z}</option>
                       ))}
                     </select>
                   </div>
+                </div>
 
-                  {/* Horario de Atención */}
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold uppercase tracking-wider text-[#6c7682]">
-                      Horario de Atención en Tienda *
-                    </label>
-                    <div className="relative">
-                      <Clock size={16} className="absolute left-3.5 top-4 text-[#6c7682]" />
-                      <input
-                        type="text"
-                        required
-                        placeholder="Ej: Lunes a Sábado de 8:30 AM a 5:30 PM"
-                        value={formData.schedule}
-                        onChange={(e) => setFormData({ ...formData, schedule: e.target.value })}
-                        className="w-full pl-10 p-3.5 bg-[#f7f6f2] border border-[#2f3740]/12 rounded-xl text-[#2f3740] text-sm font-medium outline-none focus:ring-2 focus:ring-teal-500"
-                      />
-                    </div>
+                {/* Horario de Atención */}
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold uppercase tracking-wider text-[#6c7682]">
+                    Horario de Atención en Tienda *
+                  </label>
+                  <div className="relative">
+                    <Clock size={16} className="absolute left-3.5 top-4 text-[#6c7682]" />
+                    <input
+                      type="text"
+                      required
+                      placeholder="Ej: Lunes a Sábado de 8:30 AM a 5:30 PM"
+                      value={formData.schedule}
+                      onChange={(e) => setFormData({ ...formData, schedule: e.target.value })}
+                      className="w-full pl-10 p-3.5 bg-[#f7f6f2] border border-[#2f3740]/12 rounded-xl text-[#2f3740] text-sm font-medium outline-none focus:ring-2 focus:ring-teal-500"
+                    />
                   </div>
                 </div>
 

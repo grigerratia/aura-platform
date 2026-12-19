@@ -6,11 +6,18 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import AuraLogo from '@/components/ui/AuraLogo';
 import {
+  DEFAULT_CITY,
+  VENEZUELA_CITIES,
+  detectUserCityFromBrowser,
+  getZonesForCity,
+} from '@/lib/venezuelaLocations';
+import {
   User,
   Mail,
   Lock,
   Phone,
   MapPin,
+  LocateFixed,
   ArrowRight,
   ArrowLeft,
   CheckCircle2,
@@ -29,22 +36,6 @@ import {
   Armchair,
 } from 'lucide-react';
 import './registro.css';
-
-const CUMANA_ZONES = [
-  'Centro de Cumaná',
-  'Av. Bermúdez',
-  'C.C. Cumaná Plaza',
-  'C.C. Marina Plaza',
-  'C.C. Hyper Galerías',
-  'Av. Perimetral',
-  'Av. Gran Mariscal',
-  'Av. Cancamure',
-  'Tres Picos',
-  'Los Chaimas / Cantarrana',
-  'El Salado / San Juan',
-  'Zona Industrial / El Peñón',
-  'Otra zona de Cumaná',
-];
 
 const AVAILABLE_CATEGORIES = [
   { id: 'comida', label: 'Comida', icon: Utensils },
@@ -66,6 +57,7 @@ export default function CustomerRegisterPage() {
   const [successRegistration, setSuccessRegistration] = useState(false);
   const [needsEmailConfirm, setNeedsEmailConfirm] = useState(false);
   const [canSubmitStep3, setCanSubmitStep3] = useState(false);
+  const [detectingCity, setDetectingCity] = useState(false);
 
   const [formData, setFormData] = useState({
     full_name: '',
@@ -75,10 +67,25 @@ export default function CustomerRegisterPage() {
     password: '',
     phone: '',
     phone_alt: '',
+    city: DEFAULT_CITY,
     favorite_zone: '',
     delivery_address: '',
     preferred_categories: ['comida', 'tecnologia', 'moda'] as string[],
   });
+
+  // Autodetectar ciudad por ubicación GPS silenciosamente al abrir el registro
+  useEffect(() => {
+    let active = true;
+    detectUserCityFromBrowser().then((detected) => {
+      if (!active || !detected?.city) return;
+      setFormData((prev) =>
+        prev.favorite_zone ? prev : { ...prev, city: detected.city }
+      );
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (step === 3) {
@@ -244,6 +251,7 @@ export default function CustomerRegisterPage() {
             phone: cleanPhone,
             phone_alt: cleanPhoneAlt,
             role: 'customer',
+            city: formData.city,
             zone: formData.favorite_zone,
             favorite_zone: formData.favorite_zone,
             delivery_address: formData.delivery_address.trim(),
@@ -595,10 +603,58 @@ export default function CustomerRegisterPage() {
 
               {step === 3 && (
                 <div className="aura-reg-step">
-                  <h2 className="aura-reg-step__title">Ubicación e intereses</h2>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                    <h2 className="aura-reg-step__title" style={{ margin: 0 }}>Ubicación e intereses</h2>
+                    <button
+                      type="button"
+                      disabled={detectingCity}
+                      onClick={async () => {
+                        setDetectingCity(true);
+                        const detected = await detectUserCityFromBrowser();
+                        setDetectingCity(false);
+                        if (detected?.city) {
+                          setFormData((prev) => ({
+                            ...prev,
+                            city: detected.city,
+                            favorite_zone: '',
+                          }));
+                        }
+                      }}
+                      className="aura-reg-text-link"
+                      style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: '0.78rem' }}
+                    >
+                      <LocateFixed size={13} />
+                      <span>{detectingCity ? 'Detectando...' : 'Detectar ciudad'}</span>
+                    </button>
+                  </div>
 
                   <div className="aura-reg-field">
-                    <label className="aura-reg-label">Zona habitual en Cumaná</label>
+                    <label className="aura-reg-label">Ciudad en Venezuela</label>
+                    <div className="aura-reg-input-wrap">
+                      <MapPin size={16} className="aura-reg-input-icon" />
+                      <select
+                        value={formData.city}
+                        onChange={(e) => {
+                          setFormData({
+                            ...formData,
+                            city: e.target.value,
+                            favorite_zone: '',
+                          });
+                          setErrorMsg(null);
+                        }}
+                        className="aura-reg-select aura-reg-select--icon"
+                      >
+                        {VENEZUELA_CITIES.map((c) => (
+                          <option key={c.name} value={c.name}>
+                            {c.name} ({c.state})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="aura-reg-field">
+                    <label className="aura-reg-label">Zona habitual en {formData.city}</label>
                     <div className="aura-reg-input-wrap">
                       <MapPin size={16} className="aura-reg-input-icon" />
                       <select
@@ -610,7 +666,7 @@ export default function CustomerRegisterPage() {
                         className="aura-reg-select aura-reg-select--icon"
                       >
                         <option value="">Selecciona una zona</option>
-                        {CUMANA_ZONES.map((zone) => (
+                        {getZonesForCity(formData.city).map((zone) => (
                           <option key={zone} value={zone}>
                             {zone}
                           </option>
@@ -715,7 +771,7 @@ export default function CustomerRegisterPage() {
         )}
       </main>
 
-      <footer className="aura-reg-footer">Aura · Cumaná, Sucre</footer>
+      <footer className="aura-reg-footer">Aura · Venezuela</footer>
     </div>
   );
 }

@@ -16,6 +16,13 @@ import {
   storeMatchesCity,
 } from '@/lib/flashDeals';
 import { buildWhatsAppUrl } from '@/lib/currency';
+import {
+  VENEZUELA_CITIES,
+  detectNearestVenezuelaCity,
+  getZonesForCity,
+  inferCityFromZone,
+  normalizeLegacyZone,
+} from '@/lib/venezuelaLocations';
 
 test('sessionToken signs, verifies, rejects tampered and expired tokens', () => {
   const token = crearTokenSesion({ role: 'master', actor: 'hq' }, 60);
@@ -102,4 +109,21 @@ test('buildWhatsAppUrl returns null for empty/invalid phones and valid URL for V
     buildWhatsAppUrl('0412-555-1234', 'Hola Aura'),
     'https://wa.me/584125551234?text=Hola%20Aura'
   );
+});
+
+test('venezuelaLocations includes Cumana first with C.C. Hiper Galerias and matches GPS cities accurately', () => {
+  assert.equal(VENEZUELA_CITIES[0].name, 'Cumaná');
+  const cumanaZones = getZonesForCity('Cumaná');
+  assert.ok(cumanaZones.includes('C.C. Hiper Galerías'));
+  assert.ok(cumanaZones.includes('La Llanada'));
+  assert.equal(normalizeLegacyZone('C.C. Hyper Galerías'), 'C.C. Hiper Galerías');
+
+  assert.equal(inferCityFromZone('Las Mercedes'), 'Caracas');
+  assert.equal(inferCityFromZone('C.C. Sambil Valencia'), 'Valencia');
+  assert.equal(inferCityFromZone('C.C. Hiper Galerías'), 'Cumaná');
+
+  assert.equal(detectNearestVenezuelaCity(10.4539, -64.1826)?.city, 'Cumaná');
+  assert.equal(detectNearestVenezuelaCity(10.491, -66.85)?.city, 'Caracas');
+  assert.equal(detectNearestVenezuelaCity(10.65, -71.64)?.city, 'Maracaibo');
+  assert.equal(detectNearestVenezuelaCity(40.4168, -3.7038), null); // Madrid -> fuera de rango
 });

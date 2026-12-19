@@ -4,12 +4,21 @@ import { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
 import { getAuthHeaders, purgeClientUserCache } from '@/lib/clientAuth';
 import { resolveAuraLevel } from '@/lib/auraPoints';
+import {
+  DEFAULT_CITY,
+  VENEZUELA_CITIES,
+  detectUserCityFromBrowser,
+  getZonesForCity,
+  inferCityFromZone,
+  normalizeLegacyZone,
+} from '@/lib/venezuelaLocations';
 import { useFeedback } from '@/components/ui/FeedbackProvider';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
   User,
   MapPin,
+  LocateFixed,
   ShieldCheck,
   LogOut,
   Save,
@@ -21,26 +30,12 @@ import {
 } from 'lucide-react';
 import Header from '@/components/Header';
 
-const CUMANA_ZONES = [
-  'Centro de Cumaná',
-  'Av. Bermúdez',
-  'C.C. Cumaná Plaza',
-  'C.C. Marina Plaza',
-  'Av. Perimetral',
-  'Av. Gran Mariscal',
-  'Av. Cancamure',
-  'Tres Picos',
-  'Los Chaimas / Cantarrana',
-  'El Salado / San Juan',
-  'Zona Industrial / El Peñón',
-  'Otra Zona de Cumaná',
-];
-
 export default function ProfilePage() {
   const router = useRouter();
   const { confirm, toast } = useFeedback();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [detectingCity, setDetectingCity] = useState(false);
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -51,6 +46,7 @@ export default function ProfilePage() {
     id_doc: '',
     phone: '',
     phone_alt: '',
+    city: DEFAULT_CITY,
     zone: 'Centro de Cumaná',
     delivery_address: '',
     wallet_credit_usd: 0,
@@ -92,13 +88,17 @@ export default function ProfilePage() {
         if (!isMounted) return;
 
         const meta = activeUser.user_metadata || {};
+        const savedZone = normalizeLegacyZone(profileData?.zone || meta.favorite_zone || '');
+        const resolvedCity = meta.city || inferCityFromZone(savedZone) || DEFAULT_CITY;
+        const cityZones = getZonesForCity(resolvedCity);
 
         setProfile({
           full_name: profileData?.full_name || meta.full_name || '',
           id_doc: profileData?.id_doc || meta.id_doc || '',
           phone: profileData?.phone || meta.phone || '',
           phone_alt: profileData?.phone_alt || meta.phone_alt || '',
-          zone: profileData?.zone || meta.favorite_zone || 'Centro de Cumaná',
+          city: resolvedCity,
+          zone: savedZone || cityZones[0] || 'Centro de Cumaná',
           delivery_address: profileData?.delivery_address || meta.delivery_address || '',
           wallet_credit_usd: profileData?.wallet_credit_usd ?? 0,
           trust_score: Number(profileData?.trust_score ?? 0),
@@ -136,6 +136,7 @@ export default function ProfilePage() {
           id_doc: profile.id_doc.trim(),
           phone: cleanPhone,
           phone_alt: cleanPhoneAlt,
+          city: profile.city,
           favorite_zone: profile.zone,
           delivery_address: profile.delivery_address.trim(),
         },
@@ -327,29 +328,84 @@ export default function ProfilePage() {
                 <MapPin size={16} style={{ color: 'var(--aura-aurora)' }} />
                 Ubicación
               </h2>
+              <button
+                type="button"
+                disabled={detectingCity}
+                onClick={async () => {
+                  setDetectingCity(true);
+                  const detected = await detectUserCityFromBrowser();
+                  setDetectingCity(false);
+                  if (detected?.city) {
+                    const zones = getZonesForCity(detected.city);
+                    setProfile((prev) => ({
+                      ...prev,
+                      city: detected.city,
+                      zone: zones[0] || prev.zone,
+                    }));
+                    toast.success(`Ciudad detectada: ${detected.city}`);
+                  } else {
+                    toast.info('No pudimos detectar tu ubicación. Elige tu ciudad manualmente.');
+                  }
+                }}
+                className="aura-link-btn"
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
+              >
+                <LocateFixed size={13} />
+                <span>{detectingCity ? 'Detectando...' : 'Detectar ciudad'}</span>
+              </button>
             </div>
 
             <div className="aura-profile__grid">
               <div className="aura-field">
-                <label className="aura-field__label">Zona</label>
+                <label className="aura-field__label">Ciudad</label>
                 <select
-                  value={profile.zone}
-                  onChange={(e) => setProfile({ ...profile, zone: e.target.value })}
+                  value={profile.city}
+                  onChange={(e) => {
+                    const nextCity = e.target.value;
+                    const nextZones = getZonesForCity(nextCity);
+                    setProfile({
+                      ...profile,
+                      city: nextCity,
+                      zone: nextZones[0] || '',
+                    });
+                  }}
                   className="ui-select"
                 >
-                  {CUMANA_ZONES.map((zone) => (
-                    <option key={zone} value={zone}>
-                      {zone}
+                  {VENEZUELA_CITIES.map((c) => (
+                    <option key={c.name} value={c.name}>
+                      {c.name} ({c.state})
                     </option>
                   ))}
                 </select>
               </div>
 
               <div className="aura-field">
+                <label className="aura-field__label">Zona / Sector</label>
+                <select
+                  value={profile.zone}
+                  onChange={(e) => setProfile({ ...profile, zone: e.target.value })}
+                  className="ui-select"
+                >
+                  {(() => {
+                    const baseZones = getZonesForCity(profile.city);
+                    const zoneList =
+                      profile.zone && !baseZones.includes(profile.zone)
+                        ? [profile.zone, ...baseZones]
+                        : baseZones;
+                    return zoneList.map((zone) => (
+                      <option key={zone} value={zone}>
+                        {zone}
+                      </option>
+                    ));
+                  })()}
+                </select>
+              </div>
+
+              <div className="aura-field aura-profile__grid-full">
                 <label className="aura-field__label">Dirección de referencia</label>
                 <input
                   type="text"
-                  placeholder="Av. Gran Mariscal, Edif. Sucre"
+                  placeholder="Ej. Av. Gran Mariscal, Edif. Sucre"
                   value={profile.delivery_address}
                   onChange={(e) => setProfile({ ...profile, delivery_address: e.target.value })}
                   className="ui-input"

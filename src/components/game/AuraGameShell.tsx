@@ -3,6 +3,12 @@ import { recordProductView } from '@/lib/tasteEngine';
 
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { storeMatchesCity } from '@/lib/flashDeals';
+import {
+  DEFAULT_CITY,
+  SELECTED_CITY_STORAGE_KEY,
+  VENEZUELA_CITY_NAMES,
+  detectUserCityFromBrowser,
+} from '@/lib/venezuelaLocations';
 import { Product, Store, Reservation } from '@/types';
 import TopHUD from './TopHUD';
 import BottomDock, { GameMode } from './BottomDock';
@@ -186,8 +192,37 @@ export default function AuraGameShell({
   // Saldo a favor (USD)
   const [walletCredit, setWalletCredit] = useState(0.0);
 
-  // Ciudad seleccionada
-  const [selectedCity, setSelectedCity] = useState('Cumaná');
+  // Ciudad seleccionada (Cumaná por defecto; autodetecta por GPS si no hay preferencia guardada)
+  const [selectedCity, setSelectedCity] = useState(DEFAULT_CITY);
+
+  const handleSelectCity = useCallback((city: string) => {
+    setSelectedCity(city);
+    try {
+      localStorage.setItem(SELECTED_CITY_STORAGE_KEY, city);
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    let saved: string | null = null;
+    try {
+      saved = localStorage.getItem(SELECTED_CITY_STORAGE_KEY);
+    } catch {}
+
+    if (saved && (saved === 'Todas' || VENEZUELA_CITY_NAMES.includes(saved))) {
+      setSelectedCity(saved);
+      return;
+    }
+
+    detectUserCityFromBrowser().then((detected) => {
+      if (!active || !detected?.city) return;
+      setSelectedCity(detected.city);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Filtrado por ciudad/área activa para escalar a múltiples ciudades sin mezclar catálogos
   const cityStores = useMemo(
@@ -483,7 +518,7 @@ export default function AuraGameShell({
         onOpenWallet={() => setIsWalletOpen(true)}
         walletCreditUSD={walletCredit}
         selectedCity={selectedCity}
-        onSelectCity={setSelectedCity}
+        onSelectCity={handleSelectCity}
         tasa={initialTasa}
         onGoHome={() => navigateMode('explorar')}
       />

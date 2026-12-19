@@ -1,3 +1,5 @@
+import { getCitySpec } from '@/lib/venezuelaLocations';
+
 export interface GeoPoint {
   latitude: number;
   longitude: number;
@@ -16,6 +18,9 @@ export const CUMANA_ZONES: Record<string, GeoPoint> = {
   centro: { latitude: 10.4539, longitude: -64.1826 },
   bermudez: { latitude: 10.4512, longitude: -64.1754 },
   gran_mariscal: { latitude: 10.4435, longitude: -64.168 },
+  hiper_galerias: { latitude: 10.4455, longitude: -64.1715 },
+  hyper_galerias: { latitude: 10.4455, longitude: -64.1715 },
+  la_llanada: { latitude: 10.4328, longitude: -64.1912 },
   los_chaimas: { latitude: 10.448, longitude: -64.185 },
   san_juan: { latitude: 10.461, longitude: -64.195 },
   el_penon: { latitude: 10.441, longitude: -64.148 },
@@ -59,6 +64,7 @@ export function formatDistance(distanceKm: number): string {
 export function getStoreCoordinates(store?: {
   latitude?: number;
   longitude?: number;
+  city?: string;
   zone?: string;
   name?: string;
 }): GeoPoint {
@@ -66,21 +72,26 @@ export function getStoreCoordinates(store?: {
     return { latitude: Number(store.latitude), longitude: Number(store.longitude) };
   }
 
-  const zoneKey = (store?.zone || '').toLowerCase();
-  for (const [key, coords] of Object.entries(CUMANA_ZONES)) {
-    if (zoneKey.includes(key.replace('_', ' '))) {
-      return coords;
+  const citySpec = getCitySpec(store?.city);
+  const isCumana = citySpec.name === 'Cumaná';
+
+  if (isCumana) {
+    const zoneKey = (store?.zone || '').toLowerCase();
+    for (const [key, coords] of Object.entries(CUMANA_ZONES)) {
+      if (zoneKey.includes(key.replace(/_/g, ' '))) {
+        return coords;
+      }
     }
   }
 
-  // Generar ligera variación consistente basada en el nombre para evitar que todas tengan idéntica distancia
+  // Generar ligera variación consistente alrededor del centro real de la ciudad de la tienda
   const seed = (store?.name || 'Aura').split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
   const offsetLat = ((seed % 20) - 10) * 0.0008;
   const offsetLon = (((seed * 7) % 20) - 10) * 0.0008;
 
   return {
-    latitude: CUMANA_CENTER.latitude + offsetLat,
-    longitude: CUMANA_CENTER.longitude + offsetLon,
+    latitude: citySpec.latitude + offsetLat,
+    longitude: citySpec.longitude + offsetLon,
   };
 }
 

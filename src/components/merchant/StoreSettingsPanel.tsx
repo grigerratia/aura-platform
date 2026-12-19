@@ -17,6 +17,11 @@ import {
 import { Store } from '@/types';
 import { supabase } from '@/lib/supabase';
 import { storeAcceptsCashea } from '@/lib/currency';
+import {
+  VENEZUELA_CITIES,
+  getZonesForCity,
+  normalizeLegacyZone,
+} from '@/lib/venezuelaLocations';
 import { getStoreStatusInfo } from '@/lib/storeStatus';
 
 const BASIC_PAYMENT_OPTIONS = [
@@ -489,20 +494,38 @@ export default function StoreSettingsPanel({ store, onStoreUpdated }: Props) {
           ) : (
             <div className="aura-settings__loc-form">
               <div className="aura-settings__grid-2">
-                <input
-                  type="text"
-                  placeholder="Ciudad (ej: Cumaná)"
-                  value={newCity}
-                  onChange={(e) => setNewCity(e.target.value)}
+                <select
+                  value={newCity || 'Cumaná'}
+                  onChange={(e) => {
+                    const nextCity = e.target.value;
+                    const nextZones = getZonesForCity(nextCity);
+                    setNewCity(nextCity);
+                    setNewZone(nextZones[0] || '');
+                  }}
                   className="aura-dash-input"
-                />
-                <input
-                  type="text"
-                  placeholder="Zona / Sector (ej: Centro, Av. Bermúdez)"
-                  value={newZone}
+                >
+                  {VENEZUELA_CITIES.map((c) => (
+                    <option key={c.name} value={c.name}>
+                      {c.name} ({c.state})
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={normalizeLegacyZone(newZone)}
                   onChange={(e) => setNewZone(e.target.value)}
                   className="aura-dash-input"
-                />
+                >
+                  {(() => {
+                    const base = getZonesForCity(newCity || 'Cumaná');
+                    const cur = normalizeLegacyZone(newZone);
+                    const opts = cur && !base.includes(cur) ? [cur, ...base] : base;
+                    return opts.map((z) => (
+                      <option key={z} value={z}>
+                        {z}
+                      </option>
+                    ));
+                  })()}
+                </select>
               </div>
               <input
                 type="text"
