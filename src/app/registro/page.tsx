@@ -65,6 +65,7 @@ export default function CustomerRegisterPage() {
     id_doc_number: '',
     email: '',
     password: '',
+    confirmPassword: '',
     phone: '',
     phone_alt: '',
     city: DEFAULT_CITY,
@@ -121,6 +122,9 @@ export default function CustomerRegisterPage() {
       }
       if (formData.password.length < 6) {
         return setErrorMsg('La contraseña debe tener al menos 6 caracteres.');
+      }
+      if (formData.password !== formData.confirmPassword) {
+        return setErrorMsg('Las contraseñas no coinciden. Verifica ambos campos.');
       }
     } else if (step === 2) {
       const clean = formData.phone.replace(/\D/g, '');
@@ -234,17 +238,27 @@ export default function CustomerRegisterPage() {
       return setErrorMsg('Ingresa una dirección o punto de referencia.');
     }
 
+    if (formData.password !== formData.confirmPassword) {
+      setStep(1);
+      return setErrorMsg('Las contraseñas no coinciden. Verifica ambos campos.');
+    }
+
     setLoading(true);
 
     try {
       const fullIdDoc = `${formData.id_doc_type}-${cleanId}`;
       const cleanPhoneAlt = formData.phone_alt ? formData.phone_alt.replace(/\D/g, '') : null;
       const email = formData.email.trim().toLowerCase();
+      const emailRedirectTo =
+        typeof window !== 'undefined'
+          ? `${window.location.origin}/auth/callback?next=/`
+          : undefined;
 
       const { data: authData, error: authError } = await supabase.auth.signUp({
         email,
         password: formData.password,
         options: {
+          emailRedirectTo,
           data: {
             full_name: formData.full_name.trim(),
             id_doc: fullIdDoc,
@@ -561,6 +575,41 @@ export default function CustomerRegisterPage() {
                           {strength === 1 ? 'Básica' : strength === 2 ? 'Buena' : 'Segura'}
                         </span>
                       </div>
+                    )}
+                  </div>
+
+                  <div className="aura-reg-field">
+                    <label className="aura-reg-label">Confirmar contraseña</label>
+                    <div className="aura-reg-input-wrap">
+                      <Lock size={16} className="aura-reg-input-icon" />
+                      <input
+                        type={showPassword ? 'text' : 'password'}
+                        autoComplete="new-password"
+                        placeholder="Repite tu contraseña"
+                        value={formData.confirmPassword}
+                        onChange={(e) =>
+                          setFormData({ ...formData, confirmPassword: e.target.value })
+                        }
+                        className="aura-reg-input aura-reg-input--icon"
+                      />
+                    </div>
+                    {formData.confirmPassword && (
+                      <span
+                        style={{
+                          fontSize: '0.74rem',
+                          fontWeight: 600,
+                          color:
+                            formData.password === formData.confirmPassword
+                              ? '#1b7369'
+                              : '#a83c45',
+                          marginTop: 4,
+                          display: 'block',
+                        }}
+                      >
+                        {formData.password === formData.confirmPassword
+                          ? '✓ Las contraseñas coinciden'
+                          : 'Las contraseñas no coinciden'}
+                      </span>
                     )}
                   </div>
                 </div>

@@ -163,7 +163,20 @@ function LoginForm() {
             </div>
 
             <div className="aura-field">
-              <label className="aura-field__label">Contraseña</label>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <label className="aura-field__label" style={{ marginBottom: 0 }}>Contraseña</label>
+                <Link
+                  href="/recuperar"
+                  style={{
+                    fontSize: '0.76rem',
+                    fontWeight: 600,
+                    color: 'var(--aura-sky-ink, #1b69a1)',
+                    textDecoration: 'none',
+                  }}
+                >
+                  ¿Olvidaste tu contraseña?
+                </Link>
+              </div>
               <div className="aura-field__wrap">
                 <Lock className="aura-field__icon" size={16} />
                 <input

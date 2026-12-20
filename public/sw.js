@@ -41,6 +41,8 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   if (
     url.pathname.startsWith('/api/') ||
+    url.pathname.startsWith('/auth') ||
+    url.pathname.startsWith('/recuperar') ||
     url.pathname.startsWith('/pago-exitoso') ||
     url.pathname.startsWith('/pago-fallido') ||
     url.pathname.startsWith('/master') ||

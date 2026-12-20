@@ -19,6 +19,7 @@ const RESERVED_SLUGS = new Set([
   'circulos',
   'privacidad',
   'offline',
+  'recuperar',
 ]);
 
 export async function POST(req: NextRequest) {

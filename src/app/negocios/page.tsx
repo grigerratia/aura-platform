@@ -148,11 +148,15 @@ export default function OwnerLogin() {
     setResetMessage(null);
     try {
       const redirectTo =
-        typeof window !== 'undefined' ? `${window.location.origin}/negocios` : undefined;
+        typeof window !== 'undefined'
+          ? `${window.location.origin}/auth/callback?next=/auth/reset-password`
+          : undefined;
       const { error } = await supabase.auth.resetPasswordForEmail(targetEmail, { redirectTo });
-      if (error) throw error;
+      if (error && error.message.toLowerCase().includes('rate')) {
+        throw new Error('Espera unos segundos antes de solicitar otro enlace de recuperación.');
+      }
       setResetMessage(
-        `Enviamos un enlace de recuperación a ${targetEmail}. Revisa tu bandeja de entrada o spam.`
+        `Si ${targetEmail} está registrado, enviamos un enlace seguro de un solo uso para cambiar tu contraseña.`
       );
     } catch (err: any) {
       setErrorMessage(err?.message || 'No se pudo enviar el correo de recuperación.');

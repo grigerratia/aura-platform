@@ -68,6 +68,7 @@ export default function BusinessRegisterPage() {
     owner_whatsapp: '',
     email: '',
     password: '',
+    confirmPassword: '',
     plan_tier: 'VITRINA_20' as StorePlanTier,
   });
 
@@ -170,6 +171,8 @@ export default function BusinessRegisterPage() {
         'admin',
         'privacidad',
         'offline',
+        'recuperar',
+        'auth',
       ]);
       if (!slugLimpio || slugLimpio.length < 3 || RESERVED_SLUGS.has(slugLimpio)) {
         throw new Error('Ese enlace público (slug) está reservado o es demasiado corto. Elige uno distinto.');
@@ -193,10 +196,21 @@ export default function BusinessRegisterPage() {
         userId = currentUser.id;
         hasActiveSession = true;
       } else {
+        if (formData.password.length < 6) {
+          throw new Error('La contraseña debe tener al menos 6 caracteres.');
+        }
+        if (formData.password !== formData.confirmPassword) {
+          throw new Error('Las contraseñas no coinciden. Verifica ambos campos.');
+        }
+        const emailRedirectTo =
+          typeof window !== 'undefined'
+            ? `${window.location.origin}/auth/callback?next=/negocios/dashboard`
+            : undefined;
         const { data: authData, error: authError } = await supabase.auth.signUp({
           email: formData.email.trim(),
           password: formData.password,
           options: {
+            emailRedirectTo,
             data: {
               full_name: formData.owner_name.trim(),
               phone: cleanPhone,
@@ -1012,12 +1026,48 @@ export default function BusinessRegisterPage() {
                           type="password"
                           required
                           minLength={6}
+                          autoComplete="new-password"
                           placeholder="••••••••"
                           value={formData.password}
                           onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                           className="w-full pl-10 p-3.5 bg-[#f7f6f2] border border-[#2f3740]/12 rounded-xl text-[#2f3740] text-sm font-medium outline-none focus:ring-2 focus:ring-teal-500"
                         />
                       </div>
+                    </div>
+
+                    {/* Confirmar Contraseña */}
+                    <div className="space-y-1.5 md:col-span-2">
+                      <label className="text-xs font-bold uppercase tracking-wider text-[#6c7682]">
+                        Confirmar Contraseña *
+                      </label>
+                      <div className="relative">
+                        <Lock size={16} className="absolute left-3.5 top-4 text-[#6c7682]" />
+                        <input
+                          type="password"
+                          required
+                          minLength={6}
+                          autoComplete="new-password"
+                          placeholder="Repite tu contraseña"
+                          value={formData.confirmPassword}
+                          onChange={(e) =>
+                            setFormData({ ...formData, confirmPassword: e.target.value })
+                          }
+                          className="w-full pl-10 p-3.5 bg-[#f7f6f2] border border-[#2f3740]/12 rounded-xl text-[#2f3740] text-sm font-medium outline-none focus:ring-2 focus:ring-teal-500"
+                        />
+                      </div>
+                      {formData.confirmPassword && (
+                        <p
+                          className={`text-xs font-semibold ${
+                            formData.password === formData.confirmPassword
+                              ? 'text-[#1b7369]'
+                              : 'text-[#a83c45]'
+                          }`}
+                        >
+                          {formData.password === formData.confirmPassword
+                            ? '✓ Las contraseñas coinciden'
+                            : 'Las contraseñas no coinciden'}
+                        </p>
+                      )}
                     </div>
                   </div>
                 )}
