@@ -53,6 +53,7 @@ interface Props {
   onSelectProduct: (p: Product) => void;
   tasa?: number;
   selectedCity?: string;
+  onShowAllCities?: () => void;
   onOpenRebajas?: () => void;
 }
 
@@ -70,6 +71,7 @@ export default function ExplorarMode({
   onSelectProduct,
   tasa = 500,
   selectedCity = 'Cumaná',
+  onShowAllCities,
   onOpenRebajas,
 }: Props) {
   const { playTap } = useGameSound();
@@ -728,15 +730,34 @@ export default function ExplorarMode({
         {filteredProducts.length === 0 && (
           <div className="aura-empty">
             <Compass size={30} className="aura-empty__icon" />
-            <h4 className="aura-empty__title">Sin resultados</h4>
+            <h4 className="aura-empty__title">
+              {stores.length === 0 && selectedCity !== 'Todas'
+                ? `Aún no hay vitrinas en ${selectedCity}`
+                : 'Sin resultados'}
+            </h4>
             <p className="aura-empty__desc">
               {activeFilters.favorites
                 ? 'Aún no tienes productos guardados.'
                 : activeFilters.followedStores
                 ? 'No hay productos de tus vitrinas seguidas.'
+                : stores.length === 0 && selectedCity !== 'Todas'
+                ? 'Explora las vitrinas disponibles en otras ciudades de Venezuela o pregunta con El Encargo.'
                 : 'Prueba otro término o pregunta a las tiendas con El Encargo.'}
             </p>
             <div className="aura-empty__actions">
+              {stores.length === 0 && selectedCity !== 'Todas' && onShowAllCities && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    playTap();
+                    onShowAllCities();
+                  }}
+                  className="aura-btn aura-btn--primary"
+                >
+                  <MapPin size={14} />
+                  <span>Ver vitrinas de Venezuela</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => {
@@ -746,7 +767,11 @@ export default function ExplorarMode({
                     selectedCategory !== 'all' ? selectedCategory : 'moda'
                   );
                 }}
-                className="aura-btn aura-btn--primary"
+                className={
+                  stores.length === 0 && selectedCity !== 'Todas' && onShowAllCities
+                    ? 'aura-btn aura-btn--secondary'
+                    : 'aura-btn aura-btn--primary'
+                }
               >
                 <EncargoIcon size={14} />
                 <span>Usar El Encargo</span>

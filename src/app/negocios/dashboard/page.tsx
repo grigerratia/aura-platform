@@ -61,6 +61,7 @@ export default function OwnerDashboard() {
     instagram_handle: ''
   });
   const [verifyLoading, setVerifyLoading] = useState(false);
+  const [uploadingStorefront, setUploadingStorefront] = useState(false);
 
   // Modo Mostrador (PIN)
   const [showPinModal, setShowPinModal] = useState(false);
@@ -1187,35 +1188,94 @@ export default function OwnerDashboard() {
     }
   };
 
+  const handleStorefrontPhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      toast.error('Selecciona una imagen válida (JPG, PNG o WebP).');
+      e.target.value = '';
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      toast.error('La imagen supera los 8 MB. Elige una foto más liviana.');
+      e.target.value = '';
+      return;
+    }
+
+    setUploadingStorefront(true);
+    try {
+      await supabase.auth.getSession();
+      const fileExt = file.name.split('.').pop() || 'jpg';
+      const filePath = `storefronts/${storeId || 'tienda'}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${fileExt}`;
+
+      const { data, error } = await supabase.storage
+        .from('product-images')
+        .upload(filePath, file, {
+          contentType: file.type || 'image/jpeg',
+          cacheControl: '3600',
+          upsert: false,
+        });
+
+      if (error || !data) {
+        throw new Error(error?.message || 'No se pudo subir la foto.');
+      }
+
+      const { data: pubData } = supabase.storage
+        .from('product-images')
+        .getPublicUrl(data.path);
+
+      if (!pubData?.publicUrl) {
+        throw new Error('No se pudo obtener el enlace de la imagen subida.');
+      }
+
+      setVerifyForm((prev) => ({ ...prev, storefront_photo_url: pubData.publicUrl }));
+      toast.success('Foto de fachada cargada.');
+    } catch (err: any) {
+      toast.error(err?.message || 'Error al subir la foto.');
+    } finally {
+      setUploadingStorefront(false);
+      e.target.value = '';
+    }
+  };
+
   const handleRequestVerification = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!storeId) return;
+    if (!verifyForm.storefront_photo_url.trim()) {
+      toast.error('Sube primero una foto real de la fachada o interior de tu tienda.');
+      return;
+    }
     setVerifyLoading(true);
     try {
-      const { error } = await supabase
-        .from('stores')
-        .update({
+      const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
+      const res = await fetch('/api/merchant/verify-store', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          storeId,
           storefront_photo_url: verifyForm.storefront_photo_url.trim(),
           rif_or_id_number: verifyForm.rif_or_id_number.trim(),
           instagram_handle: verifyForm.instagram_handle.trim(),
-          verification_status: 'PENDING_REVIEW'
-        })
-        .eq('id', storeId);
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.success) {
+        throw new Error(data?.error || 'No se pudo enviar la verificación.');
+      }
 
-      if (error) throw error;
-      toast.success("Solicitud enviada.");
+      toast.success('Solicitud enviada. El equipo de Aura revisará tu tienda pronto.');
       setShowVerifyModal(false);
       if (store) {
         setStore({
           ...store,
-          verification_status: 'PENDING_REVIEW',
-          storefront_photo_url: verifyForm.storefront_photo_url.trim(),
-          rif_or_id_number: verifyForm.rif_or_id_number.trim(),
-          instagram_handle: verifyForm.instagram_handle.trim()
+          verification_status: data.verification_status || 'PENDING_REVIEW',
+          storefront_photo_url: data.storefront_photo_url || verifyForm.storefront_photo_url.trim(),
+          rif_or_id_number: data.rif_or_id_number || verifyForm.rif_or_id_number.trim(),
+          instagram_handle: data.instagram_handle || verifyForm.instagram_handle.trim(),
         });
       }
     } catch (err: any) {
-      toast.error("Error: " + err.message);
+      toast.error(err?.message || 'Error al enviar solicitud.');
     } finally {
       setVerifyLoading(false);
     }
@@ -2132,41 +2192,116 @@ export default function OwnerDashboard() {
 
               <form onSubmit={handleRequestVerification} className="aura-dash-section">
                 <div className="aura-dash-field">
-                  <label className="aura-dash-field__label">Foto de fachada (URL)</label>
-                  <input
-                    type="url"
-                    required
-                    placeholder="https://ejemplo.com/fachada.jpg"
-                    value={verifyForm.storefront_photo_url}
-                    onChange={(e) => setVerifyForm({ ...verifyForm, storefront_photo_url: e.target.value })}
-                    className="aura-dash-input"
-                  />
+                  <label className="aura-dash-field__label">Foto real de fachada o local *</label>
+                  {verifyForm.storefront_photo_url ? (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      <img
+                        src={verifyForm.storefront_photo_url}
+                        alt="Vista previa de fachada"
+                        style={{
+                          width: '100%',
+                          height: 150,
+                          objectFit: 'cover',
+                          borderRadius: 12,
+                          border: '1px solid rgba(47,55,64,0.12)',
+                        }}
+                      />
+                      <label
+                        className="aura-dash-btn aura-dash-btn--secondary aura-dash-btn--sm"
+                        style={{ cursor: 'pointer', justifyContent: 'center' }}
+                      >
+                        <Upload size={14} />
+                        <span>{uploadingStorefront ? 'Subiendo...' : 'Cambiar foto'}</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          disabled={uploadingStorefront}
+                          onChange={handleStorefrontPhotoUpload}
+                          style={{ display: 'none' }}
+                        />
+                      </label>
+                    </div>
+                  ) : (
+                    <label
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 6,
+                        padding: '1.15rem 1rem',
+                        borderRadius: 12,
+                        border: '1.5px dashed rgba(47,55,64,0.22)',
+                        background: '#f7f6f2',
+                        cursor: uploadingStorefront ? 'wait' : 'pointer',
+                        textAlign: 'center',
+                      }}
+                    >
+                      {uploadingStorefront ? (
+                        <Loader2 size={20} className="ui-spin" style={{ color: 'var(--aura-aurora)' }} />
+                      ) : (
+                        <Camera size={20} style={{ color: 'var(--aura-aurora)' }} />
+                      )}
+                      <span style={{ fontSize: '0.84rem', fontWeight: 700, color: '#2f3740' }}>
+                        {uploadingStorefront ? 'Subiendo foto...' : 'Subir foto desde tu dispositivo'}
+                      </span>
+                      <span style={{ fontSize: '0.73rem', color: '#6c7682' }}>
+                        Foto nítida del frente o vitrina física (JPG/PNG, máx. 8 MB)
+                      </span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        disabled={uploadingStorefront}
+                        onChange={handleStorefrontPhotoUpload}
+                        style={{ display: 'none' }}
+                      />
+                    </label>
+                  )}
                 </div>
+
                 <div className="aura-dash-field">
-                  <label className="aura-dash-field__label">RIF o Cédula</label>
+                  <label className="aura-dash-field__label">RIF o Cédula del titular *</label>
                   <input
                     type="text"
                     required
-                    placeholder="J-40123456-7"
+                    placeholder="J-40123456-7 o V-20123456"
                     value={verifyForm.rif_or_id_number}
                     onChange={(e) => setVerifyForm({ ...verifyForm, rif_or_id_number: e.target.value })}
                     className="aura-dash-input"
                   />
                 </div>
+
                 <div className="aura-dash-field">
-                  <label className="aura-dash-field__label">Instagram (@)</label>
+                  <label className="aura-dash-field__label">Instagram comercial (opcional)</label>
                   <input
                     type="text"
-                    required
                     placeholder="@mitienda"
                     value={verifyForm.instagram_handle}
                     onChange={(e) => setVerifyForm({ ...verifyForm, instagram_handle: e.target.value })}
                     className="aura-dash-input"
                   />
                 </div>
+
+                {store && (
+                  <div
+                    style={{
+                      fontSize: '0.76rem',
+                      color: '#4c5662',
+                      background: '#f7f6f2',
+                      borderRadius: 10,
+                      padding: '0.6rem 0.75rem',
+                      lineHeight: 1.45,
+                    }}
+                  >
+                    <strong>Datos que validaremos:</strong> {store.city || 'Cumaná'}
+                    {store.zone ? ` · ${store.zone}` : ''}
+                    {store.owner_whatsapp ? ` · WhatsApp ${store.owner_whatsapp}` : ''}
+                  </div>
+                )}
+
                 <button
                   type="submit"
-                  disabled={verifyLoading}
+                  disabled={verifyLoading || uploadingStorefront || !verifyForm.storefront_photo_url}
                   className="aura-dash-btn aura-dash-btn--primary aura-dash-btn--full"
                 >
                   {verifyLoading ? 'Enviando...' : 'Enviar verificación'}

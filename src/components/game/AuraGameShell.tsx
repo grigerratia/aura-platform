@@ -209,20 +209,30 @@ export default function AuraGameShell({
       saved = localStorage.getItem(SELECTED_CITY_STORAGE_KEY);
     } catch {}
 
+    const hasStoresInCity = (city: string) =>
+      city === 'Todas' || storesList.some((s) => storeMatchesCity(s, city));
+
     if (saved && (saved === 'Todas' || VENEZUELA_CITY_NAMES.includes(saved))) {
-      setSelectedCity(saved);
-      return;
+      // Si la ciudad guardada aún tiene tiendas activas, respetarla; si quedó vacía, volver a Cumaná
+      if (hasStoresInCity(saved) || storesList.length === 0) {
+        setSelectedCity(saved);
+        return;
+      }
     }
 
     detectUserCityFromBrowser().then((detected) => {
       if (!active || !detected?.city) return;
-      setSelectedCity(detected.city);
+      // Solo cambiar automáticamente si la ciudad detectada ya tiene vitrinas publicadas
+      // (evita pantallas vacías cuando el ISP ubica la IP de escritorio en Caracas)
+      if (hasStoresInCity(detected.city)) {
+        setSelectedCity(detected.city);
+      }
     });
 
     return () => {
       active = false;
     };
-  }, []);
+  }, [storesList]);
 
   // Filtrado por ciudad/área activa para escalar a múltiples ciudades sin mezclar catálogos
   const cityStores = useMemo(
@@ -535,6 +545,7 @@ export default function AuraGameShell({
               onSelectProduct={(p) => setSelectedProduct(p)}
               tasa={initialTasa}
               selectedCity={selectedCity}
+              onShowAllCities={() => handleSelectCity('Todas')}
               onOpenRebajas={() => navigateMode('rebajas')}
             />
           ) : activeMode === 'rebajas' ? (

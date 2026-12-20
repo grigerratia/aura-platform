@@ -9,7 +9,7 @@ import {
   Store, Building2, MapPin, LocateFixed, CreditCard, ShieldCheck,
   CheckCircle2, ArrowRight, ArrowLeft, Loader2, Sparkles,
   Phone, Mail, Lock, User, Clock, Check, HelpCircle,
-  Truck, AlertCircle
+  Truck, AlertCircle, Smartphone, Banknote, BadgeCheck
 } from 'lucide-react';
 import { CategoryArchetype, StorePlanTier } from '@/types';
 import { AURA_OFFICIAL_CATEGORIES } from '@/lib/categories';
@@ -426,11 +426,11 @@ export default function BusinessRegisterPage() {
         {/* ENCABEZADO Y PROGRESO */}
         <div className="mb-8 text-center max-w-xl mx-auto">
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-[#e9f4fc] border border-[#399ee6]/30 text-[#1b69a1] text-xs font-bold uppercase tracking-wider mb-3">
-            <Sparkles size={14} className="text-[#1b7369]" />
-            Afiliación de Comercio Aliado (Estilo Cashea)
+            <Store size={14} className="text-[#1b7369]" />
+            Afiliación de Comercio Aliado
           </div>
           <h1 className="text-3xl sm:text-4xl font-black text-[#2f3740] tracking-tight">
-            Pon tu tienda física en la vitrina digital de Cumaná
+            Pon tu tienda física en la vitrina digital de Aura
           </h1>
           <p className="text-[#6c7682] text-sm mt-2">
             Llena los datos de tu negocio en 4 simples pasos. Sin comisiones sorpresa, cobras el 100% directo en tu caja.
@@ -441,7 +441,7 @@ export default function BusinessRegisterPage() {
             {[
               { num: 1, label: 'Identidad' },
               { num: 2, label: 'Ubicación' },
-              { num: 3, label: 'Cobro & Cashea' },
+              { num: 3, label: 'Métodos de cobro' },
               { num: 4, label: 'Acceso & Plan' }
             ].map((s) => (
               <div key={s.num} className="flex items-center gap-2">
@@ -784,9 +784,9 @@ export default function BusinessRegisterPage() {
                   </label>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {/* Acepta Cashea */}
+                    {/* Acepta Cashea (método de pago en tienda) */}
                     <label className={`cursor-pointer p-4 rounded-2xl border flex items-center gap-3 transition ${
-                      formData.accepts_cashea ? 'bg-[#fef3e2] border-amber-500 text-white' : 'bg-[#f7f6f2] border-[#2f3740]/12 text-[#6c7682]'
+                      formData.accepts_cashea ? 'bg-[#fef3e2] border-amber-500 text-[#2f3740]' : 'bg-[#f7f6f2] border-[#2f3740]/12 text-[#6c7682]'
                     }`}>
                       <input
                         type="checkbox"
@@ -795,8 +795,11 @@ export default function BusinessRegisterPage() {
                         className="w-5 h-5 accent-amber-500 rounded"
                       />
                       <div>
-                        <span className="font-bold text-sm text-[#a86106] block">✨ Acepto Cashea</span>
-                        <span className="text-[11px] text-[#6c7682]">Insignia dorada visible en el buscador</span>
+                        <span className="font-bold text-sm text-[#a86106] inline-flex items-center gap-1.5">
+                          <BadgeCheck size={15} className="text-[#a86106]" />
+                          <span>Acepto Cashea</span>
+                        </span>
+                        <span className="text-[11px] text-[#6c7682] block">Se activa tras verificar tu tienda</span>
                       </div>
                     </label>
 
@@ -811,8 +814,11 @@ export default function BusinessRegisterPage() {
                         className="w-5 h-5 accent-teal-500 rounded"
                       />
                       <div>
-                        <span className="font-bold text-sm block">💳 Punto de Venta</span>
-                        <span className="text-[11px] text-[#6c7682]">Tarjetas de Débito y Crédito</span>
+                        <span className="font-bold text-sm inline-flex items-center gap-1.5 text-[#2f3740]">
+                          <CreditCard size={15} className="text-[#1b7369]" />
+                          <span>Punto de Venta</span>
+                        </span>
+                        <span className="text-[11px] text-[#6c7682] block">Tarjetas de Débito y Crédito</span>
                       </div>
                     </label>
 
@@ -827,8 +833,11 @@ export default function BusinessRegisterPage() {
                         className="w-5 h-5 accent-teal-500 rounded"
                       />
                       <div>
-                        <span className="font-bold text-sm block">📱 Pago Móvil</span>
-                        <span className="text-[11px] text-[#6c7682]">Transferencias instantáneas</span>
+                        <span className="font-bold text-sm inline-flex items-center gap-1.5 text-[#2f3740]">
+                          <Smartphone size={15} className="text-[#1b7369]" />
+                          <span>Pago Móvil</span>
+                        </span>
+                        <span className="text-[11px] text-[#6c7682] block">Transferencias instantáneas</span>
                       </div>
                     </label>
 
@@ -843,8 +852,11 @@ export default function BusinessRegisterPage() {
                         className="w-5 h-5 accent-teal-500 rounded"
                       />
                       <div>
-                        <span className="font-bold text-sm block">💵 Divisas en Efectivo ($ / €)</span>
-                        <span className="text-[11px] text-[#6c7682]">Pagos al momento del retiro</span>
+                        <span className="font-bold text-sm inline-flex items-center gap-1.5 text-[#2f3740]">
+                          <Banknote size={15} className="text-[#1b7369]" />
+                          <span>Divisas en Efectivo ($ / €)</span>
+                        </span>
+                        <span className="text-[11px] text-[#6c7682] block">Pagos al momento del retiro</span>
                       </div>
                     </label>
                   </div>
@@ -855,8 +867,8 @@ export default function BusinessRegisterPage() {
                   <div className="flex items-center gap-3">
                     <Truck size={20} className="text-[#1b7369]" />
                     <div>
-                      <span className="font-bold text-sm text-[#2f3740] block">¿Ofreces Delivery propio en Cumaná?</span>
-                      <span className="text-xs text-[#6c7682]">Para clientes que aseguren con Pago Móvil directo</span>
+                      <span className="font-bold text-sm text-[#2f3740] block">¿Ofreces Delivery propio en {formData.city}?</span>
+                      <span className="text-xs text-[#6c7682]">Opcional para compradores que soliciten envío local</span>
                     </div>
                   </div>
                   <input
@@ -867,13 +879,13 @@ export default function BusinessRegisterPage() {
                   />
                 </div>
 
-                {/* Datos de Pago Móvil para Reservas Directas */}
+                {/* Datos de Pago Móvil */}
                 <div className="bg-[#f7f6f2] p-5 rounded-2xl border border-[#2f3740]/12 space-y-3">
                   <span className="text-xs font-black uppercase tracking-wider text-[#1b7369] block">
                     Datos de Pago Móvil del Comercio (Opcional pero Recomendado)
                   </span>
                   <p className="text-xs text-[#6c7682]">
-                    Se mostrarán solo cuando un cliente decida extender su reserva a 48h o solicitar delivery.
+                    Se utilizan para acelerar la activación de pagos y apartados protegidos en Aura.
                   </p>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
