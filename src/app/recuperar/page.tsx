@@ -58,10 +58,16 @@ export default function RecuperarPasswordPage() {
 
       if (error) {
         const msg = error.message.toLowerCase();
-        // Solo mostrar error de rate-limit; nunca revelar si un correo existe o no (anti-enumeración)
-        if (msg.includes('rate') || msg.includes('seconds') || msg.includes('limit')) {
-          setErrorMsg('Espera unos segundos antes de solicitar otro enlace de recuperación.');
+        // Diferenciar enfriamiento corto por usuario vs límite horario del servidor de correos
+        if (msg.includes('seconds') || msg.includes('after')) {
+          setErrorMsg('Por seguridad, espera 60 segundos antes de volver a solicitar otro enlace.');
           setCooldown(COOLDOWN_SECONDS);
+          return;
+        }
+        if (msg.includes('rate') || msg.includes('limit')) {
+          setErrorMsg(
+            'Se alcanzó temporalmente el límite de envíos de correo del servidor. Intenta nuevamente en unos minutos o contacta soporte.'
+          );
           return;
         }
       }

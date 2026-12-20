@@ -152,8 +152,16 @@ export default function OwnerLogin() {
           ? `${window.location.origin}/auth/callback?next=/auth/reset-password`
           : undefined;
       const { error } = await supabase.auth.resetPasswordForEmail(targetEmail, { redirectTo });
-      if (error && error.message.toLowerCase().includes('rate')) {
-        throw new Error('Espera unos segundos antes de solicitar otro enlace de recuperación.');
+      if (error) {
+        const msg = error.message.toLowerCase();
+        if (msg.includes('seconds') || msg.includes('after')) {
+          throw new Error('Por seguridad, espera 60 segundos antes de solicitar otro enlace.');
+        }
+        if (msg.includes('rate') || msg.includes('limit')) {
+          throw new Error(
+            'Se alcanzó temporalmente el límite de envíos de correo del servidor. Intenta de nuevo en unos minutos.'
+          );
+        }
       }
       setResetMessage(
         `Si ${targetEmail} está registrado, enviamos un enlace seguro de un solo uso para cambiar tu contraseña.`
