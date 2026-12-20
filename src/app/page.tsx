@@ -24,6 +24,7 @@ function crearClientePublico() {
 // Elimina columnas sensibles en servidor antes de serializar tiendas al navegador
 function sanitizarTiendaPublica(raw: Record<string, unknown>): Store {
   const tiendaPublica = { ...raw };
+  tiendaPublica.has_spidi_split = Boolean(raw.spidi_recipient_agreement_id);
   delete tiendaPublica.cashier_access_pin;
   delete tiendaPublica.rif;
   delete tiendaPublica.rif_or_id_number;
@@ -32,6 +33,10 @@ function sanitizarTiendaPublica(raw: Record<string, unknown>): Store {
   delete tiendaPublica.aura_plan_id;
   delete tiendaPublica.encargo_quota_used;
   delete tiendaPublica.pago_movil_info;
+  delete tiendaPublica.spidi_recipient_agreement_id;
+  delete tiendaPublica.spidi_partner_id;
+  delete tiendaPublica.spidi_bank_account_id;
+  delete tiendaPublica.spidi_short_name;
   return tiendaPublica as unknown as Store;
 }
 

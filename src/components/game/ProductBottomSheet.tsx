@@ -935,7 +935,17 @@ export default function ProductBottomSheet({
   };
 
   // OPCIÓN B: PAGO ÚNICO SPLIT (APARTADO 30% O COMPRA TOTAL 100%)
+  const storeSupportsSpidi = Boolean(
+    store?.has_spidi_split || store?.spidi_recipient_agreement_id
+  );
+
   const handleSelectOptionB = async () => {
+    if (!storeSupportsSpidi) {
+      toast.info(
+        'Esta tienda aún no tiene habilitado el apartado online de 7 días. Usa Retiro en tienda (3h).'
+      );
+      return;
+    }
     playTap();
     resetPaymentStates();
     setSelectedModality('option_b');
@@ -1073,6 +1083,7 @@ export default function ProductBottomSheet({
                     selectedModality={selectedModality}
                     auraPrice={auraPrice}
                     splitDepositTotalUSD={depositPreview.payNowUSD}
+                    spidiEnabled={storeSupportsSpidi}
                     isSubmitting={isSubmitting}
                     onSelectOptionA={handleSelectOptionA}
                     onSelectOptionB={handleSelectOptionB}

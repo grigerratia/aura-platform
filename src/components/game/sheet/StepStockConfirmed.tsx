@@ -8,6 +8,7 @@ interface Props {
   selectedModality: 'option_a' | 'option_b';
   auraPrice: number;
   splitDepositTotalUSD: number;
+  spidiEnabled?: boolean;
   isSubmitting: boolean;
   onSelectOptionA: () => void;
   onSelectOptionB: () => void;
@@ -20,6 +21,7 @@ export default function StepStockConfirmed({
   selectedModality,
   auraPrice,
   splitDepositTotalUSD,
+  spidiEnabled = true,
   isSubmitting,
   onSelectOptionA,
   onSelectOptionB,
@@ -49,7 +51,7 @@ export default function StepStockConfirmed({
         type="button"
         onClick={onSelectOptionA}
         className={`aura-option-card ${
-          selectedModality === 'option_a' ? 'aura-option-card--selected' : ''
+          selectedModality === 'option_a' || !spidiEnabled ? 'aura-option-card--selected' : ''
         }`}
       >
         <div className="aura-option-card__top">
@@ -71,29 +73,51 @@ export default function StepStockConfirmed({
         </div>
       </button>
 
-      <button
-        type="button"
-        onClick={onSelectOptionB}
-        className="aura-option-card aura-option-card--indigo"
-      >
-        <div className="aura-option-card__top">
-          <div>
-            <span className="aura-badge-pill aura-badge-pill--indigo">1 solo pago · 7 días</span>
-            <h4 className="aura-option-card__title">Apartar o comprar ahora</h4>
-            <p className="aura-option-card__desc">
-              Reserva por 7 días con una inicial o paga el total en una sola transacción segura por SPIDI.
-            </p>
+      {spidiEnabled ? (
+        <button
+          type="button"
+          onClick={onSelectOptionB}
+          className="aura-option-card aura-option-card--indigo"
+        >
+          <div className="aura-option-card__top">
+            <div>
+              <span className="aura-badge-pill aura-badge-pill--indigo">1 solo pago · 7 días</span>
+              <h4 className="aura-option-card__title">Apartar o comprar ahora</h4>
+              <p className="aura-option-card__desc">
+                Reserva por 7 días con una inicial o paga el total en una sola transacción segura por SPIDI.
+              </p>
+            </div>
+            <div className="aura-option-card__price">
+              <span className="aura-option-card__price-main">Desde ${depositFormatted}</span>
+              <span className="aura-option-card__price-sub">pago único</span>
+            </div>
           </div>
-          <div className="aura-option-card__price">
-            <span className="aura-option-card__price-main">Desde ${depositFormatted}</span>
-            <span className="aura-option-card__price-sub">pago único</span>
+          <div className="aura-option-card__cta">
+            <span>Continuar al pago único</span>
+            <ArrowRight size={14} />
+          </div>
+        </button>
+      ) : (
+        <div
+          aria-disabled="true"
+          className="aura-option-card"
+          style={{
+            opacity: 0.62,
+            cursor: 'not-allowed',
+            pointerEvents: 'none',
+          }}
+        >
+          <div className="aura-option-card__top">
+            <div>
+              <span className="aura-badge-pill">Próximamente en esta tienda</span>
+              <h4 className="aura-option-card__title">Apartado online por 7 días</h4>
+              <p className="aura-option-card__desc">
+                Este comercio aún no tiene habilitado el pago online por SPIDI. Puedes reservar gratis por 3 horas y pagar directo en caja.
+              </p>
+            </div>
           </div>
         </div>
-        <div className="aura-option-card__cta">
-          <span>Continuar al pago único</span>
-          <ArrowRight size={14} />
-        </div>
-      </button>
+      )}
 
       <button
         type="button"

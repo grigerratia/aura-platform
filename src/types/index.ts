@@ -111,6 +111,8 @@ export interface Store {
   verification_status?: StoreVerificationStatus;
   storefront_photo_url?: string;
   instagram_handle?: string;
+  has_spidi_split?: boolean;
+  spidi_recipient_agreement_id?: string | null;
 
   // Modo Empleado / Mostrador
   cashier_access_pin?: string;
