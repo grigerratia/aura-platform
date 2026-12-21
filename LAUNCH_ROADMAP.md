@@ -20,7 +20,7 @@
 
 ## Fase 2 — Configuración Externa Rápida (pendiente del dueño)
 
-- [ ] **Ejecutar migración SQL de reportes en Supabase**: pegar y correr `supabase/migrations/20261221_aura_content_reports.sql` en *Supabase → SQL Editor*.
+- [x] **Ejecutar migración SQL de reportes en Supabase**: pegar y correr `supabase/migrations/20261221_aura_content_reports.sql` en *Supabase → SQL Editor*.
 - [ ] **Activar Cloudflare Email Routing (gratis)** en `grigerdev.com` para recibir correos en `soporte@aura.grigerdev.com` (y `hola@aura.grigerdev.com`) reenviados a tu Gmail personal.
   *(Importante: Google Play verifica que el correo de soporte responda).*
 
