@@ -7,7 +7,7 @@
 ## Fase 1 — Bloque Legal y Cumplimiento Google Play (en código)
 
 - [x] **Términos y Condiciones (`/terminos`)**: intermediación tecnológica (la tienda física vende y factura), reglas de apartados (3h y 7 días SPIDI), política de reembolsos/cancelaciones, acuerdo comercial para tiendas, nota de referencia tasa BCV y prohibición de artículos ilegales/falsificados.
-- [x] **Política de Privacidad (`/privacidad`)**: correo real de soporte (`soporte@aura.grigerdev.com`), ancla pública `#eliminar-cuenta` para la ficha de Google Play Console y enlace cruzado a `/terminos`.
+- [x] **Política de Privacidad (`/privacidad`)**: correo real de soporte (`aura@grigerdev.com`), ancla pública `#eliminar-cuenta` para la ficha de Google Play Console y enlace cruzado a `/terminos`.
 - [x] **Consentimiento obligatorio en registro**: casilla obligatoria de aceptación de Términos y Privacidad en `/registro` (compradores) y `/negocios/registro` (comercios + acuerdo comercial).
 - [x] **Sistema de Reporte de Contenido (Google Play UGC Policy)**:
   - Botón discreto **"Reportar"** en fichas de producto (`/producto/[id]`) y vitrinas de tienda (`/[shop]`).
@@ -21,8 +21,8 @@
 ## Fase 2 — Configuración Externa Rápida (pendiente del dueño)
 
 - [x] **Ejecutar migración SQL de reportes en Supabase**: pegar y correr `supabase/migrations/20261221_aura_content_reports.sql` en *Supabase → SQL Editor*.
-- [ ] **Activar Cloudflare Email Routing (gratis)** en `grigerdev.com` para recibir correos en `soporte@aura.grigerdev.com` (y `hola@aura.grigerdev.com`) reenviados a tu Gmail personal.
-  *(Importante: Google Play verifica que el correo de soporte responda).*
+- [ ] **Crear alias `aura@grigerdev.com` en Spacemail** (buzón ya activo en `grigerdev.com` — permite recibir y responder correos sin tocar DNS ni Resend).
+  *(Importante: Google Play verifica que el correo de soporte responda; además, en Supabase SMTP puedes poner `Reply-To` o responder directamente desde Spacemail).*
 
 ---
 

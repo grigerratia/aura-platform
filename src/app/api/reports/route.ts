@@ -90,7 +90,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json(
           {
             error:
-              'El buzón de reportes está en mantenimiento. Escríbenos a soporte@aura.grigerdev.com para atención inmediata.',
+              'El buzón de reportes está en mantenimiento. Escríbenos a aura@grigerdev.com para atención inmediata.',
           },
           { status: 503 }
         );

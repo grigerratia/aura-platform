@@ -11,9 +11,9 @@ test('Legal pages and Google Play compliance links exist', () => {
 
   assert.match(terminos, /Términos y Condiciones de Aura/);
   assert.match(terminos, /BCV/);
-  assert.match(terminos, /soporte@aura\.grigerdev\.com/);
+  assert.match(terminos, /aura@grigerdev\.com/);
   assert.match(privacidad, /id="eliminar-cuenta"/);
-  assert.match(privacidad, /soporte@aura\.grigerdev\.com/);
+  assert.match(privacidad, /aura@grigerdev\.com/);
   assert.match(privacidad, /\/terminos/);
 });
 

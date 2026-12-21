@@ -2,7 +2,7 @@ import Link from 'next/link';
 
 export default function LegalFooter({ withBottomDock = false }: { withBottomDock?: boolean }) {
   const supportEmail =
-    process.env.NEXT_PUBLIC_AURA_SUPPORT_EMAIL || 'soporte@aura.grigerdev.com';
+    process.env.NEXT_PUBLIC_AURA_SUPPORT_EMAIL || 'aura@grigerdev.com';
 
   return (
     <footer

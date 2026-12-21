@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 
 export default function PrivacidadPage() {
   const supportEmail =
-    process.env.NEXT_PUBLIC_AURA_SUPPORT_EMAIL || 'soporte@aura.grigerdev.com';
+    process.env.NEXT_PUBLIC_AURA_SUPPORT_EMAIL || 'aura@grigerdev.com';
   const supportPhone = process.env.NEXT_PUBLIC_AURA_SUPPORT_WHATSAPP || '';
   const supportWaUrl = buildWhatsAppUrl(
     supportPhone,

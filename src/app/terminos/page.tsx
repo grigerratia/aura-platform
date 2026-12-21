@@ -18,7 +18,7 @@ export const metadata: Metadata = {
 };
 
 const SUPPORT_EMAIL =
-  process.env.NEXT_PUBLIC_AURA_SUPPORT_EMAIL || 'soporte@aura.grigerdev.com';
+  process.env.NEXT_PUBLIC_AURA_SUPPORT_EMAIL || 'aura@grigerdev.com';
 
 export default function TerminosPage() {
   return (
