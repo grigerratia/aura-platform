@@ -3,6 +3,7 @@ import { getServerAuthUser } from '@/lib/serverAuth';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { creditWalletAtomic } from '@/lib/walletServer';
 import { releaseSessionWalletHold } from '@/lib/spidiSettlement';
+import { releaseReservationHeldStock } from '@/lib/stockServer';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -177,20 +178,8 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Restaurar stock SOLO si la reserva era 'ultimo_par' y el producto quedó apagado en 0
-    if (
-      (reservation.status === 'ultimo_par' || reservation.payment_type === 'ultimo_par') &&
-      reservation.store_id &&
-      reservation.product_id
-    ) {
-      await supabaseAdmin
-        .from('store_products')
-        .update({ is_active: true, stock: 1 })
-        .eq('store_id', reservation.store_id)
-        .eq('product_id', reservation.product_id)
-        .eq('stock', 0)
-        .eq('is_active', false);
-    }
+    // Restaurar stock apartado de forma idempotente (stock_reserved o ultimo_par)
+    await releaseReservationHeldStock(reservation);
 
     // Sincronizar miembro si era una reserva de Círculo
     if (reservation.aura_fee_mode === 'circulos') {

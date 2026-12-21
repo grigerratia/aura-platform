@@ -54,8 +54,11 @@ export default function EncargoGlobalListener() {
     // Sincronización inicial
     syncQuotes();
 
-    // 2. Sondeo de respaldo cada 2.5 segundos
-    const pollInterval = setInterval(syncQuotes, 2500);
+    // 2. Sondeo ligero de respaldo cada 12s (Realtime dispara al instante; se pausa en segundo plano)
+    const pollInterval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      syncQuotes();
+    }, 12000);
 
     // 3. Suscripción Realtime en Supabase a encargo_quotes
     const channel = supabase

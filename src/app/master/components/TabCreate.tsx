@@ -232,12 +232,12 @@ export default function TabCreate({ formData, setFormData, handleCreateEverythin
             <div className="flex bg-[#efede7] p-1.5 rounded-lg border border-[#2f3740]/12 w-full sm:w-auto shrink-0">
               <button type="button"
                 onClick={() => setFormData({ ...formData, owner_mode: 'existing' })}
-                className={`flex-1 sm:flex-initial px-5 py-2.5 text-sm font-bold rounded-lg transition-all duration-300 whitespace-nowrap ${formData.owner_mode === 'existing' ? 'bg-blue-600 text-white shadow-lg' : 'text-[#6c7682] hover:text-white hover:bg-slate-700'}`}>
+                className={`flex-1 sm:flex-initial px-5 py-2.5 text-sm font-bold rounded-lg transition-all duration-300 whitespace-nowrap ${formData.owner_mode === 'existing' ? 'bg-blue-600 text-white shadow-lg' : 'text-[#6c7682] hover:text-[#2f3740] hover:bg-[#e5e2da]'}`}>
                 Dueño Existente
               </button>
               <button type="button"
                 onClick={() => setFormData({ ...formData, owner_mode: 'new' })}
-                className={`flex-1 sm:flex-initial px-5 py-2.5 text-sm font-bold rounded-lg transition-all duration-300 whitespace-nowrap ${formData.owner_mode === 'new' ? 'bg-blue-600 text-white shadow-lg' : 'text-[#6c7682] hover:text-white hover:bg-slate-700'}`}>
+                className={`flex-1 sm:flex-initial px-5 py-2.5 text-sm font-bold rounded-lg transition-all duration-300 whitespace-nowrap ${formData.owner_mode === 'new' ? 'bg-blue-600 text-white shadow-lg' : 'text-[#6c7682] hover:text-[#2f3740] hover:bg-[#e5e2da]'}`}>
                 Nuevo Dueño
               </button>
             </div>

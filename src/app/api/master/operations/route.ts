@@ -88,7 +88,11 @@ export async function GET(req: NextRequest) {
         prev.accreditationFailed = true;
         prev.accreditationError = tx.recipient_accreditation_error || prev.accreditationError;
       }
-      if (tx.metadata && typeof tx.metadata === 'object' && tx.metadata.superseded_paid_incident) {
+      if (
+        tx.metadata &&
+        typeof tx.metadata === 'object' &&
+        (tx.metadata.superseded_payment_incident || tx.metadata.superseded_paid_incident)
+      ) {
         prev.supersededIncident = true;
       }
       spidiAlertsByResId.set(tx.reservation_id, prev);
@@ -213,7 +217,7 @@ export async function POST(req: NextRequest) {
 
       const { data: resRow, error: fetchErr } = await supabaseAdmin
         .from('reservations')
-        .select('id, status, product_id, store_stock_status')
+        .select('*')
         .eq('id', reservationId)
         .maybeSingle();
 
@@ -228,47 +232,47 @@ export async function POST(req: NextRequest) {
         );
       }
 
+      const nowIso = new Date().toISOString();
+
       // 1. Liberar cualquier retención de billetera en sesiones SPIDI pendientes
       const { data: openTxs } = await supabaseAdmin
         .from('spidi_transactions')
         .select('session_id')
         .eq('reservation_id', reservationId)
-        .in('status', ['pending', 'open', 'created', 'in_progress']);
+        .eq('status', 'created');
 
       for (const tx of openTxs || []) {
         if (tx.session_id) {
-          await releaseSessionWalletHold(tx.session_id, 'cancelled').catch(() => {});
           await supabaseAdmin
             .from('spidi_transactions')
-            .update({ status: 'cancelled' })
+            .update({ status: 'expired', updated_at: nowIso })
             .eq('session_id', tx.session_id)
-            .in('status', ['pending', 'open', 'created', 'in_progress']);
-        }
-      }
-
-      // 2. Restaurar stock si era último par y el producto sigue desactivado en 0
-      if (resRow.store_stock_status === 'ultimo_par' && resRow.product_id) {
-        const { data: prod } = await supabaseAdmin
-          .from('products')
-          .select('id, stock, is_active')
-          .eq('id', resRow.product_id)
-          .maybeSingle();
-        if (prod && Number(prod.stock || 0) === 0 && prod.is_active === false) {
-          await supabaseAdmin
-            .from('products')
-            .update({ stock: 1, is_active: true })
-            .eq('id', prod.id);
+            .eq('status', 'created');
+          await releaseSessionWalletHold(tx.session_id, 'cancelled').catch(() => {});
         }
       }
 
       const { error } = await supabaseAdmin
         .from('reservations')
-        .update({ status: 'cancelled' })
+        .update({ status: 'cancelled', updated_at: nowIso })
         .eq('id', reservationId);
 
       if (error) {
         return NextResponse.json({ error: error.message }, { status: 500 });
       }
+
+      // 2. Restaurar stock en store_products si la reserva tenía stock apartado o ultimo_par
+      const { releaseReservationHeldStock } = await import('@/lib/stockServer');
+      await releaseReservationHeldStock(resRow);
+
+      // 3. Si pertenecía a un Círculo, cancelar participación del miembro
+      if (resRow.aura_fee_mode === 'circulos') {
+        await supabaseAdmin
+          .from('circulo_members')
+          .update({ status: 'CANCELLED', updated_at: nowIso })
+          .eq('reservation_id', reservationId);
+      }
+
       return NextResponse.json({ success: true });
     }
 
@@ -285,18 +289,41 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'Indica el motivo del reembolso.' }, { status: 400 });
       }
 
+      if (reservationId) {
+        const { data: targetRes } = await supabaseAdmin
+          .from('reservations')
+          .select('id, aura_fee_status')
+          .eq('id', reservationId)
+          .maybeSingle();
+
+        if (String(targetRes?.aura_fee_status || '').toLowerCase() === 'refunded_to_wallet') {
+          return NextResponse.json(
+            { error: 'Esta operación ya tiene un reembolso acreditado a Billetera Aura.' },
+            { status: 409 }
+          );
+        }
+      }
+
       const creditRes = await creditWalletAtomic({
         userId,
         reservationId: reservationId || null,
         amountUsd: Number(amountUsd.toFixed(2)),
         type: 'master_refund',
         description: `Reembolso Master: ${reason}`,
+        refTag: reservationId ? `master_refund_${reservationId}` : undefined,
       });
 
       if (!creditRes.ok) {
         return NextResponse.json(
           { error: creditRes.error || 'No se pudo abonar el reembolso a la billetera.' },
           { status: creditRes.error === 'Perfil no encontrado' ? 404 : 500 }
+        );
+      }
+
+      if (!creditRes.applied) {
+        return NextResponse.json(
+          { error: 'Este reembolso ya fue procesado anteriormente.' },
+          { status: 409 }
         );
       }
 

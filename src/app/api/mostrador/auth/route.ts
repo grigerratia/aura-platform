@@ -16,6 +16,7 @@ const intentosMostrador = new Map<string, { fallos: number; bloqueadoHasta: numb
 
 function claveIntento(req: NextRequest, storeId: string): string {
   const ip =
+    req.headers.get('x-vercel-forwarded-for')?.split(',')[0]?.trim() ||
     req.headers.get('x-real-ip')?.trim() ||
     req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
     'local';
@@ -66,12 +67,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Tienda no encontrada.' }, { status: 404 });
     }
 
-    if (String(tienda.verification_status || '').toUpperCase() === 'SUSPENDED') {
-      return NextResponse.json(
-        { error: 'Esta tienda está pausada temporalmente. Contacta a soporte Aura.' },
-        { status: 403 }
-      );
-    }
+    const isSuspended = String(tienda.verification_status || '').toUpperCase() === 'SUSPENDED';
 
     if (tienda.owner_id) {
       const { data: ownerProf } = await supabaseAdmin
@@ -79,7 +75,7 @@ export async function POST(req: NextRequest) {
         .select('is_blocked')
         .eq('id', tienda.owner_id)
         .maybeSingle();
-      if (ownerProf?.is_blocked) {
+      if (ownerProf?.is_blocked && !isSuspended) {
         return NextResponse.json(
           { error: 'La cuenta de este comercio se encuentra suspendida.' },
           { status: 403 }
@@ -87,7 +83,13 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const pinReal = String(tienda.cashier_access_pin || '1234').trim();
+    const pinReal = String(tienda.cashier_access_pin || '').trim();
+    if (!pinReal || pinReal.length < 4) {
+      return NextResponse.json(
+        { error: 'El comercio aún no ha configurado un PIN válido de Mostrador.' },
+        { status: 403 }
+      );
+    }
     if (!compararSeguro(pinIngresado, pinReal)) {
       const fallos = (estado?.fallos || 0) + 1;
       const bloqueadoHasta = fallos >= MAX_INTENTOS ? ahora + BLOQUEO_MS : 0;
@@ -109,7 +111,7 @@ export async function POST(req: NextRequest) {
     intentosMostrador.delete(key);
 
     const token = crearTokenSesion({ role: 'mostrador', storeId: tienda.id }, DURACION_TURNO_SEG);
-    const res = NextResponse.json({ authenticated: true });
+    const res = NextResponse.json({ authenticated: true, suspended: isSuspended });
     res.cookies.set(COOKIE_MOSTRADOR, token, {
       httpOnly: true,
       sameSite: 'lax',

@@ -1,10 +1,12 @@
+import type { Metadata } from 'next';
 import { createClient } from '@/lib/server';
+import { supabaseAdmin, supabaseAdminStatus } from '@/lib/supabaseAdmin';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { MapPin, CheckCircle } from 'lucide-react';
 import getDolarTasa from '@/util/getDolarTasa';
 import { calcularPrecioProducto } from '@/lib/precios';
-import { isStoreVerified } from '@/lib/storeStatus';
+import { isStoreVerified, PUBLIC_STORE_COLUMNS, sanitizePublicStore } from '@/lib/storeStatus';
 import { getEffectiveProduct } from '@/lib/flashDeals';
 import { Product, Store } from '@/types';
 import ProductTopBar from './ProductTopBar';
@@ -13,6 +15,54 @@ import ProductActions from './ProductActions';
 import ReportButton from '@/components/ui/ReportButton';
 import LegalFooter from '@/components/ui/LegalFooter';
 import './producto.css';
+
+export async function generateMetadata({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ store?: string }>;
+}): Promise<Metadata> {
+  try {
+    const { id } = await params;
+    const { store: storeParam } = await searchParams;
+    const supabase = supabaseAdminStatus.ok ? supabaseAdmin : await createClient();
+    const storeSelect = supabaseAdminStatus.ok ? 'stores (*)' : `stores (${PUBLIC_STORE_COLUMNS})`;
+
+    let q = supabase
+      .from('store_products')
+      .select(`price, products (name, description, image_url, imageUrl), ${storeSelect}`)
+      .eq('product_id', id.trim())
+      .eq('is_active', true);
+
+    if (storeParam) q = q.eq('store_id', storeParam);
+    const { data } = await q.limit(1).maybeSingle();
+    if (!data) return { title: 'Producto · Aura' };
+
+    const rawProd = (data as any).products || {};
+    const rawStore = (data as any).stores || {};
+    if (!isStoreVerified(rawStore)) return { title: 'Producto · Aura' };
+
+    const title = `${rawProd.name || 'Producto'} · ${rawStore.name || 'Aura'}`;
+    const price = Number((data as any).price || 0);
+    const desc =
+      rawProd.description ||
+      `Disponible por $${price.toFixed(2)} USD en ${rawStore.name || 'vitrina verificada'} (${rawStore.zone || 'Venezuela'}). Aparta en Aura.`;
+    const img = rawProd.image_url || rawProd.imageUrl || '/logo-h-512.png';
+
+    return {
+      title,
+      description: desc,
+      openGraph: {
+        title,
+        description: desc,
+        images: [img],
+      },
+    };
+  } catch {
+    return { title: 'Producto · Aura' };
+  }
+}
 
 export default async function ProductPage({
   params,
@@ -25,11 +75,12 @@ export default async function ProductPage({
   const { store: storeParam, modo: modoParam } = await searchParams;
   const productId = id.trim();
 
-  const supabase = await createClient();
+  const supabase = supabaseAdminStatus.ok ? supabaseAdmin : await createClient();
+  const storeSelect = supabaseAdminStatus.ok ? 'stores (*)' : `stores (${PUBLIC_STORE_COLUMNS})`;
 
   let query = supabase
     .from('store_products')
-    .select('*, products (*), stores (*)')
+    .select(`*, products (*), ${storeSelect}`)
     .eq('product_id', productId)
     .eq('is_active', true);
 
@@ -114,16 +165,23 @@ export default async function ProductPage({
     clearance_badge: effDiscount > 0 ? `-${effDiscount}%` : undefined,
   };
 
+  const sanitizedStore = sanitizePublicStore(rawStore as Record<string, unknown>);
   const store: Store = {
-    id: rawStore.id || sp.store_id,
-    name: rawStore.name || 'Tienda',
-    slug: rawStore.slug || '',
-    whatsapp: rawStore.whatsapp || rawStore.owner_whatsapp,
-    owner_whatsapp: rawStore.owner_whatsapp || rawStore.whatsapp,
-    address: rawStore.address || rawStore.zone || 'Cumaná',
-    zone: rawStore.zone || 'Cumaná',
-    badges: rawStore.badges || [],
-    logo_url: rawStore.logo_url,
+    ...sanitizedStore,
+    id: sanitizedStore.id || sp.store_id,
+    name: sanitizedStore.name || 'Tienda',
+    slug: sanitizedStore.slug || '',
+    whatsapp: sanitizedStore.whatsapp
+      ? String(sanitizedStore.whatsapp)
+      : sanitizedStore.owner_whatsapp
+      ? String(sanitizedStore.owner_whatsapp)
+      : undefined,
+    owner_whatsapp: sanitizedStore.owner_whatsapp || sanitizedStore.whatsapp,
+    address: sanitizedStore.address || sanitizedStore.zone || 'Cumaná',
+    zone: sanitizedStore.zone || 'Cumaná',
+    badges: sanitizedStore.badges || [],
+    logo_url: sanitizedStore.logo_url,
+    has_spidi_split: Boolean(sanitizedStore.has_spidi_split),
   };
 
   const rawGallery: string[] = [];

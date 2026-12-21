@@ -81,20 +81,30 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    if (!isStoreVerified(matchedStore)) {
+      return NextResponse.json(
+        { error: 'La tienda aún no está verificada o se encuentra pausada.' },
+        { status: 403 }
+      );
+    }
+
     const { data: reqRow } = await supabaseAdmin
       .from('encargo_requests')
       .select('id, status, expires_at')
       .eq('id', requestId)
       .maybeSingle();
 
-    if (!reqRow || reqRow.status !== 'OPEN') {
+    const isReqExpired = Boolean(
+      reqRow?.expires_at && new Date(reqRow.expires_at).getTime() <= Date.now()
+    );
+
+    if (!reqRow || reqRow.status !== 'OPEN' || isReqExpired) {
       return NextResponse.json(
-        { error: 'La solicitud de Encargo ya no está abierta.' },
+        { error: 'La solicitud de Encargo ya expiró o no está abierta.' },
         { status: 409 }
       );
     }
 
-    const anonymousZone = matchedStore.sector_zone || matchedStore.zone || 'Centro de Cumaná';
     const { data: quote, error: qErr } = await supabaseAdmin
       .from('encargo_quotes')
       .insert([
@@ -104,9 +114,7 @@ export async function POST(req: NextRequest) {
           price_usd: Number(parsedPrice.toFixed(2)),
           quick_note: note ? String(note).slice(0, 90) : null,
           photo_url: photoUrl || null,
-          anonymous_zone: anonymousZone,
-          store_rating: Number(matchedStore.rating || 5.0),
-          status: 'PENDING',
+          status: 'SENT',
         },
       ])
       .select('*')

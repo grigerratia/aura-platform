@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
-import { validateSpidiAmountAndCurrency, verifySpidiWebhookSignature } from '@/lib/spidi';
+import {
+  getSpidiSessionStatus,
+  validateSpidiAmountAndCurrency,
+  verifySpidiWebhookSignature,
+} from '@/lib/spidi';
 import {
   extractSpidiPaymentMeta,
   failSession,
@@ -11,7 +15,7 @@ import {
 } from '@/lib/spidiSettlement';
 
 const TX_COLUMNS =
-  'session_id, phase, reservation_pin, reservation_id, status, bank_reference_id, amount_usd, expected_amount_usd, store_amount_usd, aura_fee_usd, spidi_transaction_url, receiver_credits, receiver_credits_summary';
+  'session_id, phase, reservation_pin, reservation_id, status, bank_reference_id, amount_usd, expected_amount_usd, store_amount_usd, aura_fee_usd, spidi_transaction_url, receiver_credits, receiver_credits_summary, metadata';
 
 export async function POST(req: NextRequest) {
   try {
@@ -21,15 +25,28 @@ export async function POST(req: NextRequest) {
     const timestamp = req.headers.get('spidi-timestamp');
     const idempotencyKey = req.headers.get('idempotency-key');
 
-    if (!verifySpidiWebhookSignature(rawBody, timestamp, signature)) {
-      console.warn('[SPIDI Webhook] Firma inválida, timestamp expirado o cabeceras faltantes.', {
-        hasTimestamp: Boolean(timestamp),
-        hasSignature: Boolean(signature),
-      });
-      return NextResponse.json(
-        { error: 'Firma inválida, timestamp vencido o cabeceras incompletas.' },
-        { status: 401 }
+    const freshSignatureOk = verifySpidiWebhookSignature(rawBody, timestamp, signature, undefined, 300);
+    let delayedRetrySignatureOk = false;
+
+    if (!freshSignatureOk) {
+      // Soportar reintentos tardíos de SPIDI (hasta 24h) solo si el HMAC es válido y confirmamos contra API de SPIDI
+      delayedRetrySignatureOk = verifySpidiWebhookSignature(
+        rawBody,
+        timestamp,
+        signature,
+        undefined,
+        86400
       );
+      if (!delayedRetrySignatureOk) {
+        console.warn('[SPIDI Webhook] Firma inválida, timestamp expirado o cabeceras faltantes.', {
+          hasTimestamp: Boolean(timestamp),
+          hasSignature: Boolean(signature),
+        });
+        return NextResponse.json(
+          { error: 'Firma inválida, timestamp vencido o cabeceras incompletas.' },
+          { status: 401 }
+        );
+      }
     }
 
     const payload = JSON.parse(rawBody);
@@ -69,7 +86,7 @@ export async function POST(req: NextRequest) {
       .eq('session_id', sessionId)
       .maybeSingle();
 
-    const tx = txData as SpidiTxRow | null;
+    const tx = txData as (SpidiTxRow & { metadata?: Record<string, any> | null }) | null;
     if (!tx || !tx.phase) {
       console.warn('[SPIDI Webhook] Sesión desconocida o sin fase, se ignora:', sessionId);
       return NextResponse.json({
@@ -78,6 +95,39 @@ export async function POST(req: NextRequest) {
         received: true,
         ignored: 'sesion_desconocida',
       });
+    }
+
+    const existingMeta: Record<string, any> =
+      tx.metadata && typeof tx.metadata === 'object' ? tx.metadata : {};
+    const processedKeys: string[] = Array.isArray(existingMeta.processedIdempotencyKeys)
+      ? existingMeta.processedIdempotencyKeys
+      : [];
+
+    if (idempotencyKey && processedKeys.includes(idempotencyKey)) {
+      return NextResponse.json({
+        success: true,
+        message: 'Aviso deduplicado en historial de sesión.',
+        deduplicated: true,
+      });
+    }
+
+    // Si es un reintento tardío (>5m), confirmar estado vivo directamente contra la API de SPIDI
+    if (delayedRetrySignatureOk && (event === 'payment_session.paid' || event === 'payment_session.accredited')) {
+      try {
+        const liveSession = await getSpidiSessionStatus(sessionId);
+        const liveSt = String(liveSession?.status || '').toLowerCase();
+        if (liveSt !== 'paid' && liveSt !== 'accredited') {
+          return NextResponse.json(
+            { error: 'Estado remoto SPIDI no confirma pago en reintento tardío.' },
+            { status: 409 }
+          );
+        }
+      } catch {
+        return NextResponse.json(
+          { error: 'No se pudo verificar estado remoto de reintento tardío.' },
+          { status: 503 }
+        );
+      }
     }
 
     const meta = extractSpidiPaymentMeta(data);
@@ -102,10 +152,12 @@ export async function POST(req: NextRequest) {
           console.error(
             `[SPIDI Webhook] BLOQUEADO por inconsistencia de monto/moneda (${sessionId}): ${check.reason}`
           );
+          // Preservar metadata existente (walletAppliedUsd / walletUserId) para no perder holds de billetera
           await supabaseAdmin
             .from('spidi_transactions')
             .update({
               metadata: {
+                ...existingMeta,
                 amountMismatchIncident: {
                   event,
                   reason: check.reason,
@@ -133,6 +185,25 @@ export async function POST(req: NextRequest) {
             receiverCreditsSummary: meta.receiverCreditsSummary,
           }
         );
+
+        if (idempotencyKey) {
+          const nextKeys = Array.from(new Set([...processedKeys, idempotencyKey])).slice(-20);
+          const { data: freshTx } = await supabaseAdmin
+            .from('spidi_transactions')
+            .select('metadata')
+            .eq('session_id', sessionId)
+            .maybeSingle();
+          const baseMeta =
+            freshTx?.metadata && typeof freshTx.metadata === 'object'
+              ? freshTx.metadata
+              : existingMeta;
+          await supabaseAdmin
+            .from('spidi_transactions')
+            .update({
+              metadata: { ...baseMeta, processedIdempotencyKeys: nextKeys },
+            })
+            .eq('session_id', sessionId);
+        }
         break;
       }
 

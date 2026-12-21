@@ -17,11 +17,41 @@ export const viewport: Viewport = {
   viewportFit: 'cover',
 };
 
+const APP_URL = (process.env.NEXT_PUBLIC_APP_URL || 'https://aura.grigerdev.com').replace(
+  /\/+$/,
+  ''
+);
+
 export const metadata: Metadata = {
+  metadataBase: new URL(APP_URL),
   title: 'Aura — Tu Centro Comercial Local',
   description:
     'Descubre productos reales en vitrinas locales, aparta en 1 clic con precio claro y retira en tienda o paga protegido con SPIDI.',
   applicationName: 'Aura',
+  openGraph: {
+    type: 'website',
+    locale: 'es_VE',
+    url: APP_URL,
+    siteName: 'Aura',
+    title: 'Aura — Tu Centro Comercial Local',
+    description:
+      'Vitrinas físicas verificadas en Venezuela. Aparta productos reales con precio claro y retira en tienda o paga protegido con SPIDI.',
+    images: [
+      {
+        url: '/logo-h-512.png',
+        width: 512,
+        height: 512,
+        alt: 'Aura — Tu Centro Comercial Local',
+      },
+    ],
+  },
+  twitter: {
+    card: 'summary',
+    title: 'Aura — Tu Centro Comercial Local',
+    description:
+      'Descubre productos reales en vitrinas locales verificadas y aparta en segundos.',
+    images: ['/logo-h-512.png'],
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',

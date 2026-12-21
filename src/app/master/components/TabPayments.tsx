@@ -173,6 +173,7 @@ export default function TabPayments({ onRefresh }: { onRefresh?: () => void }) {
       setRefundOp(null);
       setRefundAmount('');
       setRefundReason('');
+      await fetchOperations();
       onRefresh?.();
     } catch (err: any) {
       showFeedback('err', err?.message || 'Error emitiendo reembolso.');
@@ -421,7 +422,7 @@ export default function TabPayments({ onRefresh }: { onRefresh?: () => void }) {
                       </td>
                       <td>
                         <div className="aura-master-cell-actions">
-                          {op.userId && op.channel !== 'free_3h' && (
+                          {op.userId && op.channel !== 'free_3h' && !op.isRefunded && (
                             <button
                               type="button"
                               onClick={() => {

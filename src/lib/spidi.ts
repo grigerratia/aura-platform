@@ -140,7 +140,7 @@ export const AURA_FEE_RATE = 0.04;
 export const AURA_FEE_MIN_USD = 0.5;
 export const AURA_FEE_MAX_USD = 25.0;
 export const STORE_DEPOSIT_RATE = 0.3;
-export const STORE_FULL_RATE = 0.95;
+export const STORE_FULL_RATE = 1.0;
 export const CIRCULO_AURA_FEE_RATE = 0.03;
 
 export function computeCirculoAuraFeeUsd(
@@ -249,7 +249,7 @@ export async function createSpidiButtonSession(
   const safeAmountUsd = Math.max(0.5, Number(params.amountUsd.toFixed(2)));
   const duration = Math.min(20, Math.max(5, params.durationMinutes || 20));
   const baseUrl = (
-    process.env.NEXT_PUBLIC_APP_URL || 'https://aura-platform.vercel.app'
+    process.env.NEXT_PUBLIC_APP_URL || 'https://aura.grigerdev.com'
   ).replace(/\/+$/, '');
 
   const identifierLabel =

@@ -151,11 +151,13 @@ export async function obtenerEstadoCirculos(usuarioId?: string | null): Promise<
       gruposPorId[g.id] = grupoLimpio;
     });
 
-    // 2. Participaciones propias del usuario (incluyendo UNLOCKED recientes de las últimas 24h)
+    // 2. Participaciones propias del usuario (sin seleccionar columnas revocadas customer_phone/pin_code de circulo_members)
     if (usuarioId && UUID_RE.test(usuarioId)) {
       const { data: misParticipaciones } = await supabase
         .from('circulo_members')
-        .select('*, circulo_groups(*, circulo_members(id, user_id, customer_name, units_requested, selected_variant, status, created_at))')
+        .select(
+          'id, group_id, user_id, customer_name, units_requested, selected_variant, status, reservation_id, created_at, updated_at, circulo_groups(*, circulo_members(id, user_id, customer_name, units_requested, selected_variant, status, created_at))'
+        )
         .eq('user_id', usuarioId)
         .in('status', ['JOINED', 'CONFIRMED'])
         .order('created_at', { ascending: false })
@@ -169,7 +171,7 @@ export async function obtenerEstadoCirculos(usuarioId?: string | null): Promise<
       if (resIds.length > 0) {
         const { data: resRows } = await supabase
           .from('reservations')
-          .select('id, status, aura_fee_status, unlock_fee_usd')
+          .select('id, pin_code, customer_phone, status, aura_fee_status, unlock_fee_usd')
           .in('id', resIds);
         (resRows || []).forEach((r: any) => reservasById.set(r.id, r));
       }
@@ -206,11 +208,11 @@ export async function obtenerEstadoCirculos(usuarioId?: string | null): Promise<
           group_id: m.group_id,
           user_id: m.user_id,
           customer_name: m.customer_name,
-          customer_phone: m.customer_phone,
+          customer_phone: resInfo?.customer_phone || '',
           units_requested: m.units_requested,
           selected_variant: m.selected_variant || 'Estándar',
           status: m.status,
-          pin_code: m.pin_code,
+          pin_code: resInfo?.pin_code || null,
           reservation_id: m.reservation_id,
           reservation_status: resStatus,
           aura_fee_status: resInfo?.aura_fee_status || null,
@@ -293,12 +295,19 @@ export async function unirseACirculo(params: {
   );
 
   try {
-    // 1. Reglas anti-fantasma: reputación mínima >= 80 pts
+    // 1. Verificar bloqueo de cuenta y reputación
     const { data: perfil } = await supabase
       .from('profiles')
-      .select('trust_score')
+      .select('trust_score, is_blocked, block_reason')
       .eq('id', usuarioId)
       .maybeSingle();
+
+    if (perfil?.is_blocked) {
+      return {
+        exito: false,
+        error: perfil.block_reason || 'Tu cuenta está suspendida temporalmente.',
+      };
+    }
 
     const reputacion = Math.max(0, Number(perfil?.trust_score ?? 0));
 
@@ -320,7 +329,7 @@ export async function unirseACirculo(params: {
       .gt('expires_at', ahora)
       .maybeSingle();
 
-    // 3. Verificar límite de círculos activos simultáneas (solo si entra a una nueva)
+    // 3. Verificar límite de círculos activos simultáneos (solo salas OPEN vigentes, ignorando salas vencidas)
     const yaEstaEnEsteGrupo = Boolean(
       grupoActual?.circulo_members?.some(
         (m: any) => m.user_id === usuarioId && m.status === 'JOINED'
@@ -328,21 +337,25 @@ export async function unirseACirculo(params: {
     );
 
     if (!yaEstaEnEsteGrupo) {
-      const { count: activasCount } = await supabase
+      const { data: misJoined } = await supabase
         .from('circulo_members')
-        .select('id', { count: 'exact', head: true })
+        .select('id, circulo_groups!inner(status, expires_at)')
         .eq('user_id', usuarioId)
-        .eq('status', 'JOINED');
+        .eq('status', 'JOINED')
+        .eq('circulo_groups.status', 'OPEN')
+        .gt('circulo_groups.expires_at', ahora);
 
-      if ((activasCount || 0) >= MAX_CIRCULOS_ACTIVOS_POR_USUARIO) {
+      const activasCount = Array.isArray(misJoined) ? misJoined.length : 0;
+
+      if (activasCount >= MAX_CIRCULOS_ACTIVOS_POR_USUARIO) {
         return {
           exito: false,
-          error: `Ya participas en ${MAX_CIRCULOS_ACTIVOS_POR_USUARIO} Círculos activos. Completa o libera una antes de entrar a otra.`,
+          error: `Ya participas en ${MAX_CIRCULOS_ACTIVOS_POR_USUARIO} Círculos activos. Completa o libera uno antes de entrar a otro.`,
         };
       }
     }
 
-    // 4. Crear grupo si no existe aún
+    // 4. Crear grupo si no existe aún (el trigger Fase 3 limpia salas vencidas y valida precio real)
     if (!grupoActual) {
       const venceEn = new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString();
       const { data: creado, error: errCrear } = await supabase
@@ -371,6 +384,7 @@ export async function unirseACirculo(params: {
           .eq('store_id', storeId)
           .eq('product_id', productId)
           .eq('status', 'OPEN')
+          .gt('expires_at', ahora)
           .maybeSingle();
         if (!reintento) {
           return { exito: false, error: errCrear.message || 'No se pudo iniciar el círculo.' };

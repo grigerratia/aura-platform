@@ -309,11 +309,16 @@ export default function ProductFormModal({
               <label className="aura-pform__label">Stock</label>
               <input
                 type="number"
-                min="1"
+                min="0"
                 required
                 placeholder="10"
                 value={formData.stock}
-                onChange={(e) => setFormData({ ...formData, stock: parseInt(e.target.value) || 0 })}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    stock: e.target.value === '' ? 0 : Math.max(0, parseInt(e.target.value, 10) || 0),
+                  })
+                }
                 className="aura-pform__input"
               />
             </div>

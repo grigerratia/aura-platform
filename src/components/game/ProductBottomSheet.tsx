@@ -303,16 +303,27 @@ export default function ProductBottomSheet({
       if (savedPhone) setCustomerPhone(savedPhone);
     }
 
-    const currentStoreRes = useReservations.getState().activeReservation;
-    if (
-      currentStoreRes &&
-      (currentStoreRes.product_id === product.id ||
-        currentStoreRes.product_name === product.name)
-    ) {
+    const state = useReservations.getState();
+    const candidates = [
+      ...(Array.isArray(state.activeReservations) ? state.activeReservations : []),
+      ...(state.activeReservation ? [state.activeReservation] : []),
+    ];
+    const currentStoreRes =
+      candidates.find(
+        (r) =>
+          r &&
+          (r.product_id === product.id || r.product_name === product.name) &&
+          (!store?.id || !r.store_id || r.store_id === store.id)
+      ) || null;
+    if (currentStoreRes) {
       setActiveRes(currentStoreRes);
       const resPin = currentStoreRes.pin_code || currentStoreRes.pin || '';
       if (resPin) setGeneratedPin(resPin);
       if (currentStoreRes.selected_size) setSelectedVariant(currentStoreRes.selected_size);
+
+      const curSt = String(currentStoreRes.status || '');
+      const isPendingSemaphore =
+        curSt === 'pending' || curSt === 'pendiente' || curSt === 'PENDING_STOCK_CHECK';
 
       const isPaidSplitOrApartado =
         currentStoreRes.spidi_split_status === 'paid' ||
@@ -325,10 +336,11 @@ export default function ProductBottomSheet({
       const isApartadoFlow =
         currentStoreRes.payment_type === 'apartado_7d' ||
         currentStoreRes.payment_type === 'apartado_15d' ||
-        currentStoreRes.current_step === 'OPTION_B_LAYAWAY' ||
-        currentStoreRes.current_step === 'OPTION_B_CONFIRMED';
+        currentStoreRes.current_step === 'OPTION_B_LAYAWAY';
 
-      if (isPaidSplitOrApartado) {
+      if (isPendingSemaphore) {
+        setStep('WAITING_VERIFICATION');
+      } else if (isPaidSplitOrApartado) {
         const paidFull =
           currentStoreRes.store_payment_mode === 'full_100' ||
           currentStoreRes.store_payment_mode === 'full_95' ||
@@ -357,25 +369,17 @@ export default function ProductBottomSheet({
         setSplitMode(restoredMode);
         setStep('OPTION_B_LAYAWAY');
       } else if (
-        currentStoreRes.payment_type === 'reserva_3h' ||
+        curSt === 'confirmed' ||
+        curSt === 'confirmada' ||
+        curSt === 'QR_ACTIVE' ||
         currentStoreRes.current_step === 'OPTION_A_TICKET'
       ) {
         setTimeLeft(computeRemainingHMS(currentStoreRes.expires_at));
         setStep('OPTION_A_TICKET');
-      } else if (
-        currentStoreRes.status === 'confirmed' ||
-        currentStoreRes.status === 'confirmada' ||
-        currentStoreRes.status === 'STOCK_VERIFIED' ||
-        currentStoreRes.status === 'ultimo_par'
-      ) {
-        setStockConfirmationType(
-          currentStoreRes.status === 'ultimo_par' ? 'yellow' : 'green'
-        );
+      } else if (curSt === 'STOCK_VERIFIED' || curSt === 'ultimo_par') {
+        setStockConfirmationType(curSt === 'ultimo_par' ? 'yellow' : 'green');
         setStep('STOCK_CONFIRMED');
-      } else if (
-        currentStoreRes.status === 'pending' ||
-        currentStoreRes.status === 'PENDING_STOCK_CHECK'
-      ) {
+      } else {
         setStep('STOCK_CONFIRMED');
       }
     } else {
@@ -471,9 +475,9 @@ export default function ProductBottomSheet({
     setPaidAmountOverride(null);
   };
 
-  // Helper servidor para crear la reserva real SOLO cuando el comprador confirma 3h o inicia SPIDI
+  // Helper servidor para crear solicitud de Semáforo (check_stock, 10m) o reserva directa
   const createServerReservation = async (
-    mode: 'reserva_3h' | 'apartado_7d'
+    mode: 'check_stock' | 'reserva_3h' | 'apartado_7d'
   ): Promise<Reservation | null> => {
     if (!product) return null;
     const isValidUUID = (id?: string | null): id is string =>
@@ -552,10 +556,10 @@ export default function ProductBottomSheet({
     return mapped;
   };
 
-  // PASO 1 -> Mostrar opciones (3h gratis vs 7 días SPIDI) SIN crear reserva fantasma en BD todavía
+  // PASO 1 -> Enviar alerta al Semáforo de Mostrador (expira sola en 10 min si nadie responde)
   const handleRequestAvailability = async () => {
     if (product) recordProductReserve(product);
-    if (!product) return;
+    if (!product || isSubmitting) return;
     if (!currentUserId) {
       toast.info('Inicia sesión para apartar este producto.');
       return;
@@ -570,13 +574,36 @@ export default function ProductBottomSheet({
     }
 
     playTap();
-    const isLowStock =
-      typeof product.stock === 'number' && product.stock > 0 && product.stock <= 2;
-    setStockConfirmationType(isLowStock ? 'yellow' : 'green');
-    setStep('STOCK_CONFIRMED');
+    setIsSubmitting(true);
+    try {
+      const created = await createServerReservation('check_stock');
+      if (!created) return;
+
+      const st = String(created.status || '');
+      if (st === 'STOCK_VERIFIED' || st === 'ultimo_par') {
+        setStockConfirmationType(st === 'ultimo_par' ? 'yellow' : 'green');
+        setStep('STOCK_CONFIRMED');
+      } else if (st === 'confirmed' || st === 'confirmada' || st === 'QR_ACTIVE') {
+        if (
+          created.spidi_split_status === 'paid' ||
+          created.spidi_split_status === 'accredited' ||
+          created.current_step === 'OPTION_B_CONFIRMED'
+        ) {
+          setSpidiPaid(true);
+          setStep('OPTION_B_CONFIRMED');
+        } else {
+          setTimeLeft(computeRemainingHMS(created.expires_at));
+          setStep('OPTION_A_TICKET');
+        }
+      } else {
+        setStep('WAITING_VERIFICATION');
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
-  // Escucha en vivo de cambios desde mostrador (entregado o cancelado)
+  // Escucha en vivo de cambios desde mostrador (semáforo confirmado, entregado o agotado + timeout 10m)
   useEffect(() => {
     const watched =
       step === 'WAITING_VERIFICATION' ||
@@ -591,6 +618,28 @@ export default function ProductBottomSheet({
     );
 
     const handleStateUpdate = (status: string, dbData?: any) => {
+      if (
+        (status === 'STOCK_VERIFIED' || status === 'ultimo_par') &&
+        step === 'WAITING_VERIFICATION'
+      ) {
+        playUnlockSuccess();
+        const updatedRes: Reservation = dbData
+          ? {
+              ...activeRes,
+              ...dbData,
+              pin: dbData.pin_code || activeRes.pin,
+              pin_code: dbData.pin_code || activeRes.pin_code,
+              status: status as ReservationStatus,
+            }
+          : { ...activeRes, status: status as ReservationStatus };
+        setActiveRes(updatedRes);
+        setActiveReservation(updatedRes);
+        activeResRef.current = updatedRes;
+        setStockConfirmationType(status === 'ultimo_par' ? 'yellow' : 'green');
+        setStep('STOCK_CONFIRMED');
+        return;
+      }
+
       if (status === 'completed' || status === 'COMPLETED_IN_STORE' || status === 'completada') {
         playUnlockSuccess();
         const completedRes = dbData ? { ...activeRes, ...dbData } : activeRes;
@@ -612,6 +661,7 @@ export default function ProductBottomSheet({
         status === 'cancelada' ||
         status === 'REJECTED_OUT_OF_STOCK'
       ) {
+        clearActiveReservation(resId || targetPin);
         setStep('OUT_OF_STOCK');
       }
     };
@@ -635,6 +685,28 @@ export default function ProductBottomSheet({
       .subscribe();
 
     const pollInterval = setInterval(async () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+
+      // Auto-limpiar si pasaron los 10 minutos sin respuesta del mostrador
+      if (
+        step === 'WAITING_VERIFICATION' &&
+        activeRes.expires_at &&
+        new Date(activeRes.expires_at).getTime() <= Date.now()
+      ) {
+        try {
+          await fetch('/api/reservations/cancel', {
+            method: 'POST',
+            headers: await getAuthHeaders({ 'Content-Type': 'application/json' }),
+            body: JSON.stringify({ reservationId: resId, pin: targetPin }),
+          });
+        } catch {}
+        clearActiveReservation(resId || targetPin);
+        toast.info('La tienda no respondió a tiempo. Tu solicitud fue cerrada sin cargos.');
+        setStep('SELECTION');
+        setActiveRes(null);
+        return;
+      }
+
       try {
         let query = supabase.from('reservations').select('*');
         if (isValidUUID) query = query.eq('id', resId);
@@ -647,13 +719,13 @@ export default function ProductBottomSheet({
           .maybeSingle();
         if (data?.status) handleStateUpdate(data.status, data);
       } catch {}
-    }, 3500);
+    }, 6000);
 
     return () => {
       supabase.removeChannel(channel);
       clearInterval(pollInterval);
     };
-  }, [step, activeRes, playUnlockSuccess, clearActiveReservation]);
+  }, [step, activeRes, playUnlockSuccess, clearActiveReservation, setActiveReservation, toast]);
 
   // ==============================================================================
   // SPIDI SPLIT: PAGO ÚNICO EN 1 SOLA SESIÓN
@@ -904,7 +976,7 @@ export default function ProductBottomSheet({
     };
   }, [step, currentPinForSync, spidiSession, spidiPaid]);
 
-  // OPCIÓN A: RETIRO HOY (3 HORAS GRATIS) — crea la reserva real en servidor con validaciones
+  // OPCIÓN A: RETIRO HOY (3 HORAS GRATIS) — confirma en servidor (incluso al volver desde Opción B o tras Semáforo)
   const handleSelectOptionA = async () => {
     if (isSubmitting) return;
     playTap();
@@ -912,18 +984,51 @@ export default function ProductBottomSheet({
     setIsSubmitting(true);
 
     try {
-      let created = activeRes;
+      let current = activeResRef.current || activeRes;
       const hasUuid = Boolean(
-        created?.id &&
-          /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(created.id)
+        current?.id &&
+          /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(current.id)
       );
 
-      if (!created || !hasUuid) {
-        created = await createServerReservation('reserva_3h');
-        if (!created) return;
+      if (!current || !hasUuid) {
+        current = await createServerReservation('reserva_3h');
+        if (!current) return;
+      } else {
+        const res = await fetch('/api/reservations/select-mode', {
+          method: 'POST',
+          headers: await getAuthHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({
+            reservationId: current.id,
+            mode: 'reserva_3h',
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data?.success || !data?.reservation) {
+          if (data?.code === 'OUT_OF_STOCK') {
+            setStep('OUT_OF_STOCK');
+          }
+          toast.error(data?.error || 'No se pudo activar tu ticket de retiro.');
+          return;
+        }
+        const r = data.reservation;
+        const updated: Reservation = {
+          ...current,
+          ...r,
+          pin: r.pin_code || r.pin || current.pin,
+          pin_code: r.pin_code || r.pin || current.pin_code,
+          status: r.status as ReservationStatus,
+        };
+        setActiveRes(updated);
+        setActiveReservation(updated);
+        activeResRef.current = updated;
+        current = updated;
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('aura_reservation_updated'));
+          window.dispatchEvent(new CustomEvent('aura_wallet_updated'));
+        }
       }
 
-      setTimeLeft(computeRemainingHMS(created.expires_at));
+      setTimeLeft(computeRemainingHMS(current.expires_at));
       setStep('OPTION_A_TICKET');
       playUnlockSuccess();
       onSuccessUnlock();

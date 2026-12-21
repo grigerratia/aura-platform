@@ -40,7 +40,7 @@ export async function GET(req: NextRequest) {
     const { data: resData } = await supabaseAdmin
       .from('reservations')
       .select('id, store_id, product_id, product_name, selected_size, customer_phone, status, created_at, stores(name)')
-      .or('store_stock_status.eq.agotado,status.in.(rechazada,sin_stock)')
+      .in('status', ['REJECTED_OUT_OF_STOCK', 'rechazada', 'sin_stock'])
       .order('created_at', { ascending: false })
       .limit(300);
 

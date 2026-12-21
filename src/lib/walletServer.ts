@@ -117,22 +117,36 @@ export async function debitWalletAtomic(params: {
     }
   }
 
-  // 1. Intentar RPC atómico en PostgreSQL
+  // 1. Intentar RPC atómico en PostgreSQL (con p_reference_key de Fase 3, o fallback de 5 args de Fase 2)
   const cleanResId = reservationId && UUID_RE.test(reservationId) ? reservationId : null;
-  const { data: rpcData, error: rpcErr } = await supabaseAdmin.rpc('debit_wallet_atomic', {
+  let { data: rpcData, error: rpcErr } = await supabaseAdmin.rpc('debit_wallet_atomic', {
     p_user_id: userId,
     p_reservation_id: cleanResId,
     p_amount_usd: amount,
     p_type: txType,
     p_description: taggedDesc,
+    p_reference_key: refTag || null,
   });
+
+  if (rpcErr && isMissingRpcError(rpcErr)) {
+    const legacyRpc = await supabaseAdmin.rpc('debit_wallet_atomic', {
+      p_user_id: userId,
+      p_reservation_id: cleanResId,
+      p_amount_usd: amount,
+      p_type: txType,
+      p_description: taggedDesc,
+    });
+    rpcData = legacyRpc.data;
+    rpcErr = legacyRpc.error;
+  }
 
   if (!rpcErr && rpcData) {
     const res = Array.isArray(rpcData) ? rpcData[0] : rpcData;
+    const applied = res?.applied !== undefined ? Boolean(res.applied) : Boolean(res?.ok);
     return {
       ok: Boolean(res?.ok),
-      applied: Boolean(res?.ok),
-      amountUsd: Boolean(res?.ok) ? amount : 0,
+      applied,
+      amountUsd: applied ? amount : 0,
       newBalance: Number(res?.new_balance ?? 0),
       error: res?.ok ? undefined : String(res?.error || 'Saldo insuficiente'),
     };
@@ -240,20 +254,34 @@ export async function creditWalletAtomic(params: {
   }
 
   const cleanResId = reservationId && UUID_RE.test(reservationId) ? reservationId : null;
-  const { data: rpcData, error: rpcErr } = await supabaseAdmin.rpc('credit_wallet_atomic', {
+  let { data: rpcData, error: rpcErr } = await supabaseAdmin.rpc('credit_wallet_atomic', {
     p_user_id: userId,
     p_reservation_id: cleanResId,
     p_amount_usd: amount,
     p_type: txType,
     p_description: taggedDesc,
+    p_reference_key: refTag || null,
   });
+
+  if (rpcErr && isMissingRpcError(rpcErr)) {
+    const legacyRpc = await supabaseAdmin.rpc('credit_wallet_atomic', {
+      p_user_id: userId,
+      p_reservation_id: cleanResId,
+      p_amount_usd: amount,
+      p_type: txType,
+      p_description: taggedDesc,
+    });
+    rpcData = legacyRpc.data;
+    rpcErr = legacyRpc.error;
+  }
 
   if (!rpcErr && rpcData) {
     const res = Array.isArray(rpcData) ? rpcData[0] : rpcData;
+    const applied = res?.applied !== undefined ? Boolean(res.applied) : Boolean(res?.ok);
     return {
       ok: Boolean(res?.ok),
-      applied: Boolean(res?.ok),
-      amountUsd: Boolean(res?.ok) ? amount : 0,
+      applied,
+      amountUsd: applied ? amount : 0,
       newBalance: Number(res?.new_balance ?? 0),
       error: res?.ok ? undefined : String(res?.error || 'Error acreditando saldo'),
     };

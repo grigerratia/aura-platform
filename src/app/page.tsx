@@ -2,7 +2,8 @@ import { createClient } from '@supabase/supabase-js';
 import { Store, Product } from '@/types';
 import AuraGameShell from '@/components/game/AuraGameShell';
 import getDolarTasa from '@/util/getDolarTasa';
-import { isStoreVerified } from '@/lib/storeStatus';
+import { isStoreVerified, PUBLIC_STORE_COLUMNS, sanitizePublicStore } from '@/lib/storeStatus';
+import { supabaseAdmin, supabaseAdminStatus } from '@/lib/supabaseAdmin';
 
 // Caché ISR de 30 segundos: evita golpear Supabase en cada visita o recarga de portada
 export const revalidate = 30;
@@ -21,32 +22,16 @@ function crearClientePublico() {
   );
 }
 
-// Elimina columnas sensibles en servidor antes de serializar tiendas al navegador
-function sanitizarTiendaPublica(raw: Record<string, unknown>): Store {
-  const tiendaPublica = { ...raw };
-  tiendaPublica.has_spidi_split = Boolean(raw.spidi_recipient_agreement_id);
-  delete tiendaPublica.cashier_access_pin;
-  delete tiendaPublica.rif;
-  delete tiendaPublica.rif_or_id_number;
-  delete tiendaPublica.ad_credits_usd;
-  delete tiendaPublica.special_plan;
-  delete tiendaPublica.aura_plan_id;
-  delete tiendaPublica.encargo_quota_used;
-  delete tiendaPublica.pago_movil_info;
-  delete tiendaPublica.spidi_recipient_agreement_id;
-  delete tiendaPublica.spidi_partner_id;
-  delete tiendaPublica.spidi_bank_account_id;
-  delete tiendaPublica.spidi_short_name;
-  return tiendaPublica as unknown as Store;
-}
-
 export default async function HomePage() {
   const supabase = crearClientePublico();
+  const storesQuery = supabaseAdminStatus.ok
+    ? supabaseAdmin.from('stores').select('*')
+    : supabase.from('stores').select(PUBLIC_STORE_COLUMNS);
 
   const [tasa, { data: storesData, error: storesError }, { data: storeProductsData, error: spError }] =
     await Promise.all([
       getDolarTasa(),
-      supabase.from('stores').select('*'),
+      storesQuery,
       supabase
         .from('store_products')
         .select('*, products(*)')
@@ -60,7 +45,7 @@ export default async function HomePage() {
   // Solo se publican en portada las tiendas verificadas y activas (las pendientes o pausadas no venden)
   const stores: Store[] = (storesData || [])
     .filter((s: Record<string, unknown>) => isStoreVerified(s))
-    .map((s: Record<string, unknown>) => sanitizarTiendaPublica(s));
+    .map((s: Record<string, unknown>) => sanitizePublicStore(s));
 
   const activeStoreIds = new Set(stores.map((s) => s.id));
 

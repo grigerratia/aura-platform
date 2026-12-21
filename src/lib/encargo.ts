@@ -5,6 +5,11 @@ import { supabase } from '@/lib/supabase';
 import { EncargoRequest, EncargoQuote, Store } from '@/types';
 import { AURA_OFFICIAL_CATEGORIES } from '@/lib/categories';
 import { resolveAuraLevel } from '@/lib/auraPoints';
+import { getAuthHeaders } from '@/lib/clientAuth';
+import { isStoreVerified, PUBLIC_STORE_COLUMNS } from '@/lib/storeStatus';
+
+const SAFE_ENCARGO_REQ_COLUMNS =
+  'id, user_id, customer_name, query_text, category_id, city, status, expires_at, created_at';
 
 export interface CreateEncargoRequestParams {
   userId?: string | null;
@@ -110,7 +115,7 @@ export async function createEncargoRequest(params: CreateEncargoRequestParams): 
     const { data, error } = await supabase
       .from('encargo_requests')
       .insert([insertPayload])
-      .select('*')
+      .select(SAFE_ENCARGO_REQ_COLUMNS)
       .single();
 
     if (error) {
@@ -144,16 +149,23 @@ export async function submitEncargoQuote(params: SubmitEncargoQuoteParams): Prom
       return { success: false, error: 'Ingresa un precio válido en dólares ($ USD).' };
     }
 
-    // 1. Obtener datos de la tienda desde Supabase
+    // 1. Obtener datos públicos seguros de la tienda desde Supabase
     const { data: store, error: storeErr } = await supabase
       .from('stores')
-      .select('*')
+      .select(PUBLIC_STORE_COLUMNS)
       .eq('id', params.storeId)
       .maybeSingle();
 
     if (storeErr || !store) {
       console.error('Error buscando vitrina para cotizar:', storeErr);
       return { success: false, error: 'Vitrina comercial no encontrada en la base de datos.' };
+    }
+
+    if (!isStoreVerified(store)) {
+      return {
+        success: false,
+        error: 'Tu vitrina debe estar verificada y activa para enviar cotizaciones en El Encargo.',
+      };
     }
 
     const currentQuotaUsed = store?.encargo_quota_used ?? 0;
@@ -170,63 +182,87 @@ export async function submitEncargoQuote(params: SubmitEncargoQuoteParams): Prom
     // Obtener información de la solicitud para auto-seeding
     const { data: reqData } = await supabase
       .from('encargo_requests')
-      .select('query_text, category_id')
+      .select('query_text, category_id, status, expires_at')
       .eq('id', params.requestId)
       .maybeSingle();
+
+    if (
+      !reqData ||
+      reqData.status !== 'OPEN' ||
+      (reqData.expires_at && new Date(reqData.expires_at).getTime() <= Date.now())
+    ) {
+      return { success: false, error: 'Esta solicitud de Encargo ya expiró o fue cerrada.' };
+    }
 
     const productTitle = reqData?.query_text || 'Artículo Consultado';
     const productCategory = reqData?.category_id || 'Moda';
 
-    // 2. PUBLICACIÓN EN CATÁLOGO (solo si el comercio lo activa explícitamente)
+    // 2. PUBLICACIÓN EN CATÁLOGO (solo si el comercio lo activa y respeta el límite del plan)
     let autoSeededProductId: string | undefined;
     if (params.publishToCatalog) {
       try {
-        const uniqueSlug = `${productTitle.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-')}-${Date.now().toString(36)}`;
-        const safeStock = Math.max(1, Math.min(999, Math.round(params.initialStock || 1)));
-
-        const { data: newProd, error: pError } = await supabase
-          .from('products')
-          .insert([{
-            name: productTitle,
-            slug: uniqueSlug,
-            description: params.quickNote ? `Cotizado vía El Encargo: ${params.quickNote}` : 'Disponible en vitrina física',
-            category: productCategory,
-            archetype: 'RETAIL_STANDARD',
-            regular_price_usd: params.priceUsd,
-            aura_price_usd: params.priceUsd,
-            price: params.priceUsd,
-            unlock_fee_usd: 0,
-            imageUrl: params.photoUrl || null,
-            auto_confirm_stock: true,
-            published_at: new Date().toISOString(),
-          }])
-          .select('*')
-          .single();
-
-        if (pError) {
-          console.error('Error insertando producto desde Encargo:', pError);
+        let canPublish = true;
+        if (isBasicPlan) {
+          const { count: activeProdCount } = await supabase
+            .from('store_products')
+            .select('id', { count: 'exact', head: true })
+            .eq('store_id', params.storeId)
+            .eq('is_active', true);
+          if ((activeProdCount ?? 0) >= 30) {
+            canPublish = false;
+          }
         }
 
-        if (newProd?.id) {
-          autoSeededProductId = newProd.id;
-          const { error: spError } = await supabase
-            .from('store_products')
-            .insert([{
-              store_id: params.storeId,
-              product_id: newProd.id,
-              price: params.priceUsd,
-              stock: safeStock,
-              is_active: true,
-              discount_percent: 0,
-              metadata: {
-                is_wholesale: false,
-                has_discount: false,
-                source: 'encargo_opt_in',
-              },
-            }]);
+        if (canPublish) {
+          const uniqueSlug = `${productTitle.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-')}-${Date.now().toString(36)}`;
+          const safeStock = Math.max(1, Math.min(999, Math.round(params.initialStock || 1)));
 
-          if (spError) {
-            console.error('Error asociando producto en store_products:', spError);
+          const { data: newProd, error: pError } = await supabase
+            .from('products')
+            .insert([{
+              name: productTitle,
+              slug: uniqueSlug,
+              description: params.quickNote ? `Cotizado vía El Encargo: ${params.quickNote}` : 'Disponible en vitrina física',
+              category: productCategory,
+              category_archetype: 'RETAIL_STANDARD',
+              regular_price_usd: params.priceUsd,
+              aura_price_usd: params.priceUsd,
+              price: params.priceUsd,
+              unlock_fee_usd: 0,
+              image_url: params.photoUrl || null,
+              auto_confirm_stock: true,
+              published_at: new Date().toISOString(),
+            }])
+            .select('id')
+            .single();
+
+          if (pError) {
+            console.error('Error insertando producto desde Encargo:', pError);
+          }
+
+          if (newProd?.id) {
+            autoSeededProductId = newProd.id;
+            const { error: spError } = await supabase
+              .from('store_products')
+              .insert([{
+                store_id: params.storeId,
+                product_id: newProd.id,
+                price: params.priceUsd,
+                stock: safeStock,
+                is_active: true,
+                discount_percent: 0,
+                has_discount: false,
+                is_wholesale: false,
+                metadata: {
+                  is_wholesale: false,
+                  has_discount: false,
+                  source: 'encargo_opt_in',
+                },
+              }]);
+
+            if (spError) {
+              console.error('Error asociando producto en store_products:', spError);
+            }
           }
         }
       } catch (prodErr) {
@@ -272,7 +308,7 @@ export async function submitEncargoQuote(params: SubmitEncargoQuoteParams): Prom
         sector_zone: store.sector_zone || store.zone || 'Sector Centro',
         zone: store.zone,
         address: store.address,
-        whatsapp: store.whatsapp,
+        whatsapp: store.owner_whatsapp ? String(store.owner_whatsapp) : undefined,
         logo_url: store.logo_url,
       } as Store,
     };
@@ -299,197 +335,29 @@ export async function acceptEncargoQuote(params: AcceptEncargoQuoteParams): Prom
   error?: string;
 }> {
   try {
-    const pin = Math.floor(1000 + Math.random() * 9000).toString();
-    // 3 horas de vigencia estándar (o 7 días si se solicita apartado prolongado)
-    const expiresAt = new Date(Date.now() + 180 * 60 * 1000).toISOString();
-
-    // Obtener cotización
-    const { data: quote, error: qErr } = await supabase
-      .from('encargo_quotes')
-      .select('*')
-      .eq('id', params.quoteId)
-      .single();
-
-    if (qErr || !quote) {
-      return { success: false, error: 'No se encontró la cotización seleccionada.' };
-    }
-
-    // Obtener tienda y solicitud en paralelo
-    const [storeRes, reqRes] = await Promise.all([
-      supabase.from('stores').select('*').eq('id', quote.store_id).maybeSingle(),
-      quote.request_id
-        ? supabase.from('encargo_requests').select('*').eq('id', quote.request_id).maybeSingle()
-        : Promise.resolve({ data: null }),
-    ]);
-
-    const targetStore = storeRes.data;
-    if (!targetStore) {
-      return { success: false, error: 'No se encontró el comercio asociado a la cotización.' };
-    }
-
-    const queryText = reqRes.data?.query_text || 'Artículo Consultado';
-    const priceUsd = quote.price_usd || 15;
-
-    // Actualizar estados en Supabase
-    try {
-      await supabase
-        .from('encargo_quotes')
-        .update({ 
-          status: 'ACCEPTED_BY_BUYER',
-          pin_code: pin
-        })
-        .eq('id', params.quoteId);
-    } catch {
-      await supabase
-        .from('encargo_quotes')
-        .update({ status: 'ACCEPTED_BY_BUYER' })
-        .eq('id', params.quoteId);
-    }
-
-    if (quote.request_id) {
-      await supabase
-        .from('encargo_requests')
-        .update({ status: 'LOCKED_WINNER' })
-        .eq('id', quote.request_id);
-
-      // Descartar resto de cotizaciones de la misma solicitud
-      await supabase
-        .from('encargo_quotes')
-        .update({ status: 'REJECTED' })
-        .eq('request_id', quote.request_id)
-        .neq('id', params.quoteId);
-    }
-
-    // 4. Resolver product_id válido para evitar violación de foreign key o not-null constraint
-    const isValidUUID = (id?: string | null): id is string =>
-      Boolean(id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id));
-
-    let validProductId: string | null = null;
-    if (isValidUUID(quote.auto_seeded_product_id)) {
-      const { data: prodCheck } = await supabase
-        .from('products')
-        .select('id')
-        .eq('id', quote.auto_seeded_product_id)
-        .maybeSingle();
-      if (prodCheck?.id) {
-        validProductId = prodCheck.id;
-      }
-    }
-
-    // Si el producto auto-sembrado no existe, mantener product_id en null (nunca enlazar un producto al azar)
-
-    // 5. Registrar reserva activa de 3 horas en la tabla reservations con user_id
-    let authUserId: string | null = null;
-    try {
-      const { data: { session } } = await supabase.auth.getSession();
-      authUserId = session?.user?.id || null;
-    } catch {}
-
-    let resData: any = null;
-    let rInsertErr: any = null;
-
-    // Intento A: Inserción completa con campos extendidos
-    const extendedPayload: Record<string, any> = {
-      pin_code: pin,
-      store_id: isValidUUID(targetStore.id) ? targetStore.id : null,
-      product_id: validProductId,
-      product_name: queryText,
-      store_name: targetStore.name || null,
-      image_url: quote.photo_url || null,
-      customer_name: (params.customerName || 'Comprador Explorar (Encargo)').trim(),
-      customer_phone: (params.customerPhone || '04120000000').trim(),
-      selected_size: 'Única',
-      total_price: priceUsd,
-      unlock_fee_usd: Math.round(priceUsd * 0.05 * 100) / 100,
-      store_pay_balance_usd: priceUsd,
-      bcv_rate: params.bcvRate || 1,
-      status: 'confirmed',
-      payment_type: 'reserva_3h',
-      current_step: 'OPTION_A_TICKET',
-      category_archetype: 'RETAIL_STANDARD',
-      expires_at: expiresAt,
-    };
-    if (authUserId) extendedPayload.user_id = authUserId;
-
-    const res1 = await supabase
-      .from('reservations')
-      .insert([extendedPayload])
-      .select('*')
-      .maybeSingle();
-
-    if (!res1.error && res1.data) {
-      resData = res1.data;
-    } else {
-      // Intento B: Si falla por columnas que no existen en reservations, usar payload central limpio
-      const corePayload: Record<string, any> = {
-        pin_code: pin,
-        store_id: isValidUUID(targetStore.id) ? targetStore.id : null,
-        product_id: validProductId,
-        customer_name: (params.customerName || 'Comprador Explorar (Encargo)').trim(),
-        customer_phone: (params.customerPhone || '04120000000').trim(),
-        selected_size: 'Única',
-        total_price: priceUsd,
-        bcv_rate: params.bcvRate || 1,
-        status: 'confirmed',
-        expires_at: expiresAt,
+    const res = await fetch('/api/encargo/accept', {
+      method: 'POST',
+      headers: await getAuthHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({
+        quoteId: params.quoteId,
+        customerName: params.customerName,
+        customerPhone: params.customerPhone,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok || !data?.success) {
+      return {
+        success: false,
+        error: data?.error || 'No se pudo aceptar la cotización.',
       };
-      if (authUserId) corePayload.user_id = authUserId;
-
-      const res2 = await supabase
-        .from('reservations')
-        .insert([corePayload])
-        .select('*')
-        .maybeSingle();
-
-      if (!res2.error && res2.data) {
-        resData = res2.data;
-      } else {
-        rInsertErr = res2.error || res1.error;
-        console.error('Error insertando reserva de encargo en Supabase:', rInsertErr);
-      }
     }
-
-    const revealedStore: Partial<Store> = {
-      id: targetStore.id,
-      name: targetStore.name,
-      slug: targetStore.slug,
-      address: targetStore.address || targetStore.zone || 'Centro de Cumaná',
-      whatsapp: String(targetStore.owner_whatsapp || targetStore.whatsapp || ''),
-      logo_url: targetStore.logo_url,
-      rating: targetStore.rating || 4.9,
-    };
-
-    const returnedReservation = {
-      id: resData?.id || `res_${Date.now()}`,
-      pin: resData?.pin_code || pin,
-      pin_code: resData?.pin_code || pin,
-      store_id: targetStore.id,
-      store_name: targetStore.name,
-      store_whatsapp: String(targetStore.owner_whatsapp || targetStore.whatsapp || ''),
-      store_address: targetStore.address || targetStore.zone || 'Centro de Cumaná',
-      product_id: validProductId || quote.auto_seeded_product_id || null,
-      product_name: queryText,
-      product_image: quote.photo_url || null,
-      customer_name: params.customerName || 'Comprador Explorar (Encargo)',
-      customer_phone: params.customerPhone || '04120000000',
-      price_usd: priceUsd,
-      total_price: priceUsd,
-      unlock_fee_usd: Math.round(priceUsd * 0.05 * 100) / 100,
-      store_pay_balance_usd: priceUsd,
-      bcv_rate: params.bcvRate || 1,
-      status: resData?.status || 'confirmed',
-      category_archetype: 'RETAIL_STANDARD',
-      expires_at: expiresAt,
-      created_at: resData?.created_at || new Date().toISOString(),
-    };
-
     return {
       success: true,
-      reservation: returnedReservation,
-      revealedStore,
+      reservation: data.reservation,
+      revealedStore: data.revealedStore,
     };
   } catch (err: any) {
-    return { success: false, error: err.message || 'Error al aceptar cotización.' };
+    return { success: false, error: err?.message || 'Error al aceptar cotización.' };
   }
 }
 
@@ -516,7 +384,7 @@ export async function fetchQuotesForRequest(requestId: string): Promise<EncargoQ
     if (storeIds.length > 0) {
       const { data: stores } = await supabase
         .from('stores')
-        .select('*')
+        .select('id, name, slug, sector_zone, zone, address, rating, reviews_count, logo_url')
         .in('id', storeIds);
 
       if (stores) {
@@ -553,7 +421,7 @@ export async function fetchOpenRequestsForStore(
     const now = new Date().toISOString();
     let query = supabase
       .from('encargo_requests')
-      .select('*')
+      .select(SAFE_ENCARGO_REQ_COLUMNS)
       .eq('status', 'OPEN')
       .gt('expires_at', now)
       .order('created_at', { ascending: false })
@@ -581,7 +449,7 @@ export async function fetchOpenRequestsForStore(
 
     // Marcar cuáles ya fueron cotizadas por esta vitrina
     const reqIds = data.map((r) => r.id);
-    let quotedSet = new Set<string>();
+    const quotedSet = new Set<string>();
 
     if (reqIds.length > 0) {
       const { data: quotes } = await supabase

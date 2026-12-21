@@ -68,7 +68,11 @@ export default function RebajasMode({
   useEffect(() => {
     setNowMs(Date.now());
     if (!hasTimedOffers) return;
-    const timer = setInterval(() => setNowMs(Date.now()), 1000);
+    // Actualizar cada 15s (y pausar en segundo plano) para no re-renderizar toda la grilla cada 1s en teléfonos
+    const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      setNowMs(Date.now());
+    }, 15000);
     return () => clearInterval(timer);
   }, [hasTimedOffers]);
 

@@ -18,6 +18,8 @@ const RESERVED_SLUGS = new Set([
   'reservas',
   'circulos',
   'privacidad',
+  'terminos',
+  'registro',
   'offline',
   'recuperar',
 ]);

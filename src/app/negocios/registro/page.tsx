@@ -312,7 +312,7 @@ export default function BusinessRegisterPage() {
       const { data: insertedStore, error: storeError } = await supabase
         .from('stores')
         .insert([storePayload])
-        .select()
+        .select('id, name, slug')
         .single();
 
       if (storeError) {
@@ -331,7 +331,7 @@ export default function BusinessRegisterPage() {
         const retryResult = await supabase
           .from('stores')
           .insert([minimalStorePayload])
-          .select()
+          .select('id, name, slug')
           .single();
 
         if (retryResult.error) {
@@ -1116,7 +1116,7 @@ export default function BusinessRegisterPage() {
                       }`}
                     >
                       <div>
-                        <span className="text-[10px] font-black uppercase text-[#1b69a1] bg-indigo-950 px-2 py-0.5 rounded-lg border border-[#399ee6]/40 inline-block mb-1">
+                        <span className="text-[10px] font-black uppercase text-[#1b69a1] bg-[#e9f4fc] px-2 py-0.5 rounded-lg border border-[#399ee6]/40 inline-block mb-1">
                           Más Popular
                         </span>
                         <h4 className="font-black text-sm text-[#2f3740]">Acelerador</h4>
@@ -1201,7 +1201,7 @@ export default function BusinessRegisterPage() {
                 <button
                   type="button"
                   onClick={handlePrevStep}
-                  className="cursor-pointer px-5 py-3 rounded-xl bg-[#efede7] hover:bg-slate-700 text-[#2f3740] font-bold text-xs flex items-center gap-2 transition"
+                  className="cursor-pointer px-5 py-3 rounded-xl bg-[#efede7] hover:bg-[#e5e2da] text-[#2f3740] font-bold text-xs flex items-center gap-2 transition"
                 >
                   <ArrowLeft size={16} /> Anterior
                 </button>

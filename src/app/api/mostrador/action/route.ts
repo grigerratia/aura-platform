@@ -5,6 +5,11 @@ import { COOKIE_MASTER, COOKIE_MOSTRADOR, verificarTokenSesion } from '@/lib/ses
 import { AURA_POINT_RULES, getReservationPointsDelta } from '@/lib/auraPoints';
 import { awardAuraPointsAtomic, creditWalletAtomic } from '@/lib/walletServer';
 import { releaseSessionWalletHold } from '@/lib/spidiSettlement';
+import {
+  markReservationStockReserved,
+  releaseReservationHeldStock,
+  reserveStoreProductStock,
+} from '@/lib/stockServer';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const COMPLETED_STATUSES = new Set(['completed', 'COMPLETED_IN_STORE', 'completada']);
@@ -25,48 +30,49 @@ type MostradorAction =
   | 'stock_out'
   | 'cancel_waiting';
 
-async function authorizeStoreOperator(req: NextRequest, storeId: string): Promise<boolean> {
+async function authorizeStoreOperator(
+  req: NextRequest,
+  storeId: string,
+  allowSuspendedForPaidFulfillment = false
+): Promise<{ ok: boolean; isSuspended: boolean }> {
+  const { data: st } = await supabaseAdmin
+    .from('stores')
+    .select('owner_id, verification_status')
+    .eq('id', storeId)
+    .maybeSingle();
+
+  const isSuspended = String(st?.verification_status || '').toUpperCase() === 'SUSPENDED';
+
   const masterToken = req.cookies.get(COOKIE_MASTER)?.value;
   const masterSession = verificarTokenSesion<{ role: string }>(masterToken);
-  if (masterSession?.role === 'master') return true;
+  if (masterSession?.role === 'master') return { ok: true, isSuspended: false };
 
   const posToken = req.cookies.get(COOKIE_MOSTRADOR)?.value;
   const posSession = verificarTokenSesion<{ storeId?: string; store_id?: string }>(posToken);
   if (posSession && (posSession.storeId === storeId || posSession.store_id === storeId)) {
-    const { data: st } = await supabaseAdmin
-      .from('stores')
-      .select('verification_status')
-      .eq('id', storeId)
-      .maybeSingle();
-    if (String(st?.verification_status || '').toUpperCase() !== 'SUSPENDED') {
-      return true;
+    if (!isSuspended || allowSuspendedForPaidFulfillment) {
+      return { ok: true, isSuspended };
     }
+    return { ok: false, isSuspended };
   }
 
   try {
     const user = await getServerAuthUser(req);
-    if (!user) return false;
+    if (!user) return { ok: false, isSuspended };
 
-    const [{ data: store }, { data: prof }] = await Promise.all([
-      supabaseAdmin
-        .from('stores')
-        .select('owner_id, verification_status')
-        .eq('id', storeId)
-        .maybeSingle(),
-      supabaseAdmin
-        .from('profiles')
-        .select('role, is_blocked')
-        .eq('id', user.id)
-        .maybeSingle(),
-    ]);
+    const { data: prof } = await supabaseAdmin
+      .from('profiles')
+      .select('role, is_blocked')
+      .eq('id', user.id)
+      .maybeSingle();
 
-    if (prof?.is_blocked) return false;
-    if (prof?.role === 'admin') return true;
-    if (String(store?.verification_status || '').toUpperCase() === 'SUSPENDED') return false;
-    if (store?.owner_id && store.owner_id === user.id) return true;
-    return false;
+    if (prof?.role === 'admin') return { ok: true, isSuspended: false };
+    if (prof?.is_blocked && !allowSuspendedForPaidFulfillment) return { ok: false, isSuspended };
+    if (isSuspended && !allowSuspendedForPaidFulfillment) return { ok: false, isSuspended };
+    if (st?.owner_id && st.owner_id === user.id) return { ok: true, isSuspended };
+    return { ok: false, isSuspended };
   } catch {
-    return false;
+    return { ok: false, isSuspended };
   }
 }
 
@@ -140,8 +146,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'storeId inválido.' }, { status: 400 });
     }
 
-    const authorized = await authorizeStoreOperator(req, storeId);
-    if (!authorized) {
+    const authCheck = await authorizeStoreOperator(
+      req,
+      storeId,
+      action === 'complete_sale'
+    );
+    if (!authCheck.ok) {
       return NextResponse.json(
         { error: 'No autorizado para operar el mostrador de esta tienda.' },
         { status: 401 }
@@ -175,8 +185,23 @@ export async function POST(req: NextRequest) {
 
     const nowIso = new Date().toISOString();
     const currentStatus = String(reservation.status || '');
+    const isPaidToStoreSpidi =
+      reservation.spidi_split_status === 'paid' ||
+      reservation.spidi_split_status === 'accredited' ||
+      reservation.spidi_store_status === 'paid' ||
+      reservation.spidi_store_status === 'accredited';
 
-    // ACCIONES DE SEMÁFORO DE STOCK EN SERVIDOR
+    if (authCheck.isSuspended && !(action === 'complete_sale' && isPaidToStoreSpidi)) {
+      return NextResponse.json(
+        {
+          error:
+            'Tu tienda está pausada temporalmente. Solo puedes entregar apartados SPIDI ya pagados.',
+        },
+        { status: 403 }
+      );
+    }
+
+    // ACCIONES DE SEMÁFORO DE STOCK EN SERVIDOR (con apartado atómico de inventario y ventana de 20m para elegir)
     if (action === 'stock_confirm' || action === 'stock_last_unit') {
       if (COMPLETED_STATUSES.has(currentStatus) || CANCELLED_OR_CLOSED.has(currentStatus)) {
         return NextResponse.json(
@@ -185,18 +210,21 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      const nextStatus = action === 'stock_last_unit' ? 'ultimo_par' : 'STOCK_VERIFIED';
-      const { error: updErr } = await supabaseAdmin
-        .from('reservations')
-        .update({ status: nextStatus, updated_at: nowIso })
-        .eq('id', reservation.id)
-        .eq('store_id', storeId);
-
-      if (updErr) {
-        return NextResponse.json({ error: updErr.message }, { status: 500 });
-      }
-
-      if (action === 'stock_last_unit' && reservation.product_id) {
+      const isLastUnit = action === 'stock_last_unit';
+      if (reservation.product_id && reservation.stock_reserved !== true) {
+        const holdRes = await reserveStoreProductStock({
+          storeId,
+          productId: String(reservation.product_id),
+          units: 1,
+          forceDeactivate: isLastUnit,
+        });
+        if (!holdRes.ok) {
+          return NextResponse.json(
+            { error: 'El producto ya no cuenta con stock disponible en inventario.' },
+            { status: 409 }
+          );
+        }
+      } else if (isLastUnit && reservation.product_id) {
         await supabaseAdmin
           .from('store_products')
           .update({ is_active: false, stock: 0 })
@@ -204,7 +232,36 @@ export async function POST(req: NextRequest) {
           .eq('product_id', reservation.product_id);
       }
 
-      return NextResponse.json({ success: true, status: nextStatus });
+      const nextStatus = isLastUnit ? 'ultimo_par' : 'STOCK_VERIFIED';
+      const selectionExpiresIso = new Date(Date.now() + 20 * 60 * 1000).toISOString();
+
+      const updateFields: Record<string, unknown> = {
+        status: nextStatus,
+        current_step: 'STOCK_CONFIRMED',
+        expires_at: selectionExpiresIso,
+        updated_at: nowIso,
+      };
+      if (isLastUnit) {
+        updateFields.payment_type = 'ultimo_par';
+      }
+
+      const { error: updErr } = await supabaseAdmin
+        .from('reservations')
+        .update(updateFields)
+        .eq('id', reservation.id)
+        .eq('store_id', storeId);
+
+      if (updErr) {
+        return NextResponse.json({ error: updErr.message }, { status: 500 });
+      }
+
+      await markReservationStockReserved(reservation.id, true);
+
+      return NextResponse.json({
+        success: true,
+        status: nextStatus,
+        expires_at: selectionExpiresIso,
+      });
     }
 
     if (action === 'stock_out') {
@@ -227,6 +284,19 @@ export async function POST(req: NextRequest) {
           .eq('store_id', storeId)
           .eq('product_id', reservation.product_id);
       }
+
+      // Registrar telemetría de demanda perdida para Master HQ
+      await supabaseAdmin
+        .from('lost_demand_logs')
+        .insert({
+          store_id: storeId,
+          product_id: reservation.product_id || null,
+          product_name: reservation.product_name || 'Producto',
+          selected_variant: reservation.selected_size || null,
+          customer_phone: reservation.customer_phone || null,
+          reason: 'OUT_OF_STOCK',
+        })
+        .then(() => {});
 
       return NextResponse.json({ success: true, status: 'cancelled' });
     }
@@ -262,15 +332,20 @@ export async function POST(req: NextRequest) {
         .eq('id', reservation.id)
         .eq('store_id', storeId);
 
-      await restoreUltimoParStockIfZero(reservation);
+      await releaseReservationHeldStock(reservation);
       return NextResponse.json({ success: true, status: 'cancelled' });
     }
 
     const customerUserId = await resolveCustomerUserId(reservation);
 
-    // 1. ENTREGA COMPLETADA: validar transición y sumar Puntos Aura atómicamente
+    // 1. ENTREGA COMPLETADA: validar transición, asegurar descuento de stock y sumar Puntos Aura
     if (action === 'complete_sale') {
-      if (CANCELLED_OR_CLOSED.has(currentStatus) || currentStatus === 'PENDING_STOCK_CHECK') {
+      if (
+        CANCELLED_OR_CLOSED.has(currentStatus) ||
+        currentStatus === 'PENDING_STOCK_CHECK' ||
+        currentStatus === 'pending' ||
+        currentStatus === 'pendiente'
+      ) {
         return NextResponse.json(
           { error: `No se puede completar una reserva en estado "${currentStatus}".` },
           { status: 409 }
@@ -278,6 +353,22 @@ export async function POST(req: NextRequest) {
       }
 
       const wasAlreadyCompleted = COMPLETED_STATUSES.has(currentStatus);
+
+      // Si era un ticket legado sin stock_reserved previo (y no era ultimo_par), descontar 1 unidad al vender
+      if (
+        !wasAlreadyCompleted &&
+        reservation.stock_reserved !== true &&
+        reservation.status !== 'ultimo_par' &&
+        reservation.payment_type !== 'ultimo_par' &&
+        reservation.product_id
+      ) {
+        await reserveStoreProductStock({
+          storeId,
+          productId: String(reservation.product_id),
+          units: 1,
+        });
+        await markReservationStockReserved(reservation.id, true);
+      }
       const delta = getReservationPointsDelta(reservation);
       const eventType =
         delta === AURA_POINT_RULES.PURCHASE_CIRCULO
@@ -322,11 +413,22 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // 2. ASISTIÓ PERO NO LLEVÓ: bloquear si ya fue completada o cancelada
+    // 2. ASISTIÓ PERO NO LLEVÓ: bloquear si ya tiene dinero dispersado al comercio vía SPIDI Split
     if (action === 'attended_no_sale') {
       if (COMPLETED_STATUSES.has(currentStatus) || currentStatus === 'cancelled' || currentStatus === 'cancelada') {
         return NextResponse.json(
           { error: 'No se puede aplicar garantía de asistencia sobre una orden ya cerrada.' },
+          { status: 409 }
+        );
+      }
+
+      if (isPaidToStoreSpidi) {
+        return NextResponse.json(
+          {
+            error:
+              'Este apartado ya tiene dinero acreditado a tu comercio vía SPIDI. Coordina cambio de producto en tienda o contacta a Soporte Aura para reverso.',
+            code: 'PAID_LAYAWAY_LOCKED',
+          },
           { status: 409 }
         );
       }
@@ -376,7 +478,7 @@ export async function POST(req: NextRequest) {
         throw new Error(`No se pudo actualizar la reserva: ${resUpdErr.message}`);
       }
 
-      await restoreUltimoParStockIfZero(reservation);
+      await releaseReservationHeldStock(reservation);
 
       return NextResponse.json({
         success: true,
@@ -386,10 +488,22 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // 3. NO-SHOW: bloquear si ya fue completada o cancelada; penalizar -20 pts atómicamente
-    if (COMPLETED_STATUSES.has(currentStatus) || currentStatus === 'cancelled' || currentStatus === 'cancelada' || currentStatus === 'ATTENDED_NO_SALE') {
+    // 3. NO-SHOW: bloquear si ya fue completada, cancelada o pagada al comercio vía SPIDI
+    if (
+      COMPLETED_STATUSES.has(currentStatus) ||
+      currentStatus === 'cancelled' ||
+      currentStatus === 'cancelada' ||
+      currentStatus === 'ATTENDED_NO_SALE'
+    ) {
       return NextResponse.json(
         { error: 'No se puede marcar no-show sobre una orden ya cerrada.' },
+        { status: 409 }
+      );
+    }
+
+    if (isPaidToStoreSpidi) {
+      return NextResponse.json(
+        { error: 'Un apartado ya pagado con SPIDI no puede cerrarse como inasistencia sin soporte.' },
         { status: 409 }
       );
     }
@@ -409,7 +523,7 @@ export async function POST(req: NextRequest) {
         throw new Error(`No se pudo marcar no-show: ${resUpdErr.message}`);
       }
 
-      await restoreUltimoParStockIfZero(reservation);
+      await releaseReservationHeldStock(reservation);
 
       if (customerUserId) {
         const resPts = await awardAuraPointsAtomic({

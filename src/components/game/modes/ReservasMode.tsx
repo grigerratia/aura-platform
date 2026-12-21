@@ -212,18 +212,20 @@ export default function ReservasMode({ onOpenWallet, onExploreExplorar, tasa = 0
 
           const legacyRow = r.id ? legacyById.get(String(r.id)) : null;
           const isClosedInDb = Boolean(legacyRow && CLOSED_STATUSES.has(String(legacyRow.status)));
-          const isExpiredLocal = Boolean(r.expires_at && new Date(r.expires_at).getTime() <= nowMs);
+          const isPaidSpidiLocal =
+            r.spidi_split_status === 'paid' ||
+            r.spidi_split_status === 'accredited' ||
+            r.spidi_store_status === 'paid' ||
+            r.spidi_store_status === 'accredited';
+          const isExpiredLocal = Boolean(
+            !isPaidSpidiLocal && r.expires_at && new Date(r.expires_at).getTime() <= nowMs
+          );
 
           if (isOtherUser || isAlreadyCompleted || isClosedInDb || isExpiredLocal) {
             if (r.id || r.pin_code || r.pin) {
               useReservations.getState().removeActiveReservation(String(r.id || r.pin_code || r.pin));
             }
             continue;
-          }
-
-          if (legacyRow && !legacyRow.user_id) {
-            // Reconciliar reserva huérfana reciente con el usuario actual en segundo plano
-            supabase.from('reservations').update({ user_id: user.id }).eq('id', legacyRow.id).then(() => {});
           }
 
           if (pinKey) {
@@ -265,7 +267,12 @@ export default function ReservasMode({ onOpenWallet, onExploreExplorar, tasa = 0
 
         if (dbActive) {
           dbActive.forEach((r: any) => {
-            if (r.expires_at && new Date(r.expires_at).getTime() <= nowMs) return;
+            const isPaidSpidiDb =
+              r.spidi_split_status === 'paid' ||
+              r.spidi_split_status === 'accredited' ||
+              r.spidi_store_status === 'paid' ||
+              r.spidi_store_status === 'accredited';
+            if (!isPaidSpidiDb && r.expires_at && new Date(r.expires_at).getTime() <= nowMs) return;
             const pinKey = String(r.pin_code || r.pin || r.id || '');
             if (!pinKey) return;
             const existing = mergedMap.get(pinKey);
@@ -511,11 +518,11 @@ export default function ReservasMode({ onOpenWallet, onExploreExplorar, tasa = 0
   const levelInfo = resolveAuraLevel(trustScore);
   const rank = {
     name: `Nivel ${levelInfo.name}`,
-    color: levelInfo.key === 'oro' ? 'text-amber-400' : 'text-emerald-400',
-    border: 'border-slate-800',
-    bg: 'bg-slate-900/40',
-    bar: 'bg-gradient-to-r from-teal-500 to-[#00ffb2]',
-    dot: 'bg-emerald-400',
+    color: levelInfo.key === 'oro' ? 'text-[#a86106]' : 'text-[#1b7369]',
+    border: 'border-[#2f3740]/12',
+    bg: 'bg-[#f7f6f2]',
+    bar: 'bg-gradient-to-r from-[#2fa89b] to-[#399ee6]',
+    dot: 'bg-[#2fa89b]',
   };
   const scorePercent = levelInfo.progressPct;
   const repTone = trustScore >= 100 ? 'good' : 'warn';
@@ -819,14 +826,14 @@ export default function ReservasMode({ onOpenWallet, onExploreExplorar, tasa = 0
                         Paga la tarifa Aura (${Number(pass.unlock_fee_usd || 0.5).toFixed(2)} USD) en Círculos para liberar tu PIN mayorista.
                       </p>
                     </div>
-                    <a
+                    <Link
                       href="/?modo=circulos"
                       className="aura-reservas-btn aura-reservas-btn--indigo aura-reservas-btn--full"
                       style={{ textDecoration: 'none' }}
                     >
                       <span>Liberar PIN en Círculos</span>
                       <ArrowRight size={14} />
-                    </a>
+                    </Link>
                   </div>
                 )}
 

@@ -116,19 +116,22 @@ export default function MostradorPage() {
     fetchStore();
   }, [fetchStore]);
 
-  // 2. Cargar reservas en tiempo real para el mostrador
+  // 2. Cargar reservas autenticadas vía API de servidor (compatible con RLS estricta Fase 3)
+  const [renderNowMs, setRenderNowMs] = useState<number>(() => Date.now());
+
   const fetchReservations = useCallback(async () => {
     if (!storeId || !isAuthenticated) return;
     setLoadingReservations(true);
     try {
-      const { data, error } = await supabase
-        .from('reservations')
-        .select('*, products(name)')
-        .eq('store_id', storeId)
-        .order('created_at', { ascending: false })
-        .limit(50);
+      const res = await fetch(
+        `/api/mostrador/reservations?storeId=${encodeURIComponent(storeId)}`,
+        { cache: 'no-store' }
+      );
+      const json = res.ok ? await res.json() : null;
+      const data = Array.isArray(json?.reservations) ? json.reservations : null;
 
-      if (!error && data) {
+      if (data) {
+        setRenderNowMs(Date.now());
         const mapped: Reservation[] = data.map((r: any) => {
           const priceUsd = Number(r.total_price || r.price_usd || 0);
           const hasExplicitBalance =
@@ -136,8 +139,9 @@ export default function MostradorPage() {
           return {
             ...r,
             product_name: r.products?.name || r.product_name || 'Producto Reservado',
-            image_url: r.product_image || r.image_url,
-            category_archetype: r.category_archetype || 'RETAIL_STANDARD',
+            image_url: r.product_image || r.image_url || r.products?.image_url,
+            category_archetype:
+              r.category_archetype || r.products?.category_archetype || 'RETAIL_STANDARD',
             price_usd: priceUsd,
             aura_price_usd: r.aura_price_usd ? Number(r.aura_price_usd) : priceUsd,
             unlock_fee_usd: r.unlock_fee_usd ? Number(r.unlock_fee_usd) : 0,
@@ -150,7 +154,12 @@ export default function MostradorPage() {
 
         // Contar pendientes actuales (incluyendo tickets confirmados de encargo)
         const currentPending = mapped.filter(
-          (r) => r.status === 'pending' || r.status === 'pendiente' || r.status === 'PENDING_STOCK_CHECK' || r.status === 'confirmed' || r.status === 'confirmada'
+          (r) =>
+            r.status === 'pending' ||
+            r.status === 'pendiente' ||
+            r.status === 'PENDING_STOCK_CHECK' ||
+            r.status === 'confirmed' ||
+            r.status === 'confirmada'
         ).length;
 
         // Si llegó una nueva solicitud de verificación de estante, sonar alerta
@@ -166,12 +175,12 @@ export default function MostradorPage() {
     } finally {
       setLoadingReservations(false);
     }
-  }, [storeId, isAuthenticated]);
+  }, [storeId, isAuthenticated, playAlertChime]);
 
   useEffect(() => {
     if (isAuthenticated) {
       fetchReservations();
-      // Suscripción en tiempo real
+      // Suscripción en tiempo real (cuando el cajero también tiene sesión) + sondeo eficiente de respaldo
       const channel = supabase
         .channel(`mostrador_${storeId}`)
         .on(
@@ -183,17 +192,17 @@ export default function MostradorPage() {
         )
         .subscribe();
 
-      // Sondeo de respaldo cada 3 segundos
       const pollInterval = setInterval(() => {
+        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
         fetchReservations();
-      }, 3000);
+      }, 6000);
 
       return () => {
         supabase.removeChannel(channel);
         clearInterval(pollInterval);
       };
     }
-  }, [isAuthenticated, storeId]);
+  }, [isAuthenticated, storeId, fetchReservations]);
 
   // Solicitudes abiertas del Encargo en mostrador
   useEffect(() => {
@@ -220,7 +229,10 @@ export default function MostradorPage() {
       )
       .subscribe();
 
-    const interval = setInterval(fetchCount, 4000);
+    const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      fetchCount();
+    }, 20000);
 
     return () => {
       supabase.removeChannel(channel);
@@ -358,29 +370,12 @@ export default function MostradorPage() {
 
     if (!found) {
       try {
-        let dbRes: any = null;
-        const resWithProd = await supabase
-          .from('reservations')
-          .select('*, products(name, imageUrl, archetype)')
-          .eq('store_id', storeId)
-          .eq('pin_code', clean)
-          .order('created_at', { ascending: false })
-          .limit(1)
-          .maybeSingle();
-
-        if (!resWithProd.error && resWithProd.data) {
-          dbRes = resWithProd.data;
-        } else {
-          const fallback = await supabase
-            .from('reservations')
-            .select('*')
-            .eq('store_id', storeId)
-            .eq('pin_code', clean)
-            .order('created_at', { ascending: false })
-            .limit(1)
-            .maybeSingle();
-          if (fallback.data) dbRes = fallback.data;
-        }
+        const res = await fetch(
+          `/api/mostrador/reservations?storeId=${encodeURIComponent(storeId)}&pin=${encodeURIComponent(clean)}`,
+          { cache: 'no-store' }
+        );
+        const json = res.ok ? await res.json() : null;
+        const dbRes = Array.isArray(json?.reservations) ? json.reservations[0] : null;
 
         if (dbRes) {
           const priceUsd = Number(dbRes.total_price || dbRes.price_usd || 0);
@@ -389,8 +384,9 @@ export default function MostradorPage() {
           found = {
             ...dbRes,
             product_name: dbRes.products?.name || dbRes.product_name || 'Producto Reservado',
-            image_url: dbRes.image_url,
-            category_archetype: dbRes.products?.archetype || 'RETAIL_STANDARD',
+            image_url: dbRes.image_url || dbRes.products?.image_url,
+            category_archetype:
+              dbRes.category_archetype || dbRes.products?.category_archetype || 'RETAIL_STANDARD',
             price_usd: priceUsd,
             aura_price_usd: dbRes.aura_price_usd ? Number(dbRes.aura_price_usd) : priceUsd,
             unlock_fee_usd: dbRes.unlock_fee_usd ? Number(dbRes.unlock_fee_usd) : 0,
@@ -401,7 +397,7 @@ export default function MostradorPage() {
           };
         }
       } catch (e) {
-        console.warn('Error buscando ticket en Supabase:', e);
+        console.warn('Error buscando ticket en servidor:', e);
       }
     }
 
@@ -415,10 +411,11 @@ export default function MostradorPage() {
     }
   };
 
-  
-  searchTicketRef.current = (pin: string) => {
-    handleSearchTicket(undefined, pin);
-  };
+  useEffect(() => {
+    searchTicketRef.current = (pin: string) => {
+      handleSearchTicket(undefined, pin);
+    };
+  });
 
   const handleQrScanned = useCallback((pin: string) => {
     setShowQrScanner(false);
@@ -519,6 +516,47 @@ export default function MostradorPage() {
     }
   };
 
+  // Inasistencia (No-Show): cierra reserva vencida sin pagar, restaura stock y aplica -20 pts al comprador
+  const handleNoShow = async (reservation: Reservation) => {
+    if (
+      !(await confirm({
+        title: 'Marcar inasistencia (No-Show)',
+        message:
+          '¿El tiempo venció y el cliente no asistió? Se liberará el producto en vitrina y se restarán 20 Puntos Aura por inasistencia.',
+        confirmText: 'Confirmar No-Show',
+        danger: true,
+      }))
+    ) {
+      return;
+    }
+    setActionLoading(true);
+    try {
+      const targetPin = reservation.pin_code || reservation.pin;
+      const res = await fetch('/api/mostrador/action', {
+        method: 'POST',
+        headers: await getAuthHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          action: 'no_show',
+          storeId,
+          reservationId: reservation.id,
+          pin: targetPin,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data?.error || 'No se pudo registrar la inasistencia.');
+      }
+      setValidationSuccessMsg('✓ Reserva cerrada por inasistencia y stock restaurado.');
+      setFoundReservation(null);
+      setTicketSearch('');
+      await fetchReservations();
+    } catch (err: any) {
+      toast.error('Error marcando inasistencia: ' + err.message);
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
   if (loadingStore) {
     return (
       <div className="aura-pos-center">
@@ -583,13 +621,23 @@ export default function MostradorPage() {
   );
 
   const waitingCustomerReservations = reservations.filter(
-    (r) => r.status === 'STOCK_VERIFIED' || r.status === 'ultimo_par' || r.status === 'AWAITING_UNLOCK_PAYMENT'
+    (r) =>
+      (r.status === 'STOCK_VERIFIED' ||
+        r.status === 'ultimo_par' ||
+        r.status === 'AWAITING_UNLOCK_PAYMENT') &&
+      r.current_step !== 'OPTION_A_TICKET'
   );
 
   const activeTickets = reservations.filter((r) => {
     if (['cancelled', 'cancelada', 'completed', 'completada', 'COMPLETED_IN_STORE', 'ATTENDED_NO_SALE', 'EXPIRED_NO_SHOW'].includes(r.status)) return false;
-    if (['pending', 'pendiente', 'PENDING_STOCK_CHECK', 'STOCK_VERIFIED', 'ultimo_par', 'AWAITING_UNLOCK_PAYMENT'].includes(r.status)) return false;
-    return r.status === 'confirmed' || r.status === 'confirmada' || r.status === 'QR_ACTIVE';
+    if (['pending', 'pendiente', 'PENDING_STOCK_CHECK', 'AWAITING_UNLOCK_PAYMENT'].includes(r.status)) return false;
+    if ((r.status === 'STOCK_VERIFIED' || r.status === 'ultimo_par') && r.current_step !== 'OPTION_A_TICKET') return false;
+    return (
+      r.status === 'confirmed' ||
+      r.status === 'confirmada' ||
+      r.status === 'QR_ACTIVE' ||
+      r.current_step === 'OPTION_A_TICKET'
+    );
   });
 
   const cancelledAlerts = reservations.filter((r) => {
@@ -604,7 +652,7 @@ export default function MostradorPage() {
     if (isDismissed) return false;
     const refDate = (r as any).updated_at || r.created_at;
     if (refDate) {
-      const diffMs = Date.now() - new Date(refDate).getTime();
+      const diffMs = renderNowMs - new Date(refDate).getTime();
       if (!isNaN(diffMs) && diffMs > 2 * 60 * 60 * 1000) return false;
     }
     return true;
@@ -619,6 +667,43 @@ export default function MostradorPage() {
     if (!dt) return true;
     return new Date(dt).toLocaleDateString('en-CA') === todayKey;
   });
+
+  const isFoundTicketConfirmed = Boolean(
+    foundReservation &&
+      (foundReservation.status === 'confirmed' ||
+        foundReservation.status === 'confirmada' ||
+        foundReservation.status === 'QR_ACTIVE' ||
+        foundReservation.current_step === 'OPTION_A_TICKET')
+  );
+  const isFoundWaitingClient = Boolean(
+    foundReservation &&
+      !isFoundTicketConfirmed &&
+      (foundReservation.status === 'STOCK_VERIFIED' ||
+        foundReservation.status === 'ultimo_par' ||
+        foundReservation.status === 'pending' ||
+        foundReservation.status === 'pendiente' ||
+        foundReservation.status === 'PENDING_STOCK_CHECK')
+  );
+  const isFoundCancelled = Boolean(
+    foundReservation &&
+      (foundReservation.status === 'cancelled' || foundReservation.status === 'cancelada')
+  );
+  const isFoundPaidSpidi = Boolean(
+    foundReservation &&
+      (foundReservation.spidi_split_status === 'paid' ||
+        foundReservation.spidi_split_status === 'accredited' ||
+        foundReservation.spidi_store_status === 'paid' ||
+        foundReservation.spidi_store_status === 'accredited')
+  );
+  const isFoundTicketExpired = Boolean(
+    foundReservation &&
+      foundReservation.expires_at &&
+      new Date(foundReservation.expires_at).getTime() <= renderNowMs &&
+      !isFoundPaidSpidi
+  );
+  const foundChargeUsd = foundReservation
+    ? Number(foundReservation.store_pay_balance_usd ?? foundReservation.price_usd ?? 0)
+    : 0;
 
   return (
     <div className="aura-pos">
@@ -914,30 +999,15 @@ export default function MostradorPage() {
               </div>
             </div>
 
-            {foundReservation && (() => {
-              const isTicketConfirmed =
-                foundReservation.status === 'confirmed' ||
-                foundReservation.status === 'confirmada' ||
-                foundReservation.status === 'QR_ACTIVE';
-              const isWaitingClient =
-                foundReservation.status === 'STOCK_VERIFIED' ||
-                foundReservation.status === 'pending' ||
-                foundReservation.status === 'pendiente' ||
-                foundReservation.status === 'PENDING_STOCK_CHECK';
-              const isCancelled =
-                foundReservation.status === 'cancelled' ||
-                foundReservation.status === 'cancelada';
-              const chargeUsd = Number(foundReservation.store_pay_balance_usd ?? foundReservation.price_usd ?? 0);
-
-              return (
+            {foundReservation && (
                 <article className="aura-pos-card aura-pos-card--highlight">
                   <div className="aura-pos-row-top">
                     <div className="aura-pos-info">
-                      {isTicketConfirmed ? (
+                      {isFoundTicketConfirmed ? (
                         <span className="aura-pos-pill aura-pos-pill--emerald">#{foundReservation.pin} · Listo para entrega</span>
-                      ) : isWaitingClient ? (
+                      ) : isFoundWaitingClient ? (
                         <span className="aura-pos-pill aura-pos-pill--amber">Pendiente de confirmación del cliente</span>
-                      ) : isCancelled ? (
+                      ) : isFoundCancelled ? (
                         <span className="aura-pos-pill aura-pos-pill--danger">Cancelado</span>
                       ) : (
                         <span className="aura-pos-pill aura-pos-pill--neutral">{foundReservation.status}</span>
@@ -951,45 +1021,59 @@ export default function MostradorPage() {
                       )}
                     </div>
                     <div className="aura-pos-price-box">
-                      <span className="aura-pos-price-box__label">{chargeUsd <= 0 ? 'Estado' : 'Cobrar en caja'}</span>
-                      <span className="aura-pos-price-box__val">${chargeUsd.toFixed(2)}</span>
-                      <span className="aura-pos-price-box__sub">{chargeUsd <= 0 ? 'Pagado online' : 'USD'}</span>
+                      <span className="aura-pos-price-box__label">{foundChargeUsd <= 0 ? 'Estado' : 'Cobrar en caja'}</span>
+                      <span className="aura-pos-price-box__val">${foundChargeUsd.toFixed(2)}</span>
+                      <span className="aura-pos-price-box__sub">{foundChargeUsd <= 0 ? 'Pagado online' : 'USD'}</span>
                     </div>
                   </div>
 
-                  {isTicketConfirmed ? (
-                    <div className="aura-pos-grid-2">
-                      <button
-                        type="button"
-                        onClick={() => handleCompleteSale(foundReservation)}
-                        disabled={actionLoading}
-                        className="aura-pos-btn aura-pos-btn--primary"
-                      >
-                        <CheckCircle2 size={16} />
-                        <span>{chargeUsd <= 0 ? 'Confirmar entrega' : 'Cobrar y entregar'}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleAttendedNoSale(foundReservation)}
-                        disabled={actionLoading}
-                        className="aura-pos-btn aura-pos-btn--amber-outline"
-                      >
-                        <X size={15} />
-                        <span>No llevó · liberar stock</span>
-                      </button>
+                  {isFoundTicketConfirmed ? (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      <div className="aura-pos-grid-2">
+                        <button
+                          type="button"
+                          onClick={() => handleCompleteSale(foundReservation)}
+                          disabled={actionLoading}
+                          className="aura-pos-btn aura-pos-btn--primary"
+                        >
+                          <CheckCircle2 size={16} />
+                          <span>{foundChargeUsd <= 0 ? 'Confirmar entrega' : 'Cobrar y entregar'}</span>
+                        </button>
+                        {!isFoundPaidSpidi && (
+                          <button
+                            type="button"
+                            onClick={() => handleAttendedNoSale(foundReservation)}
+                            disabled={actionLoading}
+                            className="aura-pos-btn aura-pos-btn--amber-outline"
+                          >
+                            <X size={15} />
+                            <span>No llevó · liberar stock</span>
+                          </button>
+                        )}
+                      </div>
+                      {isFoundTicketExpired && (
+                        <button
+                          type="button"
+                          onClick={() => handleNoShow(foundReservation)}
+                          disabled={actionLoading}
+                          className="aura-pos-btn aura-pos-btn--secondary"
+                        >
+                          <Clock size={15} />
+                          <span>Tiempo vencido · No asistió (-20 pts y liberar stock)</span>
+                        </button>
+                      )}
                     </div>
                   ) : (
                     <div className="aura-pos-banner aura-pos-banner--danger">
-                      {isWaitingClient
+                      {isFoundWaitingClient
                         ? 'El cliente aún no confirma su modalidad de retiro en la app.'
-                        : isCancelled
+                        : isFoundCancelled
                         ? 'Pedido cancelado. El producto queda disponible.'
                         : 'Este ticket no está disponible para entrega.'}
                     </div>
                   )}
                 </article>
-              );
-            })()}
+            )}
 
             <div className="aura-pos-card">
               <div className="aura-pos-section-head">

@@ -6,7 +6,7 @@ import { Reservation } from '@/types';
 import { useGameSound } from '@/hooks/useGameSound';
 import { CheckCircle2, ShieldCheck, Store, Award, Star, Ticket, X } from 'lucide-react';
 import { motion } from 'framer-motion';
-import { supabase } from '@/lib/supabase';
+import { getAuthHeaders } from '@/lib/clientAuth';
 import { getReservationPointsDelta, resolveAuraLevel } from '@/lib/auraPoints';
 
 interface Props {
@@ -38,24 +38,23 @@ export default function PurchaseCelebrationModal({
     playTap();
 
     try {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      await supabase.from('store_reviews').insert({
-        store_id: reservation.store_id,
-        user_id: user?.id || null,
-        rating,
-        comment: `Calificación PIN #${reservation.pin || reservation.pin_code}`,
+      const res = await fetch('/api/reviews', {
+        method: 'POST',
+        headers: await getAuthHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          storeId: reservation.store_id,
+          reservationId: reservation.id,
+          pin: reservation.pin || reservation.pin_code,
+          rating,
+        }),
       });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data?.error || 'No se pudo guardar la calificación.');
+      }
 
-      const { data: storeData } = await supabase
-        .from('stores')
-        .select('rating, reviews_count')
-        .eq('id', reservation.store_id)
-        .maybeSingle();
-
-      const nuevoPromedio = Number(storeData?.rating || rating);
-      const nuevoTotal = Number(storeData?.reviews_count || 1);
+      const nuevoPromedio = Number(data?.rating || rating);
+      const nuevoTotal = Number(data?.reviewsCount || 1);
 
       setRatingSubmitted(true);
 

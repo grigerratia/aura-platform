@@ -215,9 +215,7 @@ export default function CirculoJoinModal({
     };
   }, [producto, spidiSession?.sessionId]);
 
-  if (!producto) return null;
-
-  const metaUnidades = Math.max(2, Number(grupoLocal?.target_units || producto.wholesale_min_units || 6));
+  const metaUnidades = Math.max(2, Number(grupoLocal?.target_units || producto?.wholesale_min_units || 6));
   const unidadesActuales = Number(grupoLocal?.current_units || 0);
   const unidadesMiasActuales =
     miembroLocal?.status === 'JOINED' ? Number(miembroLocal.units_requested || 0) : 0;
@@ -229,12 +227,12 @@ export default function CirculoJoinModal({
   const tiempoRestante = formatearTiempoRestanteCirculo(grupoLocal?.expires_at);
   const participantes = grupoLocal?.participantes || [];
 
-  const precioRegular = Number(producto.regular_price_usd || producto.price || 10);
+  const precioRegular = Number(producto?.regular_price_usd || producto?.price || 10);
   const precioMayorista = Number(
     grupoLocal?.wholesale_price_usd ||
-      producto.wholesale_price_usd ||
-      producto.aura_price_usd ||
-      producto.price ||
+      producto?.wholesale_price_usd ||
+      producto?.aura_price_usd ||
+      producto?.price ||
       10
   );
   const ahorroPorUnidad = Math.max(0, precioRegular - precioMayorista);
@@ -269,7 +267,7 @@ export default function CirculoJoinModal({
       : '';
 
   const manejarUnirse = async () => {
-    if (!usuarioId) return;
+    if (!usuarioId || !producto) return;
     playTap();
     setEnviando(true);
     setErrorMsg(null);
@@ -458,9 +456,11 @@ export default function CirculoJoinModal({
     }
   };
 
-  checkSpidiRef.current = () => {
-    if (requierePagoAura) verificarEstadoSpidiCirculo(true);
-  };
+  useEffect(() => {
+    checkSpidiRef.current = () => {
+      if (requierePagoAura) verificarEstadoSpidiCirculo(true);
+    };
+  });
 
   const manejarSalir = async () => {
     if (!grupoLocal || !usuarioId) return;
@@ -479,7 +479,9 @@ export default function CirculoJoinModal({
     }
   };
 
-  const textoInvitacion = `¡Únete a mi Círculo en Aura Cumaná! "${producto.name}" en ${nombreTienda} a $${precioMayorista.toFixed(2)} c/u (normal $${precioRegular.toFixed(2)}). Faltan ${faltantes} ud(s). Entra aquí: ${enlaceDirectoCirculo}`;
+  if (!producto) return null;
+
+  const textoInvitacion = `¡Únete a mi Círculo en Aura! "${producto.name}" en ${nombreTienda} a $${precioMayorista.toFixed(2)} c/u (normal $${precioRegular.toFixed(2)}). Faltan ${faltantes} ud(s). Entra aquí: ${enlaceDirectoCirculo}`;
 
   const copiarInvitacion = () => {
     playTap();

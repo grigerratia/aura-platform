@@ -1,9 +1,11 @@
+import type { Metadata } from 'next';
 import { supabase } from '@/lib/supabase';
+import { supabaseAdmin, supabaseAdminStatus } from '@/lib/supabaseAdmin';
 import ShopProductGrid from '@/components/ShopProductGrid';
 import GetDolarTasa from '@/util/getDolarTasa';
 import Header from '@/components/Header';
 import { Product } from '@/types';
-import { isStoreVerified } from '@/lib/storeStatus';
+import { isStoreVerified, PUBLIC_STORE_COLUMNS, sanitizePublicStore } from '@/lib/storeStatus';
 import { getEffectiveProduct } from '@/lib/flashDeals';
 import { buildWhatsAppUrl } from '@/lib/currency';
 import { MapPin, CheckCircle, ShieldCheck, MessageCircle } from 'lucide-react';
@@ -11,15 +13,52 @@ import Link from 'next/link';
 import ReportButton from '@/components/ui/ReportButton';
 import LegalFooter from '@/components/ui/LegalFooter';
 
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ shop: string }>;
+}): Promise<Metadata> {
+  try {
+    const { shop } = await params;
+    const query = supabaseAdminStatus.ok
+      ? supabaseAdmin.from('stores').select('*').eq('slug', shop).maybeSingle()
+      : supabase.from('stores').select(PUBLIC_STORE_COLUMNS).eq('slug', shop).maybeSingle();
+    const { data: rawStore } = await query;
+    if (!rawStore || !isStoreVerified(rawStore)) {
+      return { title: 'Tienda · Aura' };
+    }
+    const title = `${rawStore.name} · Vitrina Verificada en Aura`;
+    const desc =
+      rawStore.description ||
+      `Explora el inventario real de ${rawStore.name} en ${rawStore.zone || rawStore.city || 'Venezuela'} y aparta en segundos con Aura.`;
+    const img = rawStore.logo_url || '/logo-h-512.png';
+    return {
+      title,
+      description: desc,
+      openGraph: {
+        title,
+        description: desc,
+        images: [img],
+      },
+    };
+  } catch {
+    return { title: 'Tienda · Aura' };
+  }
+}
+
 export default async function ShopPage({ params }: { params: Promise<{ shop: string }> }) {
   const { shop } = await params;
 
-  const [tasa, { data: store, error: storeError }] = await Promise.all([
+  const storeQuery = supabaseAdminStatus.ok
+    ? supabaseAdmin.from('stores').select('*').eq('slug', shop).maybeSingle()
+    : supabase.from('stores').select(PUBLIC_STORE_COLUMNS).eq('slug', shop).maybeSingle();
+
+  const [tasa, { data: rawStore, error: storeError }] = await Promise.all([
     GetDolarTasa(),
-    supabase.from('stores').select('*').eq('slug', shop).single(),
+    storeQuery,
   ]);
 
-  if (storeError || !store || !isStoreVerified(store)) {
+  if (storeError || !rawStore || !isStoreVerified(rawStore)) {
     return (
       <main className="aura-payres aura-light">
         <div className="aura-payres__card">
@@ -27,7 +66,7 @@ export default async function ShopPage({ params }: { params: Promise<{ shop: str
             <ShieldCheck size={26} />
           </span>
           <h1 className="aura-payres__title">
-            {store && !isStoreVerified(store) ? 'Tienda no disponible' : 'Tienda no encontrada'}
+            {rawStore && !isStoreVerified(rawStore) ? 'Tienda no disponible' : 'Tienda no encontrada'}
           </h1>
           <Link href="/" className="ui-btn ui-btn--sky">
             Ir a Aura
@@ -36,6 +75,8 @@ export default async function ShopPage({ params }: { params: Promise<{ shop: str
       </main>
     );
   }
+
+  const store = sanitizePublicStore(rawStore as Record<string, unknown>);
 
   const { data: inventory } = await supabase
     .from('store_products')

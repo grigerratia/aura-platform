@@ -19,12 +19,14 @@ export async function DELETE(req: NextRequest) {
       );
     }
 
-    // 1. Impedir borrado si tiene apartados SPIDI pagados aún activos sin retirar
+    // 1. Impedir borrado si tiene apartados SPIDI o Círculos pagados aún activos sin retirar
     const { data: openPaid } = await supabaseAdmin
       .from('reservations')
       .select('id, pin_code')
       .eq('user_id', user.id)
-      .in('spidi_split_status', ['paid', 'accredited'])
+      .or(
+        'spidi_split_status.in.(paid,accredited),spidi_store_status.in.(paid,accredited),aura_fee_status.eq.paid'
+      )
       .not(
         'status',
         'in',
@@ -73,7 +75,7 @@ export async function DELETE(req: NextRequest) {
     // 4. Limpiar tablas personales del usuario (best-effort por si alguna tabla opcional no existe)
     await Promise.allSettled([
       supabaseAdmin.from('product_waitlist').delete().eq('user_id', user.id),
-      supabaseAdmin.from('store_followers').delete().eq('user_id', user.id),
+      supabaseAdmin.from('store_favorites').delete().eq('user_id', user.id),
       supabaseAdmin.from('circulo_members').delete().eq('user_id', user.id).eq('status', 'JOINED'),
       supabaseAdmin.from('profiles').delete().eq('id', user.id),
     ]);

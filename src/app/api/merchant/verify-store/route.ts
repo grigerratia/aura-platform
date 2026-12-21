@@ -43,6 +43,38 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    if (/\.svg(\?|$)/i.test(storefrontPhotoUrl)) {
+      return NextResponse.json(
+        { error: 'Usa un formato de fotografía real (JPG, PNG o WebP).' },
+        { status: 400 }
+      );
+    }
+
+    const expectedHost = (() => {
+      try {
+        return process.env.NEXT_PUBLIC_SUPABASE_URL
+          ? new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).hostname
+          : '';
+      } catch {
+        return '';
+      }
+    })();
+
+    if (expectedHost) {
+      let photoHost = '';
+      try {
+        photoHost = new URL(storefrontPhotoUrl).hostname;
+      } catch {
+        photoHost = '';
+      }
+      if (photoHost !== expectedHost) {
+        return NextResponse.json(
+          { error: 'Sube la foto directamente desde tu dispositivo en este formulario.' },
+          { status: 400 }
+        );
+      }
+    }
+
     if (!RIF_OR_CI_RE.test(rawRif)) {
       return NextResponse.json(
         { error: 'Ingresa un RIF o Cédula válido (ej. J-40123456-7 o V-20123456).' },

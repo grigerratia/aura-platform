@@ -108,7 +108,7 @@ const loadInitialReservationsList = (): Reservation[] => {
   if (typeof window === 'undefined') return [];
   try {
     const listRaw = localStorage.getItem(MULTI_STORAGE_KEY);
-    let list: Reservation[] = listRaw ? JSON.parse(listRaw) : [];
+    const list: Reservation[] = listRaw ? JSON.parse(listRaw) : [];
 
     // Fallback: si hay reserva única en STORAGE_KEY, migrarla a la lista
     const singleRaw = localStorage.getItem(STORAGE_KEY);
@@ -125,7 +125,12 @@ const loadInitialReservationsList = (): Reservation[] => {
     const active: Reservation[] = [];
 
     for (const r of list) {
-      if (r.expires_at && new Date(r.expires_at).getTime() <= now) continue;
+      const isPaidSpidi =
+        r.spidi_split_status === 'paid' ||
+        r.spidi_split_status === 'accredited' ||
+        r.spidi_store_status === 'paid' ||
+        r.spidi_store_status === 'accredited';
+      if (!isPaidSpidi && r.expires_at && new Date(r.expires_at).getTime() <= now) continue;
       const key = r.pin_code || r.pin || r.id;
       if (!key || seen.has(key)) continue;
       seen.add(key);

@@ -9,6 +9,7 @@ import {
   computeSplitBreakdownUsd,
   createSpidiButtonSession,
   getSpidiConfig,
+  getSpidiSessionStatus,
   isSpidiPhase,
   type SpidiPhase,
   type SpidiSplitConfig,
@@ -16,9 +17,12 @@ import {
   type StorePaymentMode,
 } from '@/lib/spidi';
 import {
+  extractSpidiPaymentMeta,
   isPaidStatus,
   releaseSessionWalletHold,
+  settleSession,
   TERMINAL_RESERVATION_STATUSES,
+  type SpidiTxRow,
 } from '@/lib/spidiSettlement';
 import { getServerEffectivePricing } from '@/lib/pricingServer';
 import { isStoreVerified } from '@/lib/storeStatus';
@@ -73,11 +77,12 @@ async function resolveAuthoritativePriceUsd(
         any
       >;
 
+      const regularPrice = Number(rawProd.regular_price_usd || sp.price || rawProd.price || 0);
       const effective = getEffectiveProduct({
         id: reservation.product_id,
         name: rawProd.name || reservation.product_name || 'Producto',
         price: Number(sp.price || rawProd.price || 0),
-        regular_price_usd: Number(rawProd.regular_price_usd || sp.price || rawProd.price || 0),
+        regular_price_usd: regularPrice,
         aura_price_usd: Number(sp.price || rawProd.aura_price_usd || rawProd.price || 0),
         discount_percent: Number(sp.discount_percent || 0),
         has_discount: Boolean(sp.has_discount || meta.has_discount || Number(sp.discount_percent || 0) > 0),
@@ -85,6 +90,18 @@ async function resolveAuthoritativePriceUsd(
       });
 
       const serverPrice = Number(effective.aura_price_usd || effective.price || 0);
+      // Respetar el precio de oferta congelado cuando se creó la reserva si la ventana sigue vigente
+      const reservationStillValid = Boolean(
+        reservation.expires_at && new Date(reservation.expires_at).getTime() > Date.now()
+      );
+      if (
+        reservationStillValid &&
+        fallbackPrice > 0 &&
+        fallbackPrice < serverPrice &&
+        fallbackPrice <= regularPrice
+      ) {
+        return Number(fallbackPrice.toFixed(2));
+      }
       if (serverPrice > 0) {
         return Number(serverPrice.toFixed(2));
       }
@@ -216,26 +233,63 @@ export async function POST(req: NextRequest) {
         .eq('id', reservation.id);
     }
 
-    // 6. Liberar sesiones previas 'created' SOLO de esta reserva (por UUID) antes de leer saldo de billetera
+    // 6. Verificar sesiones previas 'created' de esta reserva antes de reemplazarlas o liberar billetera
     const { data: priorCreated } = await supabaseAdmin
       .from('spidi_transactions')
-      .select('session_id')
+      .select(
+        'session_id, phase, reservation_pin, reservation_id, status, bank_reference_id, amount_usd, expected_amount_usd, store_amount_usd, aura_fee_usd, spidi_transaction_url'
+      )
       .eq('reservation_id', reservation.id)
       .eq('phase', phase)
       .eq('status', 'created');
 
     if (priorCreated && priorCreated.length > 0) {
-      await supabaseAdmin
-        .from('spidi_transactions')
-        .update({ status: 'superseded', updated_at: new Date().toISOString() })
-        .eq('reservation_id', reservation.id)
-        .eq('phase', phase)
-        .eq('status', 'created');
-
       for (const prev of priorCreated) {
+        try {
+          const remote = await getSpidiSessionStatus(prev.session_id);
+          const remoteSt = String(remote?.status || '').toLowerCase();
+          if (remoteSt === 'paid' || remoteSt === 'accredited') {
+            const meta = extractSpidiPaymentMeta(remote);
+            await settleSession(
+              prev as SpidiTxRow,
+              remoteSt as 'paid' | 'accredited',
+              meta.bankRef || prev.bank_reference_id,
+              null,
+              {
+                transactionUrl: meta.transactionUrl,
+                paymentMethod: meta.paymentMethod,
+                cryptoOrderId: meta.cryptoOrderId,
+                receiverCredits: meta.receiverCredits,
+                receiverCreditsSummary: meta.receiverCreditsSummary,
+              }
+            );
+            return NextResponse.json(
+              { error: 'Tu pago anterior ya fue procesado con éxito. Recarga tu pase.' },
+              { status: 409 }
+            );
+          }
+        } catch {
+          // Si la sesión remota no responde o sigue sin pagar, reemplazar normalmente
+        }
+
+        await supabaseAdmin
+          .from('spidi_transactions')
+          .update({ status: 'superseded', updated_at: new Date().toISOString() })
+          .eq('session_id', prev.session_id)
+          .eq('status', 'created');
+
         await releaseSessionWalletHold(prev.session_id, 'superseded');
       }
     }
+
+    // Extender ventana activa de pago a 30 min en la reserva mientras paga en SPIDI
+    await supabaseAdmin
+      .from('reservations')
+      .update({
+        expires_at: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', reservation.id);
 
     // Releer saldo real de Billetera Aura tras liberar posibles holds previos de esta misma reserva
     const walletUserId = useWallet ? user.id : null;

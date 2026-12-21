@@ -21,6 +21,7 @@
 ## Fase 2 — Configuración Externa Rápida (pendiente del dueño)
 
 - [x] **Ejecutar migración SQL de reportes en Supabase**: pegar y correr `supabase/migrations/20261221_aura_content_reports.sql` en *Supabase → SQL Editor*.
+- [ ] **Ejecutar migración SQL Fase 3 (RLS integral, stock atómico y billetera idempotente)**: pegar y correr `supabase/migrations/20261221_aura_phase3_rls_stock_and_wallet_hardening.sql` en *Supabase → SQL Editor*.
 - [x] **Crear alias `aura@grigerdev.com` en Spacemail** (buzón ya activo en `grigerdev.com` — permite recibir y responder correos sin tocar DNS ni Resend).
   *(Importante: Google Play verifica que el correo de soporte responda; además, en Supabase SMTP puedes poner `Reply-To` o responder directamente desde Spacemail).*
 
@@ -31,7 +32,7 @@
 - [ ] Reunión con equipo SPIDI y obtención de credenciales de producción (`SPIDI_API_URL`, `SPIDI_API_KEY`, `SPIDI_WEBHOOK_SECRET`, `SPIDI_SHORT_NAME`, `SPIDI_PASSWORD`, etc.).
 - [ ] Actualizar variables `SPIDI_*` de producción en Vercel y hacer **Redeploy**.
 - [ ] Registrar el webhook de producción en SPIDI:
-  `https://aura.grigerdev.com/api/payments/spidi/webhook`
+  `https://aura.grigerdev.com/api/spidi/webhook`
 - [ ] Ejecutar 1 compra real end-to-end (explorar → verificar stock → pago SPIDI → escaneo QR en mostrador → calificación de tienda).
 
 ---

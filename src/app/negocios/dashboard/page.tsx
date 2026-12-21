@@ -11,6 +11,7 @@ import { Reservation, Store, CategoryArchetype } from '@/types';
 import { getArchetypeConfig, refundFeeToWallet, logLostDemand } from '@/lib/monetization';
 import { computeDiscountEndsAt, FlashDurationKey, isFlashOfferExpired } from '@/lib/flashDeals';
 import { getOrderTimeDisplay } from '@/lib/reservations';
+import { PUBLIC_STORE_COLUMNS } from '@/lib/storeStatus';
 import { AURA_OFFICIAL_CATEGORIES } from '@/lib/categories';
 import { useGameSound } from '@/hooks/useGameSound';
 import {
@@ -39,6 +40,18 @@ export default function OwnerDashboard() {
   const [activeTab, setActiveTab] = useState<'reservations' | 'history' | 'inventory' | 'qr' | 'encargo' | 'settings'>('reservations');
   const [loading, setLoading] = useState(true);
   const [openEncargoCount, setOpenEncargoCount] = useState(0);
+  const [liveBcvRate, setLiveBcvRate] = useState<number>(500);
+  const [preservedExtraVariants, setPreservedExtraVariants] = useState<{ label: string; options: string[] }[]>([]);
+  const [preservedExtraSpecs, setPreservedExtraSpecs] = useState<Record<string, any>>({});
+
+  useEffect(() => {
+    fetch('/api/tasa')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.tasa && Number(d.tasa) > 0) setLiveBcvRate(Number(d.tasa));
+      })
+      .catch(() => {});
+  }, []);
 
   // Inventario
   const [products, setProducts] = useState<any[]>([]);
@@ -172,7 +185,7 @@ export default function OwnerDashboard() {
       // Intentar traer con relación de productos para obtener nombre y foto del producto
       const resWithProducts = await supabase
         .from('reservations')
-        .select('*, products(name, imageUrl, archetype)')
+        .select('*, products(name, image_url, category_archetype)')
         .eq('store_id', sId)
         .order('created_at', { ascending: false });
 
@@ -196,7 +209,7 @@ export default function OwnerDashboard() {
       if (data) {
         const mapped: Reservation[] = data.map((r: any) => {
           const priceUsd = Number(r.total_price || r.price_usd || 0);
-          const bcvRate = Number(r.bcv_rate || r.tasa || 55);
+          const bcvRate = Number(r.bcv_rate || r.tasa || liveBcvRate || 500);
           return {
             ...r,
             id: r.id,
@@ -206,9 +219,9 @@ export default function OwnerDashboard() {
             store_name: store?.name || 'Mi Tienda',
             product_id: r.product_id,
             product_name: r.products?.name || r.product_name || 'Producto Apartado',
-            product_image: r.products?.imageUrl || r.product_image || r.image_url,
+            product_image: r.products?.image_url || r.products?.imageUrl || r.product_image || r.image_url,
             selected_size: r.selected_size || 'Única',
-            category_archetype: r.products?.archetype || r.category_archetype || 'RETAIL_STANDARD',
+            category_archetype: r.products?.category_archetype || r.products?.archetype || r.category_archetype || 'RETAIL_STANDARD',
             price_usd: priceUsd,
             total_price: priceUsd,
             unlock_fee_usd: Number(r.unlock_fee_usd || 0),
@@ -233,7 +246,7 @@ export default function OwnerDashboard() {
     } catch (err) {
       console.error('Excepción en fetchReservations:', err);
     }
-  }, [store?.name]);
+  }, [store?.name, liveBcvRate]);
 
   const checkUser = useCallback(async () => {
     let user: any = null;
@@ -263,37 +276,40 @@ export default function OwnerDashboard() {
       return;
     }
 
-    // 1. Buscar en stores por owner_id
+    // 1. Cargar tienda completa desde servidor (/api/merchant/store-settings incluye PIN y estado SPIDI aún tras RLS Fase 3)
     let targetStoreData: any = null;
-    const { data: storeByOwner } = await supabase
-      .from('stores')
-      .select('*')
-      .eq('owner_id', user.id)
-      .limit(1)
-      .maybeSingle();
+    try {
+      const settingsRes = await fetch('/api/merchant/store-settings', {
+        headers: await getAuthHeaders(),
+        cache: 'no-store',
+      });
+      if (settingsRes.ok) {
+        const settingsJson = await settingsRes.json();
+        if (settingsJson?.store?.id) {
+          targetStoreData = settingsJson.store;
+        }
+      }
+    } catch {}
 
-    if (storeByOwner) {
-      targetStoreData = storeByOwner;
-    } else {
-      // 2. Si no, consultar profiles.store_id
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('store_id, role')
-        .eq('id', user.id)
+    if (!targetStoreData) {
+      const { data: storeByOwner } = await supabase
+        .from('stores')
+        .select(PUBLIC_STORE_COLUMNS)
+        .eq('owner_id', user.id)
+        .limit(1)
         .maybeSingle();
 
-      if (profile?.store_id) {
+      if (storeByOwner) {
+        targetStoreData = storeByOwner;
+      } else if (userProfile?.store_id) {
         const { data: storeData } = await supabase
           .from('stores')
-          .select('*')
-          .eq('id', profile.store_id)
+          .select(PUBLIC_STORE_COLUMNS)
+          .eq('id', userProfile.store_id)
           .maybeSingle();
 
         if (storeData) {
           targetStoreData = storeData;
-          if (!storeData.owner_id) {
-            await supabase.from('stores').update({ owner_id: user.id }).eq('id', storeData.id);
-          }
         }
       }
     }
@@ -342,10 +358,11 @@ export default function OwnerDashboard() {
       )
       .subscribe();
 
-    // B. Sondeo de respaldo cada 3 segundos
+    // B. Sondeo ligero de respaldo cada 12 segundos (Realtime dispara al instante; se pausa en segundo plano)
     const pollInterval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       fetchReservations(storeId);
-    }, 3000);
+    }, 12000);
 
     return () => {
       supabase.removeChannel(channel);
@@ -378,7 +395,10 @@ export default function OwnerDashboard() {
       )
       .subscribe();
 
-    const interval = setInterval(fetchEncargoCount, 4000);
+    const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      fetchEncargoCount();
+    }, 20000);
 
     return () => {
       supabase.removeChannel(channel);
@@ -403,26 +423,32 @@ export default function OwnerDashboard() {
     return () => clearTimeout(delayDebounceFn);
   }, [searchTerm]);
 
-  // Semáforo de Acción
+  // Semáforo de Acción sincronizado por servidor (/api/mostrador/action) para descuento real de stock y RLS Fase 3
   const handleUpdateReservationStatus = async (
     reservation: Reservation, 
     newStatus: 'confirmed' | 'ultimo_par' | 'cancelled'
   ) => {
     try {
-      // En la BD el estado válido en el check constraint es 'STOCK_VERIFIED' tanto para verde como para amarillo
-      const targetDbStatus = newStatus === 'cancelled'
-        ? 'cancelled'
-        : 'STOCK_VERIFIED';
+      const tiendaObjetivoId = reservation.store_id || storeId;
+      if (!tiendaObjetivoId) return;
 
-      const updatePayload: any = { status: targetDbStatus };
-      if (newStatus === 'ultimo_par') {
-        updatePayload.payment_type = 'ultimo_par';
-      }
+      const action =
+        newStatus === 'cancelled'
+          ? 'stock_out'
+          : newStatus === 'ultimo_par'
+          ? 'stock_last_unit'
+          : 'stock_confirm';
+
+      const targetDbStatus =
+        newStatus === 'cancelled'
+          ? 'cancelled'
+          : newStatus === 'ultimo_par'
+          ? 'ultimo_par'
+          : 'STOCK_VERIFIED';
 
       const isValidUUID = Boolean(reservation.id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(reservation.id));
       const targetPin = reservation.pin_code || reservation.pin;
 
-      // Actualización optimista inmediata en la UI local para ocultar de inmediato el semáforo de 3 botones
       setReservations((prev) =>
         prev.map((r) =>
           (isValidUUID && r.id === reservation.id) || (targetPin && (r.pin === targetPin || r.pin_code === targetPin))
@@ -431,50 +457,19 @@ export default function OwnerDashboard() {
         )
       );
 
-      const tiendaObjetivoId = reservation.store_id || storeId;
-
-      if (isValidUUID) {
-        let qId = supabase.from('reservations').update(updatePayload).eq('id', reservation.id);
-        if (tiendaObjetivoId) qId = qId.eq('store_id', tiendaObjetivoId);
-        await qId;
-      } else if (targetPin && tiendaObjetivoId) {
-        await supabase
-          .from('reservations')
-          .update(updatePayload)
-          .eq('pin_code', targetPin)
-          .eq('store_id', tiendaObjetivoId);
-      }
-
-      // Apagar el producto SOLO en el inventario de esta tienda
-      if (newStatus === 'ultimo_par' || newStatus === 'cancelled') {
-        if (newStatus === 'cancelled' && tiendaObjetivoId) {
-          await logLostDemand({
-            storeId: tiendaObjetivoId,
-            productId: reservation.product_id,
-            productName: reservation.product_name,
-            selectedVariant: reservation.selected_size,
-            customerPhone: reservation.customer_phone,
-            reason: 'OUT_OF_STOCK'
-          });
-        }
-
-        const prodId = reservation.product_id || (reservation as any).products?.id;
-        if (tiendaObjetivoId && prodId) {
-          const { data: desactivado } = await supabase
-            .from('store_products')
-            .update({ is_active: false, stock: 0 })
-            .eq('store_id', tiendaObjetivoId)
-            .eq('product_id', prodId)
-            .select('id');
-
-          if (!desactivado || desactivado.length === 0) {
-            await supabase
-              .from('store_products')
-              .update({ is_active: false, stock: 0 })
-              .eq('store_id', tiendaObjetivoId)
-              .eq('id', prodId);
-          }
-        }
+      const res = await fetch('/api/mostrador/action', {
+        method: 'POST',
+        headers: await getAuthHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          action,
+          storeId: tiendaObjetivoId,
+          reservationId: reservation.id,
+          pin: targetPin,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.success) {
+        throw new Error(data?.error || 'No se pudo procesar la acción de stock.');
       }
 
       if (storeId) {
@@ -483,6 +478,7 @@ export default function OwnerDashboard() {
       }
     } catch (err: any) {
       toast.error('Error al actualizar reserva: ' + err.message);
+      if (storeId) fetchReservations(storeId);
     }
   };
 
@@ -535,7 +531,7 @@ export default function OwnerDashboard() {
         if (storeId) {
           query = query.eq('store_id', storeId);
         }
-        let { data: dbMatch } = await query
+        const { data: dbMatch } = await query
           .order('created_at', { ascending: false })
           .limit(1)
           .maybeSingle();
@@ -819,13 +815,18 @@ export default function OwnerDashboard() {
         if (parsedOpts.length > 0) {
           variantsPayload.push({ label, options: parsedOpts });
         }
+        if (editingStoreProductId && preservedExtraVariants.length > 0) {
+          variantsPayload.push(...preservedExtraVariants);
+        }
       } else if (formData.category_archetype === 'GASTRO_FLASH') {
         variantsPayload = [{ label: 'Modalidad', options: ['En Mesa', 'Para Llevar'] }];
       } else if (formData.category_archetype === 'VEHICLES_CLASSIFIED') {
         variantsPayload = [{ label: 'Transmisión', options: ['Automática', 'Sincrónica'] }];
       }
 
-      const specsPayload: Record<string, any> = {};
+      const specsPayload: Record<string, any> = editingStoreProductId
+        ? { ...preservedExtraSpecs }
+        : {};
       if (formData.spec_1_val.trim()) {
         const key = formData.spec_1_label.trim() || 'especificacion_1';
         specsPayload[key] = formData.spec_1_val.trim();
@@ -897,9 +898,16 @@ export default function OwnerDashboard() {
         specsPayload.gallery = cleanGallery;
       }
 
-      const finalStock = Number(formData.stock) > 0 
-        ? Number(formData.stock) 
-        : (formData.stock_status === 'available' ? 10 : formData.stock_status === 'last_units' ? 2 : 0);
+      const parsedStock = Number(formData.stock);
+      const finalStock =
+        Number.isFinite(parsedStock) && parsedStock >= 0
+          ? Math.trunc(parsedStock)
+          : formData.stock_status === 'available'
+          ? 10
+          : formData.stock_status === 'last_units'
+          ? 2
+          : 0;
+      const effectiveIsActive = finalStock > 0 ? Boolean(formData.is_active) : false;
 
       if (editingStoreProductId) {
         // MODO EDICIÓN GARANTIZADO: Actualizar producto base en products sin duplicar en store_products
@@ -914,98 +922,148 @@ export default function OwnerDashboard() {
         }
 
         if (targetProdId) {
+          const baseProductUpdate: Record<string, any> = {
+            name: formData.name,
+            description: formData.description.trim() || null,
+            brand: formData.brand.trim() || null,
+            image_url: formData.imageUrl.trim() || null,
+            category: formData.category,
+            subcategory: formData.subcategory?.trim() || null,
+            category_archetype: formData.category_archetype,
+            variants: variantsPayload,
+            specs: specsPayload,
+            regular_price_usd: regularPriceNum,
+            aura_price_usd: finalAuraPrice,
+            unlock_fee_usd: unlockFeeCalculated,
+            auto_confirm_stock: formData.auto_confirm_stock,
+            is_sponsored: formData.is_sponsored,
+            price: regularPriceNum || finalAuraPrice,
+          };
           const { error: pUpdateErr } = await supabase
             .from('products')
-            .update({
-              name: formData.name,
-              description: formData.description.trim() || null,
-              brand: formData.brand.trim() || null,
-              imageUrl: formData.imageUrl.trim() || null,
-              category: formData.category,
-              subcategory: formData.subcategory?.trim() || null,
-              archetype: formData.category_archetype,
-              variants: variantsPayload,
-              specs: specsPayload,
-              regular_price_usd: regularPriceNum,
-              aura_price_usd: finalAuraPrice,
-              unlock_fee_usd: unlockFeeCalculated,
-              auto_confirm_stock: formData.auto_confirm_stock,
-              is_sponsored: formData.is_sponsored,
-              price: regularPriceNum || finalAuraPrice,
-            })
+            .update(baseProductUpdate)
             .eq('id', targetProdId);
-          if (pUpdateErr) throw pUpdateErr;
+          // Si otro comercio comparte el product_id base, RLS bloquea modificar products pero permite editar tu propio store_products
+          if (pUpdateErr) {
+            console.warn('Aviso editando products base:', pUpdateErr.message);
+          }
         }
 
-        // Actualizar registro existente en store_products
-        const { error: spUpdateErr } = await supabase
-          .from('store_products')
-          .update({
-            price: finalAuraPrice,
-            stock: finalStock,
-            discount_percent: discountPercent,
+        // Actualizar registro existente en store_products (sincronizando columnas principales y metadata para poder apagar Rebajas/Círculos)
+        const fullSpUpdate: Record<string, any> = {
+          price: finalAuraPrice,
+          stock: finalStock,
+          has_discount: hasDiscount,
+          discount_percent: discountPercent,
+          discount_ends_at: discountEndsAt,
+          is_wholesale: isWholesale,
+          wholesale_min_units: wholesaleMinUnits,
+          wholesale_price_usd: wholesalePriceNum,
+          is_active: effectiveIsActive,
+          metadata: {
+            is_wholesale: isWholesale,
+            wholesale_min_units: wholesaleMinUnits,
+            wholesale_price_usd: wholesalePriceNum,
+            has_discount: hasDiscount,
             discount_ends_at: discountEndsAt,
-            is_active: formData.is_active,
-            metadata: {
-              is_wholesale: isWholesale,
-              wholesale_min_units: wholesaleMinUnits,
-              wholesale_price_usd: wholesalePriceNum,
-              has_discount: hasDiscount,
-              discount_ends_at: discountEndsAt,
-            }
-          })
+          },
+        };
+
+        let { error: spUpdateErr } = await supabase
+          .from('store_products')
+          .update(fullSpUpdate)
           .eq('id', editingStoreProductId);
+
+        if (spUpdateErr) {
+          const fallbackSpUpdate = await supabase
+            .from('store_products')
+            .update({
+              price: finalAuraPrice,
+              stock: finalStock,
+              discount_percent: discountPercent,
+              discount_ends_at: discountEndsAt,
+              is_active: effectiveIsActive,
+              metadata: fullSpUpdate.metadata,
+            })
+            .eq('id', editingStoreProductId);
+          spUpdateErr = fallbackSpUpdate.error;
+        }
         if (spUpdateErr) throw spUpdateErr;
 
+        setPreservedExtraVariants([]);
+        setPreservedExtraSpecs({});
         toast.success('Producto actualizado.');
       } else {
         if (!currentProductId) {
           const uniqueSlug = `${formData.name.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-')}-${Date.now().toString(36)}`;
+          const newProductPayload: Record<string, any> = {
+            name: formData.name,
+            slug: uniqueSlug,
+            description: formData.description.trim() || null,
+            brand: formData.brand.trim() || null,
+            image_url: formData.imageUrl.trim() || null,
+            category: formData.category,
+            subcategory: formData.subcategory?.trim() || null,
+            category_archetype: formData.category_archetype,
+            variants: variantsPayload,
+            specs: specsPayload,
+            regular_price_usd: regularPriceNum,
+            aura_price_usd: finalAuraPrice,
+            unlock_fee_usd: unlockFeeCalculated,
+            auto_confirm_stock: formData.auto_confirm_stock,
+            is_sponsored: formData.is_sponsored,
+            published_at: new Date().toISOString(),
+            price: regularPriceNum || finalAuraPrice,
+          };
           const { data: newP, error: pError } = await supabase
             .from('products')
-            .insert([{ 
-              name: formData.name,
-              slug: uniqueSlug,
-              description: formData.description.trim() || null,
-              brand: formData.brand.trim() || null,
-              imageUrl: formData.imageUrl.trim() || null,
-              category: formData.category,
-              subcategory: formData.subcategory?.trim() || null,
-              archetype: formData.category_archetype,
-              variants: variantsPayload,
-              specs: specsPayload,
-              regular_price_usd: regularPriceNum,
-              aura_price_usd: finalAuraPrice,
-              unlock_fee_usd: unlockFeeCalculated,
-              auto_confirm_stock: formData.auto_confirm_stock,
-              is_sponsored: formData.is_sponsored,
-              published_at: new Date().toISOString(),
-              price: regularPriceNum || finalAuraPrice,
-            }])
-            .select()
+            .insert([newProductPayload])
+            .select('id')
             .single();
           if (pError) throw pError;
           currentProductId = newP.id;
         }
 
-        const { error: spError } = await supabase
-          .from('store_products')
-          .insert([{
-            store_id: storeId,
-            product_id: currentProductId,
-            price: finalAuraPrice,
-            stock: finalStock,
-            discount_percent: discountPercent,
+        const fullSpInsert: Record<string, any> = {
+          store_id: storeId,
+          product_id: currentProductId,
+          price: finalAuraPrice,
+          stock: finalStock,
+          has_discount: hasDiscount,
+          discount_percent: discountPercent,
+          discount_ends_at: discountEndsAt,
+          is_wholesale: isWholesale,
+          wholesale_min_units: wholesaleMinUnits,
+          wholesale_price_usd: wholesalePriceNum,
+          is_active: effectiveIsActive,
+          metadata: {
+            is_wholesale: isWholesale,
+            wholesale_min_units: wholesaleMinUnits,
+            wholesale_price_usd: wholesalePriceNum,
+            has_discount: hasDiscount,
             discount_ends_at: discountEndsAt,
-            is_active: formData.is_active,
-            metadata: {
-              is_wholesale: isWholesale,
-              wholesale_min_units: wholesaleMinUnits,
-              wholesale_price_usd: wholesalePriceNum,
-              has_discount: hasDiscount,
+          },
+        };
+
+        let { error: spError } = await supabase
+          .from('store_products')
+          .insert([fullSpInsert]);
+
+        if (spError) {
+          const fallbackSpInsert = await supabase
+            .from('store_products')
+            .insert([{
+              store_id: storeId,
+              product_id: currentProductId,
+              price: finalAuraPrice,
+              stock: finalStock,
+              discount_percent: discountPercent,
               discount_ends_at: discountEndsAt,
-            }
-          }]);
+              is_active: effectiveIsActive,
+              metadata: fullSpInsert.metadata,
+            }]);
+          spError = fallbackSpInsert.error;
+        }
 
         if (spError) throw spError;
 
@@ -1065,12 +1123,16 @@ export default function OwnerDashboard() {
     if (p.variants && Array.isArray(p.variants) && p.variants.length > 0) {
       variantLabel = p.variants[0].label || '';
       variantOpts = Array.isArray(p.variants[0].options) ? p.variants[0].options.join(', ') : '';
+      setPreservedExtraVariants(p.variants.slice(1));
+    } else {
+      setPreservedExtraVariants([]);
     }
 
     let spec1Label = 'Conectividad / Material';
     let spec1Val = '';
     let spec2Label = 'Garantía / Modelo';
     let spec2Val = '';
+    const extraSpecs: Record<string, any> = {};
     if (p.specs && typeof p.specs === 'object') {
       const keys = Object.keys(p.specs).filter(k => k !== 'gallery' && !k.startsWith('is_') && !k.startsWith('has_') && !k.includes('wholesale') && k !== 'discount_ends_at');
       if (keys[0]) {
@@ -1081,7 +1143,11 @@ export default function OwnerDashboard() {
         spec2Label = keys[1];
         spec2Val = String(p.specs[keys[1]] ?? '');
       }
+      keys.slice(2).forEach((k) => {
+        extraSpecs[k] = p.specs[k];
+      });
     }
+    setPreservedExtraSpecs(extraSpecs);
 
     const regPrice = p.regular_price_usd || item.price || 0;
     const auraPrice = p.aura_price_usd || item.price || 0;
@@ -1286,18 +1352,32 @@ export default function OwnerDashboard() {
     if (!storeId || !cashierPin.trim()) return;
     setPinLoading(true);
     try {
-      const cleanPin = cashierPin.trim();
-      const { error } = await supabase
-        .from('stores')
-        .update({ cashier_access_pin: cleanPin })
-        .eq('id', storeId);
-
-      if (error) throw error;
+      const cleanPin = cashierPin.trim().replace(/\D/g, '');
+      const res = await fetch('/api/merchant/store-settings', {
+        method: 'PATCH',
+        headers: await getAuthHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          storeId,
+          action: 'update_basic',
+          description: store?.description || '',
+          schedule: store?.schedule || '',
+          reference_point: store?.reference_point || '',
+          instagram_handle: store?.instagram_handle || '',
+          basic_badges: (store?.badges || []).filter(
+            (b: string) => !String(b).toLowerCase().includes('cashea')
+          ),
+          cashier_access_pin: cleanPin,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json?.success) {
+        throw new Error(json?.error || 'No se pudo actualizar el PIN.');
+      }
       toast.success(`PIN de Mostrador actualizado: ${cleanPin}`);
       setShowPinModal(false);
       if (store) setStore({ ...store, cashier_access_pin: cleanPin });
     } catch (err: any) {
-      toast.error("Error al actualizar PIN: " + err.message);
+      toast.error('Error al actualizar PIN: ' + err.message);
     } finally {
       setPinLoading(false);
     }
@@ -1305,20 +1385,20 @@ export default function OwnerDashboard() {
 
   if (loading && !isAdding) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#020508] text-white">
-        <Loader2 className="animate-spin text-emerald-400" size={36} />
+      <div className="min-h-screen flex items-center justify-center bg-[#f7f6f2] text-[#2f3740]">
+        <Loader2 className="animate-spin text-[#2fa89b]" size={36} />
       </div>
     );
   }
 
   const storeSlug = store?.slug || '';
-  const storeUrl = typeof window !== 'undefined' ? `${window.location.origin}/${storeSlug}` : `https://aura.lat/${storeSlug}`;
+  const storeUrl = typeof window !== 'undefined' ? `${window.location.origin}/${storeSlug}` : `https://aura.grigerdev.com/${storeSlug}`;
 
   const completedReservations = reservations.filter(
     r => r.status === 'completed' || r.status === 'completada' || r.status === 'COMPLETED_IN_STORE'
   );
   const totalSalesUSD = completedReservations.reduce((sum, r) => sum + (r.price_usd || 0), 0);
-  const tasaUsed = reservations[0]?.tasa || 55;
+  const tasaUsed = liveBcvRate > 0 ? liveBcvRate : reservations[0]?.tasa || 500;
   const totalSalesVES = totalSalesUSD * tasaUsed;
 
   const missedDemand = reservations.filter(

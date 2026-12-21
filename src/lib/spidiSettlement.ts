@@ -1,6 +1,7 @@
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import type { SpidiPhase } from '@/lib/spidi';
 import { creditWalletAtomic, debitWalletAtomic } from '@/lib/walletServer';
+import { markReservationStockReserved, reserveStoreProductStock } from '@/lib/stockServer';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -338,7 +339,7 @@ export async function settleSession(
   if (tx.phase === 'split_payment') {
     const resQuery = supabaseAdmin
       .from('reservations')
-      .select('id, status, total_price, unlock_fee_usd, store_payment_mode, expires_at');
+      .select('id, status, store_id, product_id, stock_reserved, payment_type, total_price, unlock_fee_usd, store_payment_mode, expires_at');
 
     const { data: resRow } = tieneUuidReserva
       ? await resQuery.eq('id', tx.reservation_id!).maybeSingle()
@@ -411,7 +412,7 @@ export async function settleSession(
         aura_fee_reference: ref,
         unlock_fee_usd: Number((auraFeeUsd + (walletDebited ? walletAppliedUsd : 0)).toFixed(2)),
         paid_with_wallet: walletDebited && walletAppliedUsd > 0,
-        initial_deposit: paidTotalUsd,
+        initial_deposit: storeAmountPaidUsd,
         store_pay_balance_usd: remainingBalanceUsd,
         spidi_status: status,
         spidi_bank_reference: ref,
@@ -446,6 +447,24 @@ export async function settleSession(
           .eq('id', resRow.id);
         if (retryErr) {
           console.error('[SPIDI Settlement] Fallback split_payment también falló:', retryErr.message);
+        }
+      }
+
+      // Si aún no había stock apartado (p. ej. checkout directo), apartar 1 unidad al liquidar SPIDI
+      if (
+        resRow.stock_reserved !== true &&
+        resRow.status !== 'ultimo_par' &&
+        resRow.payment_type !== 'ultimo_par' &&
+        resRow.store_id &&
+        resRow.product_id
+      ) {
+        const hold = await reserveStoreProductStock({
+          storeId: String(resRow.store_id),
+          productId: String(resRow.product_id),
+          units: 1,
+        });
+        if (hold.ok) {
+          await markReservationStockReserved(resRow.id, true);
         }
       }
     }
@@ -501,16 +520,16 @@ export async function settleSession(
         await supabaseAdmin.from('reservations').update(metaOnly).eq('id', resRow.id);
       } else {
         const totalUsd = Number(resRow.total_price || 0);
-        const auraFeeUsd = Number(resRow.unlock_fee_usd || +(totalUsd * 0.04).toFixed(2));
         const paidInPhase2 = Number(
           fullTx?.expected_amount_usd || fullTx?.amount_usd || tx.amount_usd || 0
         );
         const mode = resRow.store_payment_mode || meta.storeMode;
 
+        // Fase 1 ya cobró auraFeeUsd por separado; el comercio recibe el 100% de totalUsd
         const remainingStoreBalance =
-          mode === 'full_95' || (totalUsd > 0 && paidInPhase2 >= totalUsd - auraFeeUsd - 0.05)
+          mode === 'full_95' || mode === 'full_100' || (totalUsd > 0 && paidInPhase2 >= totalUsd - 0.05)
             ? 0
-            : Math.max(0, +(totalUsd - auraFeeUsd - paidInPhase2).toFixed(2));
+            : Math.max(0, +(totalUsd - paidInPhase2).toFixed(2));
 
         const expiresAt7d =
           isPaidStatus(tx.status) && resRow.expires_at

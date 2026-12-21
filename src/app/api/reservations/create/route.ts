@@ -4,6 +4,11 @@ import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { isStoreVerified } from '@/lib/storeStatus';
 import { getEffectiveProduct } from '@/lib/flashDeals';
 import { resolveAuraLevel } from '@/lib/auraPoints';
+import getDolarTasa from '@/util/getDolarTasa';
+import {
+  markReservationStockReserved,
+  reserveStoreProductStock,
+} from '@/lib/stockServer';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -18,20 +23,20 @@ const TERMINAL_STATUSES = [
   'REJECTED_OUT_OF_STOCK',
 ];
 
-async function generateUniqueStorePin(storeId: string): Promise<string> {
+async function generateUniqueStorePin(storeId: string): Promise<string | null> {
   const { data: activeRows } = await supabaseAdmin
     .from('reservations')
     .select('pin_code')
     .eq('store_id', storeId)
     .not('status', 'in', `(${TERMINAL_STATUSES.map((s) => `"${s}"`).join(',')})`)
-    .limit(500);
+    .limit(2000);
 
   const usedPins = new Set((activeRows || []).map((r: any) => String(r.pin_code || '').trim()));
-  for (let i = 0; i < 30; i++) {
+  for (let i = 0; i < 60; i++) {
     const candidate = String(Math.floor(1000 + Math.random() * 9000));
     if (!usedPins.has(candidate)) return candidate;
   }
-  return String(Math.floor(1000 + Math.random() * 9000));
+  return null;
 }
 
 export async function POST(req: NextRequest) {
@@ -61,20 +66,29 @@ export async function POST(req: NextRequest) {
     const storeId = String(body?.storeId || '').trim();
     const productId = String(body?.productId || '').trim();
     const selectedVariant = String(body?.selectedVariant || 'Estándar').trim().slice(0, 120);
-    const mode: 'reserva_3h' | 'apartado_7d' =
-      body?.mode === 'apartado_7d' ? 'apartado_7d' : 'reserva_3h';
-    const bcvRate = Number(body?.bcvRate || 1);
+    const mode: 'check_stock' | 'reserva_3h' | 'apartado_7d' =
+      body?.mode === 'apartado_7d'
+        ? 'apartado_7d'
+        : body?.mode === 'reserva_3h'
+        ? 'reserva_3h'
+        : 'check_stock';
 
     if (!UUID_RE.test(storeId) || !UUID_RE.test(productId)) {
       return NextResponse.json({ error: 'Producto o tienda inválidos.' }, { status: 400 });
     }
 
-    // 1. Verificar tienda activa y verificada
-    const { data: store, error: storeErr } = await supabaseAdmin
-      .from('stores')
-      .select('*')
-      .eq('id', storeId)
-      .maybeSingle();
+    // 1. Tasa oficial BCV autoritativa en servidor + tienda + inventario en paralelo
+    const [serverBcvRate, { data: store, error: storeErr }, { data: sp, error: spErr }] =
+      await Promise.all([
+        getDolarTasa(),
+        supabaseAdmin.from('stores').select('*').eq('id', storeId).maybeSingle(),
+        supabaseAdmin
+          .from('store_products')
+          .select('*, products(*)')
+          .eq('store_id', storeId)
+          .eq('product_id', productId)
+          .maybeSingle(),
+      ]);
 
     if (storeErr) {
       console.error('[Create Reservation] Error leyendo tienda:', storeErr.message);
@@ -98,13 +112,39 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 2. Verificar inventario y precio real en servidor (nunca confiar en el precio del navegador)
-    const { data: sp, error: spErr } = await supabaseAdmin
-      .from('store_products')
-      .select('*, products(*)')
+    const rawProd = ((sp as any)?.products || {}) as Record<string, any>;
+    const nowIso = new Date().toISOString();
+
+    // 2. Evitar duplicados: si el usuario ya tiene una solicitud/reserva activa vigente para este mismo producto, reanudarla
+    const { data: existingActive } = await supabaseAdmin
+      .from('reservations')
+      .select('*')
+      .eq('user_id', user.id)
       .eq('store_id', storeId)
       .eq('product_id', productId)
+      .not('status', 'in', `(${TERMINAL_STATUSES.map((s) => `"${s}"`).join(',')})`)
+      .gt('expires_at', nowIso)
+      .order('created_at', { ascending: false })
+      .limit(1)
       .maybeSingle();
+
+    if (existingActive) {
+      return NextResponse.json({
+        success: true,
+        resumed: true,
+        reservation: {
+          ...existingActive,
+          pin: existingActive.pin_code,
+          price_usd: Number(existingActive.total_price || 0),
+          store_name: store.name,
+          product_name: existingActive.product_name || rawProd.name || 'Producto',
+          store_whatsapp: store.owner_whatsapp || undefined,
+          store_address: store.address || store.zone || undefined,
+          product_image:
+            existingActive.image_url || rawProd.imageUrl || rawProd.image_url || undefined,
+        },
+      });
+    }
 
     if (spErr) {
       console.error('[Create Reservation] Error leyendo store_products:', spErr.message);
@@ -117,7 +157,6 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const rawProd = ((sp as any).products || {}) as Record<string, any>;
     const meta = (sp.metadata && typeof sp.metadata === 'object' ? sp.metadata : {}) as Record<
       string,
       any
@@ -143,36 +182,86 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'El producto no tiene un precio válido.' }, { status: 400 });
     }
 
-    // 3. Aplicar tope real de reservas 3h simultáneas según Nivel Aura (Bronce:1, Plata:2, Oro:3, Platino:5)
-    if (mode === 'reserva_3h') {
-      const level = resolveAuraLevel(Number(profile?.trust_score ?? 0));
-      const nowIso = new Date().toISOString();
-      const { count } = await supabaseAdmin
-        .from('reservations')
-        .select('id', { count: 'exact', head: true })
-        .eq('user_id', user.id)
-        .eq('payment_type', 'reserva_3h')
-        .in('status', ['confirmed', 'confirmada', 'STOCK_VERIFIED', 'QR_ACTIVE', 'ultimo_par'])
-        .gt('expires_at', nowIso);
+    // 3. Aplicar límites de concurrencia para todos los modos (evita agotamiento de PINs y spam en Mostrador)
+    const level = resolveAuraLevel(Number(profile?.trust_score ?? 0));
+    const maxOpenForMode =
+      mode === 'reserva_3h'
+        ? level.maxActive3hReservations
+        : level.maxActive3hReservations + 1;
 
-      if ((count ?? 0) >= level.maxActive3hReservations) {
-        return NextResponse.json(
-          {
-            error: `En Nivel ${level.name} puedes tener hasta ${level.maxActive3hReservations} ${
-              level.maxActive3hReservations === 1 ? 'reserva 3h activa' : 'reservas 3h activas'
-            } a la vez. Completa o cancela una en Reservas para continuar.`,
-            code: 'RESERVATION_LIMIT_REACHED',
-          },
-          { status: 429 }
-        );
-      }
+    const { count: openCount } = await supabaseAdmin
+      .from('reservations')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', user.id)
+      .in('status', [
+        'pending',
+        'pendiente',
+        'PENDING_STOCK_CHECK',
+        'confirmed',
+        'confirmada',
+        'STOCK_VERIFIED',
+        'QR_ACTIVE',
+        'ultimo_par',
+      ])
+      .gt('expires_at', nowIso);
+
+    if ((openCount ?? 0) >= maxOpenForMode) {
+      return NextResponse.json(
+        {
+          error: `En Nivel ${level.name} puedes mantener hasta ${level.maxActive3hReservations} ${
+            level.maxActive3hReservations === 1 ? 'solicitud/reserva activa' : 'solicitudes/reservas activas'
+          } a la vez. Completa o cancela una en Reservas para continuar.`,
+          code: 'RESERVATION_LIMIT_REACHED',
+        },
+        { status: 429 }
+      );
     }
 
     const pinCode = await generateUniqueStorePin(storeId);
+    if (!pinCode) {
+      return NextResponse.json(
+        { error: 'La tienda tiene demasiadas solicitudes simultáneas. Intenta en un minuto.' },
+        { status: 503 }
+      );
+    }
+
+    // Si es reserva directa 3h sin semáforo previo, apartar stock de inmediato
+    let stockReservedNow = false;
+    if (mode === 'reserva_3h') {
+      const holdRes = await reserveStoreProductStock({
+        storeId: store.id,
+        productId,
+        units: 1,
+      });
+      if (!holdRes.ok) {
+        return NextResponse.json(
+          { error: 'Este producto acaba de agotarse en la tienda.', code: 'OUT_OF_STOCK' },
+          { status: 409 }
+        );
+      }
+      stockReservedNow = true;
+    }
+
     const expiresAt =
-      mode === 'reserva_3h'
+      mode === 'check_stock'
+        ? new Date(Date.now() + 10 * 60 * 1000).toISOString() // Auto-limpieza en 10 minutos
+        : mode === 'reserva_3h'
         ? new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString()
         : new Date(Date.now() + 30 * 60 * 1000).toISOString();
+
+    const initialStatus =
+      mode === 'check_stock'
+        ? 'pending'
+        : mode === 'reserva_3h'
+        ? 'confirmed'
+        : 'STOCK_VERIFIED';
+
+    const initialStep =
+      mode === 'check_stock'
+        ? 'WAITING_VERIFICATION'
+        : mode === 'reserva_3h'
+        ? 'OPTION_A_TICKET'
+        : 'OPTION_B_LAYAWAY';
 
     const customerName = String(
       profile?.full_name || body?.customerName || user.user_metadata?.full_name || 'Cliente Aura'
@@ -183,6 +272,8 @@ export async function POST(req: NextRequest) {
       .trim()
       .slice(0, 20);
 
+    const bcvRate = serverBcvRate > 0 ? serverBcvRate : 1;
+
     const basePayload: Record<string, unknown> = {
       user_id: user.id,
       pin_code: pinCode,
@@ -192,8 +283,8 @@ export async function POST(req: NextRequest) {
       customer_phone: customerPhone,
       selected_size: selectedVariant,
       total_price: serverPriceUsd,
-      bcv_rate: bcvRate > 0 ? bcvRate : 1,
-      status: mode === 'reserva_3h' ? 'confirmed' : 'STOCK_VERIFIED',
+      bcv_rate: bcvRate,
+      status: initialStatus,
       expires_at: expiresAt,
     };
 
@@ -203,9 +294,9 @@ export async function POST(req: NextRequest) {
       image_url: rawProd.imageUrl || rawProd.image_url || null,
       unlock_fee_usd: 0,
       store_pay_balance_usd: serverPriceUsd,
-      payment_method: mode === 'reserva_3h' ? 'en_tienda' : 'pago_movil',
-      payment_type: mode,
-      current_step: mode === 'reserva_3h' ? 'OPTION_A_TICKET' : 'OPTION_B_LAYAWAY',
+      payment_method: mode === 'apartado_7d' ? 'pago_movil' : 'en_tienda',
+      payment_type: mode === 'apartado_7d' ? 'apartado_7d' : 'reserva_3h',
+      current_step: initialStep,
     };
 
     let created: Record<string, any> | null = null;
@@ -242,6 +333,11 @@ export async function POST(req: NextRequest) {
         },
         { status: 500 }
       );
+    }
+
+    if (stockReservedNow) {
+      await markReservationStockReserved(created.id, true);
+      created.stock_reserved = true;
     }
 
     return NextResponse.json({

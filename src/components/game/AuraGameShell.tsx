@@ -495,8 +495,9 @@ export default function AuraGameShell({
       )
       .subscribe();
 
-    // B. Sondeo de respaldo cada 2.5s (busca por UUID o por PIN de 4 dígitos)
+    // B. Sondeo ligero de respaldo cada 12s (Realtime cubre instantáneo; se pausa si la pestaña no está visible)
     const pollInterval = setInterval(async () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       try {
         let query = supabase.from('reservations').select('*');
         if (isValidUUID) {
@@ -513,7 +514,7 @@ export default function AuraGameShell({
           handleReservationStateChange(data);
         }
       } catch {}
-    }, 2500);
+    }, 12000);
 
     return () => {
       supabase.removeChannel(channel);
