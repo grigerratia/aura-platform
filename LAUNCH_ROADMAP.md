@@ -21,7 +21,7 @@
 ## Fase 2 — Configuración Externa Rápida (pendiente del dueño)
 
 - [x] **Ejecutar migración SQL de reportes en Supabase**: pegar y correr `supabase/migrations/20261221_aura_content_reports.sql` en *Supabase → SQL Editor*.
-- [ ] **Crear alias `aura@grigerdev.com` en Spacemail** (buzón ya activo en `grigerdev.com` — permite recibir y responder correos sin tocar DNS ni Resend).
+- [x] **Crear alias `aura@grigerdev.com` en Spacemail** (buzón ya activo en `grigerdev.com` — permite recibir y responder correos sin tocar DNS ni Resend).
   *(Importante: Google Play verifica que el correo de soporte responda; además, en Supabase SMTP puedes poner `Reply-To` o responder directamente desde Spacemail).*
 
 ---
