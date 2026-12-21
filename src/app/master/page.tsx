@@ -21,6 +21,7 @@ import TabLostDemand from './components/TabLostDemand';
 import TabCreate from './components/TabCreate';
 import TabStores from './components/TabStores';
 import TabPricing from './components/TabPricing';
+import TabReports from './components/TabReports';
 
 const INACTIVITY_TIMEOUT_MS = 20 * 60 * 1000; // 20 minutos de inactividad
 
@@ -366,6 +367,8 @@ export default function MasterDashboard() {
         {activeTab === 'users' && (
           <TabUsers profilesList={profilesList} onRefresh={fetchDashboardData} />
         )}
+
+        {activeTab === 'reports' && <TabReports onRefresh={fetchDashboardData} />}
 
         {activeTab === 'lost-demand' && <TabLostDemand />}
 

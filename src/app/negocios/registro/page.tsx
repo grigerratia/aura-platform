@@ -30,6 +30,7 @@ export default function BusinessRegisterPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successPendingConfirm, setSuccessPendingConfirm] = useState(false);
   const [currentUser, setCurrentUser] = useState<any>(null);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
 
   // Form State
   const [formData, setFormData] = useState({
@@ -142,6 +143,9 @@ export default function BusinessRegisterPage() {
 
     if (!formData.owner_name.trim()) return setErrorMsg('Ingresa el nombre del responsable.');
     if (!formData.owner_whatsapp.trim()) return setErrorMsg('Ingresa el número de WhatsApp comercial.');
+    if (!acceptedTerms) {
+      return setErrorMsg('Debes aceptar los Términos y Condiciones, el Acuerdo Comercial y la Política de Privacidad.');
+    }
 
     if (!currentUser) {
       if (!formData.email.trim()) return setErrorMsg('Ingresa el correo electrónico.');
@@ -170,6 +174,7 @@ export default function BusinessRegisterPage() {
         'pago-fallido',
         'admin',
         'privacidad',
+        'terminos',
         'offline',
         'recuperar',
         'auth',
@@ -215,6 +220,7 @@ export default function BusinessRegisterPage() {
               full_name: formData.owner_name.trim(),
               phone: cleanPhone,
               role: 'owner',
+              terms_accepted_at: new Date().toISOString(),
             }
           }
         });
@@ -1155,10 +1161,35 @@ export default function BusinessRegisterPage() {
                   <label className="flex items-start gap-2.5 pt-2 cursor-pointer text-[11px] text-[#2f3740]">
                     <input
                       type="checkbox"
+                      checked={acceptedTerms}
+                      onChange={(e) => {
+                        setAcceptedTerms(e.target.checked);
+                        setErrorMsg(null);
+                      }}
                       required
                       className="mt-0.5 w-4 h-4 accent-emerald-500 cursor-pointer shrink-0"
                     />
-                    <span>He leído y acepto las condiciones de operación y el esquema de tarifa al comprador en Circulos (+3%).</span>
+                    <span>
+                      He leído y acepto los{' '}
+                      <Link
+                        href="/terminos"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-[#1b69a1] font-bold underline"
+                      >
+                        Términos y Condiciones (Acuerdo Comercial)
+                      </Link>
+                      , la{' '}
+                      <Link
+                        href="/privacidad"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-[#1b69a1] font-bold underline"
+                      >
+                        Política de Privacidad
+                      </Link>{' '}
+                      y el esquema de tarifa al comprador en Círculos (+3%).
+                    </span>
                   </label>
                 </div>
               </div>
@@ -1215,7 +1246,14 @@ export default function BusinessRegisterPage() {
 
       {/* FOOTER */}
       <footer className="border-t border-[#2f3740]/10 py-6 text-center text-xs text-slate-600">
-        Aura Cumaná • Plataforma de Vitrinas Físicas y Reserva Inmediata • Cumaná, Estado Sucre
+        Aura Venezuela · Vitrinas Físicas y Reserva Inmediata ·{' '}
+        <Link href="/terminos" className="underline hover:text-[#2f3740]">
+          Términos
+        </Link>{' '}
+        ·{' '}
+        <Link href="/privacidad" className="underline hover:text-[#2f3740]">
+          Privacidad
+        </Link>
       </footer>
 
     </div>

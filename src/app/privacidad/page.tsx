@@ -11,6 +11,8 @@ export const metadata: Metadata = {
 };
 
 export default function PrivacidadPage() {
+  const supportEmail =
+    process.env.NEXT_PUBLIC_AURA_SUPPORT_EMAIL || 'soporte@aura.grigerdev.com';
   const supportPhone = process.env.NEXT_PUBLIC_AURA_SUPPORT_WHATSAPP || '';
   const supportWaUrl = buildWhatsAppUrl(
     supportPhone,
@@ -135,9 +137,10 @@ export default function PrivacidadPage() {
             <p style={{ margin: 0, color: '#4c5662' }}>
               Tus datos se almacenan bajo cifrado en tránsito (HTTPS/TLS) y políticas de acceso por
               fila (RLS) sobre infraestructura de <strong>Supabase</strong> y <strong>Vercel</strong>.
-              Cuando eliges un apartado protegido de 7 días o un Círculo pago, el cobro se procesa
-              en la pasarela externa de <strong>SPIDI</strong>. Los comercios solo ven el nombre,
-              teléfono y PIN de las reservas que tú generas con ellos.
+              Los correos transaccionales de verificación de cuenta y recuperación de contraseña se
+              envían mediante <strong>Resend</strong>. Cuando eliges un apartado protegido de 7 días
+              o un Círculo pago, el cobro se procesa en la pasarela externa de <strong>SPIDI</strong>.
+              Los comercios solo ven el nombre, teléfono y PIN de las reservas que tú generas con ellos.
             </p>
           </section>
 
@@ -182,19 +185,27 @@ export default function PrivacidadPage() {
             </ol>
             <p style={{ margin: 0, fontSize: '0.85rem', color: '#4c5662' }}>
               Si no puedes iniciar sesión y necesitas solicitar la eliminación manual de tus datos,
-              escríbenos por{' '}
+              escríbenos a{' '}
+              <a
+                href={`mailto:${supportEmail}?subject=Solicitud%20de%20eliminaci%C3%B3n%20de%20cuenta%20Aura`}
+                style={{ color: '#1b69a1', fontWeight: 700 }}
+              >
+                {supportEmail}
+              </a>
               {supportWaUrl ? (
-                <a
-                  href={supportWaUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  style={{ color: '#1b7369', fontWeight: 700 }}
-                >
-                  Soporte Aura en WhatsApp
-                </a>
-              ) : (
-                <strong>soporte oficial de Aura</strong>
-              )}{' '}
+                <>
+                  {' '}
+                  o por{' '}
+                  <a
+                    href={supportWaUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{ color: '#1b7369', fontWeight: 700 }}
+                  >
+                    Soporte Aura en WhatsApp
+                  </a>
+                </>
+              ) : null}{' '}
               indicando el correo con el que te registraste.
             </p>
           </section>
@@ -211,11 +222,25 @@ export default function PrivacidadPage() {
               }}
             >
               <Mail size={15} style={{ color: '#399ee6' }} />
-              <span>5. Contacto</span>
+              <span>5. Contacto y Términos</span>
             </h2>
-            <p style={{ margin: 0, color: '#4c5662' }}>
+            <p style={{ margin: '0 0 0.5rem', color: '#4c5662' }}>
               Para consultas sobre privacidad, rectificación de datos o soporte comercial, contáctanos
-              a través de los canales oficiales de Aura en Cumaná, Venezuela.
+              en{' '}
+              <a
+                href={`mailto:${supportEmail}`}
+                style={{ color: '#1b69a1', fontWeight: 700 }}
+              >
+                {supportEmail}
+              </a>{' '}
+              (Aura · Cumaná, Venezuela).
+            </p>
+            <p style={{ margin: 0, fontSize: '0.85rem', color: '#6c7682' }}>
+              También puedes consultar nuestros{' '}
+              <Link href="/terminos" style={{ color: '#1b69a1', fontWeight: 700 }}>
+                Términos y Condiciones
+              </Link>
+              .
             </p>
           </section>
         </article>

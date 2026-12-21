@@ -58,6 +58,7 @@ export default function CustomerRegisterPage() {
   const [needsEmailConfirm, setNeedsEmailConfirm] = useState(false);
   const [canSubmitStep3, setCanSubmitStep3] = useState(false);
   const [detectingCity, setDetectingCity] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
 
   const [formData, setFormData] = useState({
     full_name: '',
@@ -242,6 +243,9 @@ export default function CustomerRegisterPage() {
       setStep(1);
       return setErrorMsg('Las contraseñas no coinciden. Verifica ambos campos.');
     }
+    if (!acceptedTerms) {
+      return setErrorMsg('Debes aceptar los Términos y Condiciones y la Política de Privacidad.');
+    }
 
     setLoading(true);
 
@@ -270,6 +274,7 @@ export default function CustomerRegisterPage() {
             favorite_zone: formData.favorite_zone,
             delivery_address: formData.delivery_address.trim(),
             preferred_categories: formData.preferred_categories,
+            terms_accepted_at: new Date().toISOString(),
           },
         },
       });
@@ -758,6 +763,60 @@ export default function CustomerRegisterPage() {
                       })}
                     </div>
                   </div>
+
+                  <label
+                    style={{
+                      display: 'flex',
+                      alignItems: 'flex-start',
+                      gap: '0.6rem',
+                      padding: '0.75rem 0.85rem',
+                      borderRadius: 12,
+                      background: '#f7f6f2',
+                      border: '1px solid rgba(47, 55, 64, 0.1)',
+                      fontSize: '0.78rem',
+                      lineHeight: 1.5,
+                      color: '#4c5662',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={acceptedTerms}
+                      onChange={(e) => {
+                        setAcceptedTerms(e.target.checked);
+                        setErrorMsg(null);
+                      }}
+                      style={{
+                        marginTop: 2,
+                        width: 16,
+                        height: 16,
+                        accentColor: '#2fa89b',
+                        flexShrink: 0,
+                        cursor: 'pointer',
+                      }}
+                    />
+                    <span>
+                      Declaro ser mayor de 18 años y acepto los{' '}
+                      <Link
+                        href="/terminos"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={{ color: '#1b69a1', fontWeight: 700, textDecoration: 'underline' }}
+                      >
+                        Términos y Condiciones
+                      </Link>{' '}
+                      y la{' '}
+                      <Link
+                        href="/privacidad"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={{ color: '#1b69a1', fontWeight: 700, textDecoration: 'underline' }}
+                      >
+                        Política de Privacidad
+                      </Link>{' '}
+                      de Aura.
+                    </span>
+                  </label>
                 </div>
               )}
 
@@ -820,7 +879,17 @@ export default function CustomerRegisterPage() {
         )}
       </main>
 
-      <footer className="aura-reg-footer">Aura · Venezuela</footer>
+      <footer className="aura-reg-footer">
+        <span>Aura · Venezuela</span>
+        <span> · </span>
+        <Link href="/terminos" style={{ color: 'inherit', textDecoration: 'underline' }}>
+          Términos
+        </Link>
+        <span> · </span>
+        <Link href="/privacidad" style={{ color: 'inherit', textDecoration: 'underline' }}>
+          Privacidad
+        </Link>
+      </footer>
     </div>
   );
 }

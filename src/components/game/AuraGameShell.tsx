@@ -32,6 +32,7 @@ import EncargoPanel from './EncargoPanel';
 import WaitlistNotificationListener from './WaitlistNotificationListener';
 import CirculoUnlockedListener from './CirculoUnlockedListener';
 import { useFeedback } from '@/components/ui/FeedbackProvider';
+import LegalFooter from '@/components/ui/LegalFooter';
 
 interface Props {
   initialProducts: Product[];
@@ -580,6 +581,7 @@ export default function AuraGameShell({
             />
           )}
         </SmokeTransition>
+        <LegalFooter withBottomDock={activeMode !== 'portal'} />
       </main>
 
       {/* 4. BOTTOM DOCK: BARRA INFERIOR FIJA CON 4 MODOS DE JUEGO (SE MUESTRA DENTRO DE LOS MODOS) */}

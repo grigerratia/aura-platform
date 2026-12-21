@@ -10,6 +10,8 @@ import { Product, Store } from '@/types';
 import ProductTopBar from './ProductTopBar';
 import ProductGallery from './ProductGallery';
 import ProductActions from './ProductActions';
+import ReportButton from '@/components/ui/ReportButton';
+import LegalFooter from '@/components/ui/LegalFooter';
 import './producto.css';
 
 export default async function ProductPage({
@@ -289,9 +291,19 @@ export default async function ProductPage({
                 </div>
               </>
             )}
+
+            <div style={{ marginTop: '0.75rem', display: 'flex', justifyContent: 'flex-end' }}>
+              <ReportButton
+                targetType="product"
+                targetId={product.id}
+                targetName={`${product.name} (${store.name})`}
+                storeId={store.id}
+              />
+            </div>
           </div>
         </div>
       </main>
+      <LegalFooter />
     </div>
   );
 }

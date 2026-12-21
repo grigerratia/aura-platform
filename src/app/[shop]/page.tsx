@@ -8,6 +8,8 @@ import { getEffectiveProduct } from '@/lib/flashDeals';
 import { buildWhatsAppUrl } from '@/lib/currency';
 import { MapPin, CheckCircle, ShieldCheck, MessageCircle } from 'lucide-react';
 import Link from 'next/link';
+import ReportButton from '@/components/ui/ReportButton';
+import LegalFooter from '@/components/ui/LegalFooter';
 
 export default async function ShopPage({ params }: { params: Promise<{ shop: string }> }) {
   const { shop } = await params;
@@ -143,17 +145,25 @@ export default async function ShopPage({ params }: { params: Promise<{ shop: str
               </div>
             </div>
 
-            {waLink && (
-              <a
-                href={waLink}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="ui-btn ui-btn--aurora ui-btn--sm ui-btn--auto"
-              >
-                <MessageCircle size={15} />
-                <span>WhatsApp</span>
-              </a>
-            )}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              {waLink && (
+                <a
+                  href={waLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="ui-btn ui-btn--aurora ui-btn--sm ui-btn--auto"
+                >
+                  <MessageCircle size={15} />
+                  <span>WhatsApp</span>
+                </a>
+              )}
+              <ReportButton
+                targetType="store"
+                targetId={store.id}
+                targetName={store.name}
+                storeId={store.id}
+              />
+            </div>
           </div>
 
           {badges.length > 0 && (
@@ -178,6 +188,7 @@ export default async function ShopPage({ params }: { params: Promise<{ shop: str
           </div>
         )}
       </main>
+      <LegalFooter />
     </div>
   );
 }

@@ -14,6 +14,7 @@ import {
   X,
   Shield,
   SlidersHorizontal,
+  Flag,
 } from 'lucide-react';
 
 interface SidebarItemProps {
@@ -118,6 +119,13 @@ export default function MasterSidebar({
             label="Usuarios"
             isActive={activeTab === 'users'}
             onClick={() => handleNavClick('users')}
+          />
+
+          <SidebarItem
+            icon={<Flag size={16} />}
+            label="Reportes"
+            isActive={activeTab === 'reports'}
+            onClick={() => handleNavClick('reports')}
           />
 
           <div className="aura-master-nav__group">Crecimiento</div>
